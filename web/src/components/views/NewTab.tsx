@@ -57,7 +57,7 @@ function QuietClock() {
 /** The "Change" button: switches between the futuristic and the elegant style, with a cross-fade where supported. */
 export function toggleStyle() {
   const next = getState().settings.style === "elegant" ? "futuristic" : "elegant";
-  const apply = () => flushSync(() => patchSettings({ style: next }));
+  const apply = () => flushSync(() => patchSettings({ style: next, styleChosen: true }));
   const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
   if (doc.startViewTransition && getState().settings.fx !== "off" && !matchMedia("(prefers-reduced-motion: reduce)").matches) doc.startViewTransition(apply);
   else apply();

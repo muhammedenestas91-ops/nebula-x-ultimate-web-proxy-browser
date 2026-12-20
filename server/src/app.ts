@@ -12,6 +12,8 @@ import { handleWsUpgrade } from "./proxy/wsBridge.js";
 import { parseProxyPath, encodeProxyUrl, proxyPrefix } from "./proxy/codec.js";
 import { configureWisp, handleWispUpgrade } from "./wisp.js";
 import { clientIp } from "./net/clientIp.js";
+
+const envLimit = (name: string, def: number) => { const n = Number(process.env[name]); return Number.isFinite(n) && n > 0 ? Math.floor(n) : def; };
 import { GuardProxy } from "./security/guardProxy.js";
 import { RemoteManager } from "./remote/manager.js";
 import { ProxyError } from "./security/errors.js";
@@ -119,9 +121,14 @@ export async function createApp(config: AppConfig, opts: { dbFile?: string; webR
 
   let fastifyHandler: ((req: IncomingMessage, res: ServerResponse) => void) | null = null;
   const server = http.createServer({ keepAliveTimeout: 65_000, headersTimeout: 66_000, requestTimeout: 0 }, (req, res) => {
+    if (config.trustProxy ? String(req.headers["x-forwarded-proto"] ?? "").startsWith("https") : (req.socket as any).encrypted === true) {
+      res.setHeader("strict-transport-security", "max-age=15552000");
+    }
     if (handleRaw(req, res)) return;
     fastifyHandler!(req, res);
   });
+  // Upper bound on open sockets, so a flood of idle connections cannot exhaust file descriptors or memory.
+  server.maxConnections = envLimit("NEBULA_MAX_CONNECTIONS", 4000);
 
   const fastify = Fastify({
     logger: opts.logger === false ? false : { level: config.logLevel },
@@ -292,9 +299,17 @@ export async function createApp(config: AppConfig, opts: { dbFile?: string; webR
 
   // ---------- WebSocket upgrades ----------
   const rbWss = new WebSocketServer({ noServer: true, maxPayload: 1024 * 1024 });
+  // Long-lived sockets (WebSocket bridge, Wisp, Remote) held open at once by one client address.
+  const openSockets = new Map<string, number>();
+  const maxSocketsPerIp = envLimit("NEBULA_MAX_SOCKETS_PER_IP", 64);
   server.on("upgrade", (req, socket, head) => {
     const url = req.url ?? "/";
     const deny = (code: number) => { socket.write(`HTTP/1.1 ${code} Denied\r\nConnection: close\r\n\r\n`); socket.destroy(); };
+    const ip = clientIp(req, config.trustProxy);
+    const open = openSockets.get(ip) ?? 0;
+    if (open >= maxSocketsPerIp) return deny(429);
+    openSockets.set(ip, open + 1);
+    socket.once("close", () => { const n = (openSockets.get(ip) ?? 1) - 1; if (n > 0) openSockets.set(ip, n); else openSockets.delete(ip); });
     if (url.startsWith("/fw/")) {
       if (!hostAllowed(req, true)) return deny(421);
       return handleWsUpgrade(core, req, socket, head);

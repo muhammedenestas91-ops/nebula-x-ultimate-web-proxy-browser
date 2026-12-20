@@ -62,6 +62,8 @@ export interface Settings {
   theme: ThemeId;
   /** "Change" button: the neon futuristic look or the calm night-sea look. */
   style: UIStyle;
+  /** Set once the user picks a style themselves; until then the default (elegant) applies. */
+  styleChosen?: boolean;
   fx: "high" | "low" | "off";
   searchEngine: string;
   homepage: string;           // "newtab" or a URL
@@ -120,7 +122,7 @@ export interface State {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  language: "tr", theme: "nebula", style: "futuristic", fx: "high", searchEngine: "google", homepage: "newtab", defaultMode: "auto", defaultEngine: "auto",
+  language: "tr", theme: "nebula", style: "elegant", fx: "high", searchEngine: "google", homepage: "newtab", defaultMode: "auto", defaultEngine: "auto",
   saveHistory: true, restoreTabs: true, lowPower: false, memorySaver: true, suspendAfterMin: 20, askDownloadLocation: false,
   httpsWarning: true, autoLearning: true, showClock: true,
 };
@@ -159,6 +161,8 @@ export function newTab(partial: Partial<Tab> = {}, settings: Settings = DEFAULT_
 
 function initialState(): State {
   const settings = { ...DEFAULT_SETTINGS, ...load<Partial<Settings>>(KEYS.settings, {}) };
+  // Earlier versions saved "futuristic" as a default, not as a choice: show the elegant default until one is made.
+  if (!settings.styleChosen) settings.style = DEFAULT_SETTINGS.style;
   let tabs: Tab[] = [];
   if (settings.restoreTabs) {
     const saved = load<Array<Pick<Tab, "url" | "title" | "favicon" | "mode" | "engine" | "pinned" | "groupId" | "history" | "zoom">>>(KEYS.session, []);

@@ -117,6 +117,7 @@ NEBULA X does **not** solve, hide or bypass CAPTCHAs, and it does not spoof brow
 * **Isolation:** a separate cookie jar per session and per context. Upstream `Set-Cookie` never reaches your browser. User-specific content is never put in the shared cache (requests with Authorization, responses with Set-Cookie, HTML and non-public responses are excluded).
 * **Limits:** rate limiting per session and per client IP (behind `TRUST_PROXY` the client is the right-most `X-Forwarded-For` entry, the one the trusted proxy added, so visitors no longer share the proxy's address and forged entries are ignored), a concurrency limit per session (with a tested permit-leak guard), WebSocket limits, request-body / CSS / cache / download size limits, and Remote context and page limits.
 * **Authentication:** `NEBULA_ACCESS_PASSWORD` (HMAC session cookie, rate-limited login), a CSRF header requirement on all mutating API calls, Secure/HttpOnly/SameSite cookies.
+* **Flood limits:** total open sockets are capped, long-lived sockets are capped per client address, slow header uploads time out, request bodies are streamed with a size cap, and the cache never takes more than a fixed share of memory. HSTS is sent on HTTPS.
 * **Origin isolation:** with `NEBULA_CONTENT_ORIGIN`, proxied pages run on a separate origin from the UI. **Recommended in production.**
 
 ## Environment variables
@@ -135,6 +136,9 @@ All variables, with defaults, are in [`.env.example`](.env.example). The most im
 | `NEBULA_ALLOWED_PORTS` | 80,443,8080,8443 | Allowed target ports |
 | `NEBULA_ALLOW_PRIVATE_TARGETS` | false | **Testing only**: turns off private-network protection |
 | `NEBULA_RATE_LIMIT_PER_MINUTE` | 3000 | Requests per minute per session and per IP |
+| `NEBULA_CACHE_MAX_BYTES` | 256 MB, at most 15% of the memory limit | In-memory shared cache for public static files (about 77 MB on a 512 MB host) |
+| `NEBULA_MAX_CONNECTIONS` | 4000 | Open sockets the server accepts in total |
+| `NEBULA_MAX_SOCKETS_PER_IP` | 64 | WebSocket / Wisp / Remote connections one client address may hold open at once |
 | `NEBULA_REMOTE_*` | see .env.example | Remote Browser limits |
 | `TRUST_PROXY` | false | Use X-Forwarded-* headers (behind NGINX) |
 

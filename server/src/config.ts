@@ -1,3 +1,4 @@
+import os from "node:os";
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -127,7 +128,7 @@ export function loadConfig(): AppConfig {
       maxWsPerSession: envInt("NEBULA_MAX_WS_PER_SESSION", 32),
     },
     cache: {
-      maxBytes: envInt("NEBULA_CACHE_MAX_BYTES", 256 * 1024 * 1024),
+      maxBytes: envInt("NEBULA_CACHE_MAX_BYTES", defaultCacheBytes()),
       maxEntryBytes: envInt("NEBULA_CACHE_MAX_ENTRY_BYTES", 4 * 1024 * 1024),
     },
     remote: {
@@ -141,4 +142,14 @@ export function loadConfig(): AppConfig {
     },
     logLevel: env("LOG_LEVEL", "info")!,
   };
+}
+
+/**
+ * Shared cache size when NEBULA_CACHE_MAX_BYTES is not set: 256 MB, but never more than 15% of the memory this
+ * process may use (container limit when there is one), so a small instance such as a 512 MB host is not pushed
+ * out of memory by its own cache.
+ */
+function defaultCacheBytes(): number {
+  const limit = (process as unknown as { constrainedMemory?: () => number }).constrainedMemory?.() || os.totalmem();
+  return Math.max(16 * 1024 * 1024, Math.min(256 * 1024 * 1024, Math.floor(limit * 0.15)));
 }

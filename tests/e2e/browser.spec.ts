@@ -201,21 +201,20 @@ test.describe("Other engines", () => {
 });
 
 test.describe("Change style", () => {
-  test("Change switches to the elegant night-sea style and back; search still works", async ({ page }) => {
-    await openApp(page);
-    await expect(page.locator("html")).toHaveAttribute("data-style", "futuristic");
-    await page.getByTestId("change-style").click();
+  test("the elegant night-sea style is the default; Change switches to futuristic and back; search works", async ({ page }) => {
+    await page.goto("/"); // first visit, nothing chosen yet
     await expect(page.locator("html")).toHaveAttribute("data-style", "elegant");
-    await expect(page.getByTestId("newtab")).toHaveAttribute("data-style", "elegant");
     await expect(page.getByTestId("water")).toBeVisible();
+    await page.getByTestId("change-style").click();
+    await expect(page.locator("html")).toHaveAttribute("data-style", "futuristic");
+    await expect(page.getByTestId("newtab")).toHaveAttribute("data-style", "futuristic");
     // the choice is remembered
     await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("data-style", "futuristic");
+    await page.getByTestId("change-style").click();
     await expect(page.locator("html")).toHaveAttribute("data-style", "elegant");
     await go(page, `${FIX}/`, "omnibox-hero");
     await expect(frame(page).locator("#h")).toHaveText("Hello Fixture");
-    await page.getByTestId("new-tab").click();
-    await page.getByTestId("change-style").click();
-    await expect(page.locator("html")).toHaveAttribute("data-style", "futuristic");
   });
 });
 
