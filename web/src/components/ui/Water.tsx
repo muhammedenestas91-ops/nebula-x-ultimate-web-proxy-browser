@@ -2,12 +2,8 @@ import { useEffect, useRef } from "react";
 
 /*
  * Night-sea backdrop for the "elegant" style: a WebGL fragment shader (procedural open water seen from a low
- * camera, lit by a low moon, with sky reflection, fresnel and fine glints). Original code, no video or image.
- *
- * Motion that never visibly restarts: every moving term (wave phases, the drift of the noise that bends the
- * waves, the motes) completes a whole number of cycles in LOOP seconds, so time is passed to the GPU modulo
- * LOOP with no seam. The numbers on the GPU therefore stay small and precise on phones too; the camera does
- * not travel, so coordinates do not grow either.
+ * camera gliding slowly forward, lit by a low moon, with sky reflection, fresnel and fine glints). Original
+ * code, no video or image, so nothing ever restarts.
  *
  * Cost control:
  *  - up to 60 frames a second (also on 90/120 Hz screens), nothing while the tab is hidden or off screen;
@@ -15,70 +11,66 @@ import { useEffect, useRef } from "react";
  *    under ~45 fps; if even the lowest step cannot keep up, the last frame stays as a still picture;
  *  - the drawing buffer is resized only for real size changes (not for a phone's address bar sliding), so
  *    the picture never flashes or jumps;
- *  - detail fades with distance (no shimmering, fewer wasted octaves far away);
+ *  - the noise that bends each wave train is computed once per pixel and shared by the three height samples
+ *    used for the surface normal; detail fades with distance (no shimmering, fewer wasted octaves);
+ *  - the noise hash works on wrapped cell numbers, so it stays exact (no blocky pattern) however far the
+ *    camera has travelled;
  *  - reduced motion, effects "off" or no hardware GPU (software rasterizer): one still frame.
  * Without WebGL the canvas stays transparent and the CSS gradient behind it shows.
  */
 
-export const LOOP = 600; // seconds
+const VERT = `attribute vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }`;
 
-export const VERT = `attribute vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }`;
-
-export const FRAG = `
+const FRAG = `
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
 precision mediump float;
 #endif
 uniform vec2 r;      // drawing-buffer size in pixels
-uniform float t;     // seconds, 0..LOOP
+uniform float t;     // seconds
 uniform float k;     // drawing-buffer pixels per CSS pixel
-const float W = 6.28318530718 / ${LOOP}.0;   // one cycle per loop
 
 float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float noise(vec2 p){
   vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
+  i = mod(i, 289.0);
+  vec2 j = mod(i + 1.0, 289.0);
+  return mix(mix(hash(i), hash(vec2(j.x, i.y)), u.x), mix(hash(vec2(i.x, j.y)), hash(j), u.x), u.y);
 }
-// A point that circles slowly and returns to its start once per loop (m whole turns).
-vec2 orbit(float m, float radius, float ph){ float a = W * t * m + ph; return radius * vec2(cos(a), sin(a)); }
 
-// Water height at p, p+(e,0) and p+(0,e) in one pass (x, y, z), for the surface normal. Each wave train is
-// bent by drifting noise so its crests are never straight or regular; the bend is computed once at p and
-// shared by the three samples, which keeps the cost per pixel low. n = whole cycles per loop (the speed), so
-// the motion loops without a seam. 'lod' (0..1) removes the finest trains where one pixel covers a lot of water.
+// Water height at p, p+(e,0) and p+(0,e) (x, y, z), for the surface normal. Each train is a sine bent by a
+// little noise and raised to a power: narrow crests, wide troughs. 'lod' (0..1) removes the finest trains
+// where one pixel covers a lot of water.
 vec3 sea3(vec2 p, float e, float lod){
   vec3 h = vec3(0.0);
-  float amp = 0.5, f = 0.5;
-  vec2 d = normalize(vec2(0.25, 1.0));
-  const mat2 turn = mat2(0.74, -0.67, 0.67, 0.74);
+  float amp = 0.5, f = 0.55;
+  vec2 d = normalize(vec2(0.35, 1.0));
+  const mat2 turn = mat2(0.80, -0.60, 0.60, 0.80);
   for (int i = 0; i < 6; i++) {
     float fi = float(i);
     float fade = clamp(lod * 6.0 - fi, 0.0, 1.0);
     if (fade <= 0.0) break;
-    vec2 warp = vec2(noise(p * f * 0.23 + orbit(1.0, 4.0, fi * 1.7)), noise(p.yx * f * 0.19 + orbit(2.0, 3.0, fi * 2.3))) - 0.5;
-    float x0 = dot(p + warp * (2.2 / f), d) * f + t * W * (34.0 + 17.0 * fi);
+    float x0 = dot(p, d) * f + t * (0.55 + 0.32 * fi) + 1.7 * noise(p * f * 0.35);
     vec3 x = x0 + vec3(0.0, d.x * e * f, d.y * e * f);
-    // speeds grow gently with frequency, like real water; sharpness stays low for a calm sea
-    h += amp * fade * pow(0.5 + 0.5 * sin(x), vec3(1.25 + 0.3 * fi));
-    d = turn * d; f *= 1.83; amp *= 0.52;
+    h += amp * fade * pow(0.5 + 0.5 * sin(x), vec3(1.4 + 0.45 * fi));
+    d = turn * d; f *= 1.9; amp *= 0.5;
   }
-  // a little broad swell so large areas rise and fall instead of the pattern looking printed on
-  return h + 0.18 * noise(p * 0.18 + orbit(1.0, 6.0, 0.0));
+  return h;
 }
 
 vec3 sky(vec3 dir, vec3 moon){
   float up = clamp(dir.y, 0.0, 1.0);
   vec3 c = mix(vec3(0.060, 0.085, 0.115), vec3(0.012, 0.018, 0.030), pow(up, 0.45));
   float m = max(dot(dir, moon), 0.0);
-  c += vec3(1.00, 0.86, 0.62) * (pow(m, 900.0) * 5.0 + pow(m, 40.0) * 0.16 + pow(m, 6.0) * 0.05);
+  c += vec3(1.00, 0.86, 0.62) * (pow(m, 900.0) * 6.0 + pow(m, 40.0) * 0.18 + pow(m, 6.0) * 0.05);
   return c;
 }
 
 void main(){
   vec2 q = (gl_FragCoord.xy - 0.5 * r) / r.y;
-  // Fixed camera a little above the water, looking slightly down; the horizon sits just above the top edge.
-  vec3 ro = vec3(0.0, 1.35, 0.0);
+  // Camera a little above the water, looking slightly down; the horizon sits just above the top edge.
+  vec3 ro = vec3(0.0, 1.35, t * 0.35);
   vec3 rd = normalize(vec3(q.x, q.y - 0.62, 1.25));
   vec3 moon = normalize(vec3(-0.06, 0.16, 1.0));
 
@@ -88,31 +80,35 @@ void main(){
 
   float e = 0.012 + dist * 0.0025;
   vec3 hs = sea3(p, e, lod);
-  float h0 = hs.x, hx = hs.y, hz = hs.z;
-  vec3 n = normalize(vec3(h0 - hx, e * 2.6, h0 - hz));
+  float h0 = hs.x;
+  vec3 n = normalize(vec3(h0 - hs.y, e * 2.2, h0 - hs.z));
+  // Far away the surface reads as smoother: lean normals toward up with distance.
   n = normalize(mix(n, vec3(0.0, 1.0, 0.0), clamp(dist * 0.02, 0.0, 0.55)));
 
   vec3 rf = reflect(rd, n);
   float fres = 0.02 + 0.98 * pow(1.0 - max(dot(n, -rd), 0.0), 5.0);
-  vec3 deep = vec3(0.010, 0.026, 0.036) + vec3(0.018, 0.040, 0.050) * smoothstep(0.15, 0.75, h0);
+  vec3 deep = vec3(0.010, 0.026, 0.036) + vec3(0.020, 0.045, 0.055) * smoothstep(0.15, 0.75, h0);
   vec3 col = mix(deep, sky(rf, moon), clamp(fres, 0.0, 1.0));
 
+  // Moon glints: sharp, a little brighter in a wide soft band under the moon (not a narrow stripe).
   float s = max(dot(rf, moon), 0.0);
-  float path = exp(-pow(q.x + 0.06 + q.y * 0.05, 2.0) * 5.0);
-  col += vec3(1.0, 0.84, 0.58) * (pow(s, 240.0) * 1.3 + pow(s, 1800.0) * 4.0) * (0.25 + 0.95 * path);
+  float path = exp(-pow(q.x + 0.06, 2.0) * 1.6);
+  col += vec3(1.0, 0.84, 0.58) * (pow(s, 220.0) * 1.6 + pow(s, 1800.0) * 5.0) * (0.4 + 0.8 * path);
+  // Soft sheen so nearby waves keep their shape where the moon is not reflected.
   col += vec3(0.30, 0.36, 0.42) * pow(s, 10.0) * 0.06 + vec3(0.05, 0.07, 0.09) * smoothstep(0.3, 0.9, h0) * (1.0 - fres);
 
-  // A few slow motes in the air, sized in CSS pixels; they float on wide circles that close once per loop.
-  vec2 g = gl_FragCoord.xy / (k * 70.0) + orbit(3.0, 2.5, 0.0);
-  vec2 cell = floor(g); float rnd = hash(cell);
+  // A few slow motes in the air, sized in CSS pixels so they stay crisp at any resolution.
+  vec2 g = gl_FragCoord.xy / (k * 70.0) + vec2(t * 0.05, t * 0.02);
+  vec2 cell = mod(floor(g), 289.0); float rnd = hash(cell);
   float dm = length(fract(g) - 0.5 - (vec2(hash(cell + 3.1), hash(cell + 7.7)) - 0.5) * 0.6) * 70.0;
-  col += step(0.965, rnd) * smoothstep(1.6, 0.4, dm) * (0.3 + 0.3 * sin(W * t * 120.0 + rnd * 50.0)) * vec3(0.9, 0.92, 1.0);
+  col += step(0.965, rnd) * smoothstep(1.6, 0.4, dm) * (0.35 + 0.35 * sin(t * 1.3 + rnd * 50.0)) * vec3(0.9, 0.92, 1.0);
 
+  // Gentle vignette, tone map, gamma, and dither (dark gradients band without it).
   vec2 uv = gl_FragCoord.xy / r;
   col *= 0.78 + 0.22 * smoothstep(0.95, 0.25, length(uv - vec2(0.5, 0.55)));
   col = col / (1.0 + col);
   col = pow(col, vec3(0.88));
-  col += (hash(gl_FragCoord.xy + fract(t * 7.0)) - 0.5) / 255.0;
+  col += (hash(gl_FragCoord.xy + fract(t)) - 0.5) / 255.0;
   gl_FragColor = vec4(col, 1.0);
 }`;
 
@@ -165,8 +161,9 @@ export function Water({ still = false }: { still?: boolean }) {
         gl.uniform1f(uK, W / w);
       }
     };
-    const t0 = performance.now() - 137_000; // start mid-motion
-    const draw = (now: number) => { size(); gl.uniform1f(uT, (((now - t0) / 1000) % LOOP)); gl.drawArrays(gl.TRIANGLES, 0, 3); };
+    const t0 = performance.now() - 30_000; // start mid-motion
+    // Time wraps after 4 hours only to keep the numbers on the GPU small; nobody watches that long.
+    const draw = (now: number) => { size(); gl.uniform1f(uT, ((now - t0) / 1000) % 14_400); gl.drawArrays(gl.TRIANGLES, 0, 3); };
 
     // Without a real GPU (software rasterizer) the shader would run on the CPU every frame: draw one still frame.
     const info = gl.getExtension("WEBGL_debug_renderer_info");
