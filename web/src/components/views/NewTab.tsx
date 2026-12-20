@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { motion } from "motion/react";
-import { EyeOff, Pencil, Plus, Settings2, ShieldAlert, Sparkles, X, Zap } from "lucide-react";
+import { Check, Cpu, EyeOff, Palette, Pencil, Plus, Settings2, ShieldAlert, Sparkles, X, Zap } from "lucide-react";
 import { Omnibox } from "../Omnibox.tsx";
 import { addTile, navigate, openTab, removeTile } from "../../lib/actions.ts";
-import { SEARCH_PROVIDERS } from "../../lib/search.ts";
+import { SEARCH_PROVIDERS, type SearchProvider } from "../../lib/search.ts";
 import { displayUrl } from "../../lib/omnibox.ts";
 import { patchSettings, patchUI, updateTab, useStore, type ProxyMode, type Tab, type ThemeId } from "../../lib/store.ts";
 import { Button, Favicon, Modal, Select, cx, timeAgo } from "../ui/primitives.tsx";
@@ -24,9 +24,35 @@ function Clock() {
   useEffect(() => { const t = window.setInterval(() => setNow(new Date()), 1000); return () => window.clearInterval(t); }, []);
   return (
     <div className="text-center">
-      <div className="font-display text-5xl font-semibold tabular-nums tracking-wider text-fg sm:text-6xl">{now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</div>
-      <div className="mt-1 text-sm text-muted">{now.toLocaleDateString([], { weekday: "long", year: "numeric", month: "long", day: "numeric" })}</div>
+      <div className="nx-glow-text font-display text-4xl font-semibold tabular-nums tracking-wider text-fg sm:text-6xl">{now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</div>
+      <div className="mt-1 text-xs uppercase tracking-[0.25em] text-muted sm:text-sm">{now.toLocaleDateString([], { weekday: "long", year: "numeric", month: "long", day: "numeric" })}</div>
     </div>
+  );
+}
+
+/** Animated emblem: a spinning gradient ring around the "X" mark. */
+function Emblem() {
+  return (
+    <div className="relative grid h-20 w-20 place-items-center sm:h-24 sm:w-24" aria-hidden>
+      <div className="nx-ring absolute inset-0 rounded-full" />
+      <div className="nx-ring-dash absolute inset-2.5 rounded-full" />
+      <div className="absolute inset-5 rounded-full bg-primary/25 blur-xl" />
+      <span className="nx-glow-text relative font-display text-3xl font-black text-gradient sm:text-4xl">X</span>
+    </div>
+  );
+}
+
+function EngineChip({ p, active, onPick }: { p: SearchProvider; active: boolean; onPick(): void }) {
+  return (
+    <button
+      type="button" role="radio" aria-checked={active} data-testid={`engine-${p.id}`} onClick={onPick} title={`Search with ${p.name}`}
+      className={cx("nx-chip flex shrink-0 items-center gap-2 rounded-full border py-1.5 pl-1.5 pr-3.5 text-xs font-medium", active ? "text-fg" : "border-line bg-surface-2/70 text-muted hover:text-fg")}
+      style={active ? { borderColor: p.color, background: `color-mix(in srgb, ${p.color} 20%, transparent)`, boxShadow: `0 0 18px -4px ${p.color}, inset 0 0 12px -6px ${p.color}` } : undefined}
+    >
+      <span className="grid h-6 w-6 place-items-center rounded-full bg-white/95"><Favicon src={p.icon} size={15} fallback={{ label: p.name, color: p.color }} /></span>
+      {p.name}
+      {active && <Check size={13} style={{ color: p.color }} />}
+    </button>
   );
 }
 
@@ -42,12 +68,20 @@ export function NewTab({ tab }: { tab: Tab }) {
   const recent = tab.incognito ? [] : history.filter((h) => !h.title.endsWith("— search")).slice(0, 8);
 
   return (
-    <div className="starfield h-full overflow-y-auto" data-testid="newtab">
-      <div className="mx-auto flex min-h-full max-w-4xl flex-col items-center gap-8 px-5 pb-24 pt-[9vh]">
+    <div className="starfield relative h-full overflow-hidden" data-testid="newtab">
+      <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+        <div className="nx-aurora -left-24 -top-24 h-80 w-80 bg-primary" />
+        <div className="nx-aurora -right-24 top-1/3 h-72 w-72 bg-secondary" style={{ animationDelay: "-6s" }} />
+        <div className="nx-aurora bottom-0 left-1/4 h-64 w-64 bg-accent" style={{ animationDelay: "-11s", opacity: 0.25 }} />
+        <div className="nx-grid" />
+      </div>
+      <div className="absolute inset-0 overflow-y-auto">
+      <div className="relative mx-auto flex min-h-full max-w-4xl flex-col items-center gap-6 px-4 pb-24 pt-[5vh] sm:gap-8 sm:px-5 sm:pt-[8vh]">
         {settings.showClock && <Clock />}
-        <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }} className="flex flex-col items-center gap-2">
-          <h1 className="font-display text-3xl font-bold tracking-[0.2em] sm:text-4xl"><span className="text-gradient">NEBULA X</span></h1>
-          <p className="text-xs uppercase tracking-[0.35em] text-muted">Hypercore Edition</p>
+        <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }} className="flex flex-col items-center gap-3">
+          <Emblem />
+          <h1 className="font-display text-3xl font-bold tracking-[0.22em] sm:text-4xl"><span className="text-gradient">NEBULA X</span></h1>
+          <p className="flex items-center gap-2 text-[10px] uppercase tracking-[0.4em] text-muted sm:text-xs"><span className="h-px w-6 bg-gradient-to-r from-transparent to-secondary" />Hypercore Edition<span className="h-px w-6 bg-gradient-to-l from-transparent to-secondary" /></p>
         </motion.div>
 
         {tab.incognito && (
@@ -61,19 +95,24 @@ export function NewTab({ tab }: { tab: Tab }) {
         )}
 
         <div className="w-full max-w-2xl">
-          <Omnibox tab={tab} variant="hero" autoFocusKey={focusKey} />
-          <div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-xs text-muted">
-            <span>Engine</span>
-            <Select label="Search engine" value={settings.searchEngine} onChange={(v) => patchSettings({ searchEngine: v })} options={SEARCH_PROVIDERS.map((p) => ({ value: p.id, label: p.name }))} />
-            <span className="ml-2">Mode</span>
-            <Select label="Default proxy mode" value={tab.mode} onChange={(v) => { patchSettings({ defaultMode: v }); updateTab(tab.id, { mode: v }); }} options={MODE_OPTIONS} />
-            <span className="ml-2">Theme</span>
-            <div className="flex gap-1">
-              {THEMES.map((t) => (
-                <button key={t.id} type="button" title={t.name} aria-label={`Theme ${t.name}`} onClick={() => patchSettings({ theme: t.id })}
-                  className={cx("h-6 w-6 rounded-full border-2 transition", settings.theme === t.id ? "border-white" : "border-transparent opacity-70 hover:opacity-100")}
-                  style={{ background: `linear-gradient(135deg, ${t.swatch.join(",")})` }} />
-              ))}
+          <div className="nx-frame"><div className="bg-surface"><Omnibox tab={tab} variant="hero" autoFocusKey={focusKey} /></div></div>
+          <div role="radiogroup" aria-label="Search engine" className="no-scrollbar -mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:-mx-20 sm:flex-wrap sm:justify-center sm:overflow-visible sm:px-0">
+            {SEARCH_PROVIDERS.map((p) => <EngineChip key={p.id} p={p} active={settings.searchEngine === p.id} onPick={() => patchSettings({ searchEngine: p.id })} />)}
+          </div>
+          <div className="glass neon-border mt-3 flex flex-wrap items-center justify-center gap-x-5 gap-y-3 rounded-2xl px-4 py-3 text-xs text-muted">
+            <label className="flex items-center gap-2">
+              <Cpu size={14} className="text-secondary" /><span className="uppercase tracking-widest">Mode</span>
+              <Select label="Default proxy mode" value={tab.mode} onChange={(v) => { patchSettings({ defaultMode: v }); updateTab(tab.id, { mode: v }); }} options={MODE_OPTIONS} />
+            </label>
+            <div className="flex items-center gap-2">
+              <Palette size={14} className="text-accent" /><span className="uppercase tracking-widest">Theme</span>
+              <div className="flex gap-1.5">
+                {THEMES.map((t) => (
+                  <button key={t.id} type="button" title={t.name} aria-label={`Theme ${t.name}`} onClick={() => patchSettings({ theme: t.id })}
+                    className={cx("nx-chip h-7 w-7 rounded-full border-2", settings.theme === t.id ? "border-white shadow-[0_0_14px_-2px_var(--nx-primary)]" : "border-transparent opacity-60 hover:opacity-100")}
+                    style={{ background: `linear-gradient(135deg, ${t.swatch.join(",")})` }} />
+                ))}
+              </div>
             </div>
           </div>
         </div>
@@ -91,7 +130,7 @@ export function NewTab({ tab }: { tab: Tab }) {
               <motion.div key={t.id} initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: Math.min(i, 10) * 0.03 }} className="relative">
                 <button type="button" data-testid="tile" onClick={() => !editing && navigate(tab.id, t.url)} onAuxClick={(e) => e.button === 1 && void openTab({ url: t.url, background: true })}
                   className="glass neon-border group flex w-full flex-col items-center gap-2 rounded-2xl px-2 py-4 transition hover:-translate-y-0.5 hover:border-primary/60">
-                  <span className="grid h-11 w-11 place-items-center rounded-xl bg-white/5"><Favicon src={`${new URL(t.url).origin}/favicon.ico`} size={24} /></span>
+                  <span className="grid h-11 w-11 place-items-center rounded-xl bg-white/90 shadow-[0_0_18px_-6px_var(--nx-primary)] ring-1 ring-white/10 transition group-hover:ring-2 group-hover:ring-primary/70"><Favicon src={`${new URL(t.url).origin}/favicon.ico`} size={24} fallback={{ label: t.title || t.url }} /></span>
                   <span className="w-full truncate text-center text-xs text-fg">{t.title}</span>
                 </button>
                 {editing && <button type="button" aria-label={`Remove ${t.title}`} onClick={() => removeTile(t.id)} className="absolute -right-1.5 -top-1.5 grid h-6 w-6 place-items-center rounded-full bg-accent text-white shadow"><X size={13} /></button>}
@@ -128,7 +167,8 @@ export function NewTab({ tab }: { tab: Tab }) {
           <Button onClick={() => patchUI({ sidebar: "performance" })}><Zap size={14} /> Performance</Button>
           <Button onClick={() => patchUI({ sidebar: "privacy" })}><ShieldAlert size={14} /> Privacy center</Button>
         </div>
-        <p className="flex items-center gap-1.5 text-[11px] text-muted"><Sparkles size={12} /> Address bar suggestions come only from your local history, bookmarks and tabs — no queries are sent while you type.</p>
+        <p className="flex items-center gap-1.5 text-center text-[11px] text-muted"><Sparkles size={12} className="shrink-0" /> Address bar suggestions come only from your local history, bookmarks and tabs — no queries are sent while you type.</p>
+      </div>
       </div>
 
       {adding && (

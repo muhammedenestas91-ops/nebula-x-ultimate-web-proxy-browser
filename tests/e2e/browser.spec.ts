@@ -37,7 +37,8 @@ test.describe("Fast proxy browsing", () => {
 
   test("search goes to the selected provider (no automated queries)", async ({ page }) => {
     await openApp(page);
-    await page.getByLabel("Engine").selectOption("duckduckgo");
+    await page.getByTestId("engine-duckduckgo").click();
+    await expect(page.getByTestId("engine-duckduckgo")).toHaveAttribute("aria-checked", "true");
     await go(page, "nebula hypercore test", "omnibox-hero");
     await expect.poll(() => frameSrc(page)).toMatch(/\/fp\/[^/]+\/https\/duckduckgo\.com\/\?q=nebula%20hypercore%20test/);
     // keyword override

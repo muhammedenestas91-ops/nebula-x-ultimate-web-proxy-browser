@@ -71,6 +71,37 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; overs
     radial-gradient(700px 500px at 110% 110%, color-mix(in srgb, var(--nx-accent) 14%, transparent), transparent 60%);
 }
 
+/* ---------- New Tab: futuristic backdrop ---------- */
+.nx-grid {
+  position: absolute; left: -50%; right: -50%; bottom: -2px; height: 46%; pointer-events: none;
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--nx-primary) 38%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--nx-secondary) 30%, transparent) 1px, transparent 1px);
+  background-size: 56px 56px;
+  transform: perspective(420px) rotateX(64deg); transform-origin: 50% 100%;
+  -webkit-mask-image: linear-gradient(to top, #000 5%, transparent 80%); mask-image: linear-gradient(to top, #000 5%, transparent 80%);
+  animation: nx-grid 5s linear infinite; opacity: .55;
+}
+@keyframes nx-grid { to { background-position: 0 56px, 0 0; } }
+.nx-aurora { position: absolute; border-radius: 9999px; filter: blur(70px); opacity: .45; pointer-events: none; animation: nx-float 16s ease-in-out infinite alternate; }
+@keyframes nx-float { 0% { transform: translate3d(0,0,0) scale(1); } 100% { transform: translate3d(8%, 6%, 0) scale(1.15); } }
+.nx-ring {
+  background: conic-gradient(from 0deg, var(--nx-primary), var(--nx-secondary), var(--nx-accent), var(--nx-primary));
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+  animation: nx-spin 7s linear infinite;
+}
+.nx-ring-dash { border: 1px dashed color-mix(in srgb, var(--nx-secondary) 55%, transparent); animation: nx-spin 22s linear infinite reverse; }
+@keyframes nx-spin { to { transform: rotate(360deg); } }
+.nx-glow-text { text-shadow: 0 0 18px color-mix(in srgb, var(--nx-primary) 60%, transparent), 0 0 42px color-mix(in srgb, var(--nx-secondary) 25%, transparent); }
+.nx-frame { position: relative; border-radius: 1.1rem; padding: 1.5px; background: linear-gradient(120deg, var(--nx-primary), var(--nx-secondary), var(--nx-accent), var(--nx-primary)); background-size: 300% 300%; animation: nx-gradient 8s ease infinite; box-shadow: 0 0 46px -14px var(--nx-primary); }
+.nx-frame > * { border-radius: calc(1.1rem - 1.5px); }
+.nx-chip { transition: transform .15s ease, box-shadow .2s ease, background-color .2s ease, border-color .2s ease; }
+.nx-chip:active { transform: scale(.96); }
+.nx-scan { background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--nx-secondary) 10%, transparent) 50%, transparent); background-size: 100% 6px; }
+[data-fx="off"] .nx-grid, [data-fx="off"] .nx-aurora { display: none; }
+[data-fx="low"] .nx-aurora { display: none; }
+
 /* Effects quality: "low" drops blur/glow, "off" also removes animations. */
 [data-fx="low"] .glass, [data-fx="off"] .glass { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--nx-surface); }
 [data-fx="low"] .neon-border, [data-fx="off"] .neon-border { box-shadow: none; }

@@ -58,7 +58,7 @@ export function HomePanel() {
         <div className="grid grid-cols-3 gap-2">
           {tiles.map((t) => (
             <button key={t.id} onClick={() => openUrl(t.url)} className="flex flex-col items-center gap-1 rounded-xl border border-line p-2 text-xs hover:bg-white/5">
-              <Favicon src={t.url} size={20} /> <span className="w-full truncate text-center">{t.title}</span>
+              <span className="grid h-9 w-9 place-items-center rounded-lg bg-white/90 shadow-[0_0_14px_-6px_var(--nx-primary)]"><Favicon src={`${new URL(t.url).origin}/favicon.ico`} size={20} fallback={{ label: t.title || t.url }} /></span> <span className="w-full truncate text-center">{t.title}</span>
             </button>
           ))}
         </div>

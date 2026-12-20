@@ -66,11 +66,37 @@ export function Select<T extends string>({ value, onChange, options, label, clas
   );
 }
 
-export function Favicon({ src: target, size = 16, className, incognito }: { src: string | null | undefined; size?: number; className?: string; incognito?: boolean }) {
+/** Stable accent colour for a name, used by monogram fallbacks. */
+export function colorFor(name: string): string {
+  let h = 0;
+  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return `hsl(${h % 360} 75% 60%)`;
+}
+
+function hostLabel(target: string | null | undefined): string | null {
+  try { return target && /^https?:/.test(target) ? new URL(target).hostname.replace(/^www\./, "") : null; } catch { return null; }
+}
+
+/** Letter badge shown when a site's icon can't be loaded. */
+export function Monogram({ label, color, size = 16, className }: { label: string; color?: string; size?: number; className?: string }) {
+  const c = color ?? colorFor(label);
+  const letter = (label.replace(/^(https?:\/\/)?(www\.)?/i, "").match(/[\p{L}\p{N}]/u)?.[0] ?? "?").toUpperCase();
+  return (
+    <span aria-hidden className={cx("grid shrink-0 place-items-center rounded-md font-display font-bold text-white", className)}
+      style={{ width: size, height: size, fontSize: Math.round(size * 0.58), background: `linear-gradient(135deg, ${c}, color-mix(in srgb, ${c} 45%, #000))`, boxShadow: `0 0 ${Math.round(size * 0.6)}px -2px ${c}` }}>
+      {letter}
+    </span>
+  );
+}
+
+export function Favicon({ src: target, size = 16, className, incognito, fallback }: { src: string | null | undefined; size?: number; className?: string; incognito?: boolean; fallback?: { label: string; color?: string } }) {
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [target]);
   const src = target ? proxiedIcon(target, incognito) : null;
-  if (!src || failed) return <Globe size={size} className={cx("shrink-0 text-muted", className)} />;
+  if (!src || failed) {
+    const label = fallback?.label ?? hostLabel(target);
+    return label ? <Monogram label={label} color={fallback?.color} size={size} className={className} /> : <Globe size={size} className={cx("shrink-0 text-muted", className)} />;
+  }
   return <img src={src} width={size} height={size} alt="" className={cx("shrink-0 rounded-sm", className)} onError={() => setFailed(true)} loading="lazy" referrerPolicy="no-referrer" />;
 }
 

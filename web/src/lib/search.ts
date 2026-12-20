@@ -9,18 +9,20 @@ export interface SearchProvider {
   keyword: string;
   homepage: string;
   color: string;
+  /** The provider's own favicon, loaded through the proxy to identify it in the UI. */
+  icon: string;
   searchUrl(query: string): string;
 }
 
 const q = (s: string) => encodeURIComponent(s);
 
 export const SEARCH_PROVIDERS: SearchProvider[] = [
-  { id: "google", name: "Google", keyword: "g", homepage: "https://www.google.com/", color: "#4285F4", searchUrl: (s) => `https://www.google.com/search?q=${q(s)}` },
-  { id: "bing", name: "Bing", keyword: "b", homepage: "https://www.bing.com/", color: "#00A4EF", searchUrl: (s) => `https://www.bing.com/search?q=${q(s)}` },
-  { id: "duckduckgo", name: "DuckDuckGo", keyword: "d", homepage: "https://duckduckgo.com/", color: "#DE5833", searchUrl: (s) => `https://duckduckgo.com/?q=${q(s)}` },
-  { id: "brave", name: "Brave Search", keyword: "br", homepage: "https://search.brave.com/", color: "#FB542B", searchUrl: (s) => `https://search.brave.com/search?q=${q(s)}` },
-  { id: "yahoo", name: "Yahoo", keyword: "y", homepage: "https://search.yahoo.com/", color: "#6001D2", searchUrl: (s) => `https://search.yahoo.com/search?p=${q(s)}` },
-  { id: "startpage", name: "Startpage", keyword: "sp", homepage: "https://www.startpage.com/", color: "#6573FF", searchUrl: (s) => `https://www.startpage.com/sp/search?query=${q(s)}` },
+  { id: "google", name: "Google", keyword: "g", homepage: "https://www.google.com/", color: "#4285F4", icon: "https://www.google.com/favicon.ico", searchUrl: (s) => `https://www.google.com/search?q=${q(s)}` },
+  { id: "bing", name: "Bing", keyword: "b", homepage: "https://www.bing.com/", color: "#00A4EF", icon: "https://www.bing.com/favicon.ico", searchUrl: (s) => `https://www.bing.com/search?q=${q(s)}` },
+  { id: "duckduckgo", name: "DuckDuckGo", keyword: "d", homepage: "https://duckduckgo.com/", color: "#DE5833", icon: "https://duckduckgo.com/favicon.ico", searchUrl: (s) => `https://duckduckgo.com/?q=${q(s)}` },
+  { id: "brave", name: "Brave Search", keyword: "br", homepage: "https://search.brave.com/", color: "#FB542B", icon: "https://search.brave.com/favicon.ico", searchUrl: (s) => `https://search.brave.com/search?q=${q(s)}` },
+  { id: "yahoo", name: "Yahoo", keyword: "y", homepage: "https://search.yahoo.com/", color: "#6001D2", icon: "https://search.yahoo.com/favicon.ico", searchUrl: (s) => `https://search.yahoo.com/search?p=${q(s)}` },
+  { id: "startpage", name: "Startpage", keyword: "sp", homepage: "https://www.startpage.com/", color: "#6573FF", icon: "https://www.startpage.com/favicon.ico", searchUrl: (s) => `https://www.startpage.com/sp/search?query=${q(s)}` },
 ];
 
 export function getProvider(id: string): SearchProvider {

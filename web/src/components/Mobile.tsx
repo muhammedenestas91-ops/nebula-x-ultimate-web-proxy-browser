@@ -21,6 +21,8 @@ export function useIsMobile() {
   return m;
 }
 
+const MODE_SHORT: Record<string, string> = { auto: "Auto", fast: "Fast", compat: "Compat", remote: "Remote" };
+
 /** Bottom address bar + navigation, reachable with one thumb. */
 export function MobileBar({ tab }: { tab: Tab }) {
   const count = useStore((s) => s.tabs.length);
@@ -31,13 +33,17 @@ export function MobileBar({ tab }: { tab: Tab }) {
   const canFwd = tab.effectiveMode === "remote" ? !!tab.url : tab.history.index < tab.history.entries.length - 1;
   const btn = "grid h-11 w-11 place-items-center rounded-xl text-fg active:bg-white/10 disabled:opacity-30";
   return (
-    <div className="safe-bottom border-t border-line bg-surface/95 px-2 pt-2 md:hidden" data-testid="mobile-bar">
+    <div className="safe-bottom relative bg-surface/95 px-2 pt-2 backdrop-blur md:hidden" data-testid="mobile-bar">
+      <div aria-hidden className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary to-transparent opacity-80" />
+      {tab.status.loading && <div aria-hidden className="loading-bar absolute inset-x-0 top-0 h-0.5" />}
       <div className="flex items-center gap-1.5">
         <button
-          aria-label="Proxy mode" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-line"
+          aria-label="Proxy mode" className="flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-line bg-surface-2/80 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-muted active:bg-white/10"
           onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setModeMenu({ x: r.left, y: r.top - 330 }); }}
         >
-          {tab.incognito ? <EyeOff size={16} className="text-accent" /> : <span className="h-2.5 w-2.5 rounded-full" style={{ background: tab.effectiveMode ? MODE_COLOR[tab.effectiveMode] : "var(--nx-muted)" }} />}
+          {tab.incognito
+            ? <EyeOff size={16} className="text-accent" />
+            : <><span className="h-2 w-2 rounded-full" style={{ background: tab.effectiveMode ? MODE_COLOR[tab.effectiveMode] : "var(--nx-muted)", boxShadow: `0 0 8px ${tab.effectiveMode ? MODE_COLOR[tab.effectiveMode] : "transparent"}` }} />{MODE_SHORT[tab.effectiveMode ?? tab.mode] ?? "Auto"}</>}
         </button>
         <div className="min-w-0 flex-1"><Omnibox tab={tab} variant="mobile" autoFocusKey={focusKey} /></div>
         {tab.status.loading
@@ -50,7 +56,7 @@ export function MobileBar({ tab }: { tab: Tab }) {
         <button aria-label="New tab" className={btn} onClick={() => void openTab()}><Plus size={22} /></button>
         <button aria-label="Bookmark" className={btn} disabled={!tab.url} onClick={() => toggleBookmark(tab)}><Star size={19} className={bookmarked ? "fill-amber-300 text-amber-300" : ""} /></button>
         <button aria-label={`Tabs (${count})`} data-testid="mobile-tabs" className={btn} onClick={() => patchUI({ mobileTabsOpen: true })}>
-          <span className="grid h-6 w-6 place-items-center rounded-md border-2 border-current text-[11px] font-bold">{count > 99 ? "99+" : count}</span>
+          <span className="grid h-6 min-w-6 place-items-center rounded-md border-2 border-primary px-0.5 text-[11px] font-bold text-fg shadow-[0_0_10px_-2px_var(--nx-primary)]">{count > 99 ? "99+" : count}</span>
         </button>
         <button aria-label="Menu" data-testid="mobile-menu" className={btn} onClick={() => patchUI({ sidebar: "home" })}><Menu size={20} /></button>
       </nav>
@@ -73,10 +79,10 @@ export function MobileTabs() {
           initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 40 }} transition={{ duration: 0.18 }}
         >
           <div className="flex items-center justify-between p-3">
-            <span className="text-sm font-semibold">{tabs.length} tabs</span>
+            <span className="font-display text-sm font-semibold tracking-widest"><span className="text-gradient">{tabs.length}</span> TABS</span>
             <div className="flex gap-2">
               <button className="rounded-lg border border-line px-3 py-1.5 text-sm" onClick={() => { void openTab({ incognito: true }); close(); }}><EyeOff size={14} className="inline" /> Incognito</button>
-              <button className="rounded-lg bg-primary px-3 py-1.5 text-sm font-medium" onClick={close}>Done</button>
+              <button className="bg-gradient-brand rounded-lg px-3 py-1.5 text-sm font-medium text-white" onClick={close}>Done</button>
             </div>
           </div>
           <div className="grid flex-1 grid-cols-2 content-start gap-3 overflow-y-auto p-3">
