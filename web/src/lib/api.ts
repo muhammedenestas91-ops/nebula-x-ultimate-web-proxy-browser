@@ -1,0 +1,43 @@
+import type { Bootstrap } from "./store.ts";
+
+async function req<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const r = await fetch(path, { ...init, credentials: "same-origin", headers: { "x-nebula-client": "1", ...(init.body ? { "content-type": "application/json" } : {}), ...(init.headers ?? {}) } });
+  if (!r.ok) {
+    let msg = `${r.status}`;
+    try { const j = await r.json(); msg = j.message ?? j.error ?? msg; } catch { /* ignore */ }
+    throw Object.assign(new Error(msg), { status: r.status });
+  }
+  return r.json() as Promise<T>;
+}
+
+export const api = {
+  bootstrap: () => req<Bootstrap>("/api/bootstrap"),
+  login: (password: string) => req<{ ok: boolean }>("/api/login", { method: "POST", body: JSON.stringify({ password }) }),
+  incognito: () => req<{ cap: string }>("/api/context/incognito", { method: "POST" }),
+  dropContext: (cap: string) => req<{ ok: boolean }>(`/api/context/${encodeURIComponent(cap)}`, { method: "DELETE" }),
+  cookies: (cap: string) => req<{ total: number; domains: { domain: string; count: number }[] }>(`/api/privacy/cookies?cap=${encodeURIComponent(cap)}`),
+  clearCookies: (cap: string, domain?: string) => req<{ ok: boolean }>(`/api/privacy/cookies?cap=${encodeURIComponent(cap)}${domain ? `&domain=${encodeURIComponent(domain)}` : ""}`, { method: "DELETE" }),
+  resetSession: () => req<{ ok: boolean }>("/api/privacy/reset", { method: "POST" }),
+  metrics: () => req<Metrics>("/api/metrics"),
+};
+
+export interface Metrics {
+  at: number;
+  proxy: {
+    windowMs: number; requests: number; errors: number; successRate: number | null;
+    ttfb: { p50: number | null; p95: number | null; p99: number | null; n: number };
+    total: { p50: number | null; p95: number | null; p99: number | null; n: number };
+    throughputBps: number; cacheHits: number; byMode: Record<string, number>;
+    process: { cpuPercent: number; rssBytes: number; heapUsedBytes: number; eventLoopDelayP99Ms: number; uptimeSec: number };
+    totals: { requests: number; errors: number; bytes: number; wsOpen: number; wsTotal: number };
+    errorsByKind: Record<string, number>; classifications: Record<string, number>;
+  };
+  cache: { entries: number; bytes: number; hits: number; misses: number; hitRatio: number | null };
+  dns: { entries: number; hits: number; misses: number };
+  egress: { id: string; label: string; kind: string; healthy: boolean; score: number | null; sessions: number; stats: { n: number; successRate: number | null; p95Ttfb: number | null; avgTtfb: number | null; timeoutRate: number | null; throughputBps: number | null }; load: { cpu: number | null; memUsedRatio: number | null } }[];
+  assignedEgress: string | null;
+  circuitsOpen: number;
+  sessions: { sessions: number; loadedJars: number; incognitoContexts: number };
+  remote: { browsers: string[]; contexts: number; pages: number };
+  upstreamInFlight: number;
+}

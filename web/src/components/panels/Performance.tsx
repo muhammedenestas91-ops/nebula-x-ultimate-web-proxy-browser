@@ -1,0 +1,130 @@
+import { useEffect, useRef, useState } from "react";
+import { Activity, Cpu, Database, Globe, MemoryStick, Server } from "lucide-react";
+import { api, type Metrics } from "../../lib/api.ts";
+import { remoteClient } from "../../lib/remote.ts";
+import { activeTab, useStore } from "../../lib/store.ts";
+import { formatBytes, formatMs } from "../ui/primitives.tsx";
+
+const pct = (v: number | null | undefined) => (v == null ? "—" : `${(v * 100).toFixed(1)}%`);
+
+function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
+  return (
+    <div className="rounded-xl border border-line bg-black/20 p-2.5">
+      <div className="text-[11px] uppercase tracking-wider text-muted">{label}</div>
+      <div className="text-lg font-semibold tabular-nums">{value}</div>
+      {sub && <div className="text-[11px] text-muted">{sub}</div>}
+    </div>
+  );
+}
+
+function Spark({ values }: { values: number[] }) {
+  if (values.length < 2) return null;
+  const max = Math.max(...values, 1);
+  const pts = values.map((v, i) => `${(i / (values.length - 1)) * 100},${30 - (v / max) * 28}`).join(" ");
+  return <svg viewBox="0 0 100 30" preserveAspectRatio="none" className="h-8 w-full"><polyline fill="none" stroke="var(--nx-secondary)" strokeWidth="1.5" points={pts} vectorEffect="non-scaling-stroke" /></svg>;
+}
+
+/** Only measured values are shown. "—" means nothing has been measured yet. */
+export function PerformancePanel() {
+  const [m, setM] = useState<Metrics | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const series = useRef<{ p95: number[]; rss: number[] }>({ p95: [], rss: [] });
+  const tab = useStore((s) => activeTab(s));
+  const cap = useStore((s) => s.boot?.cap);
+  const [mem, setMem] = useState<number | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    const tick = async () => {
+      try {
+        const r = await api.metrics();
+        if (!alive) return;
+        setM(r); setErr(null);
+        const s = series.current;
+        if (r.proxy.ttfb.p95 != null) s.p95 = [...s.p95, r.proxy.ttfb.p95].slice(-40);
+        s.rss = [...s.rss, r.proxy.process.rssBytes].slice(-40);
+      } catch (e) { if (alive) setErr(String((e as Error).message)); }
+      const pm = (performance as any).memory;
+      if (pm) setMem(pm.usedJSHeapSize);
+    };
+    void tick();
+    const id = window.setInterval(tick, 2000);
+    return () => { alive = false; window.clearInterval(id); };
+  }, []);
+
+  const p = m?.proxy;
+  const remoteRtt = tab.effectiveMode === "remote" && cap ? remoteClient(cap).latencyMs : null;
+  return (
+    <div className="space-y-4 text-sm">
+      {err && <p className="rounded-lg border border-red-500/40 bg-red-500/10 p-2 text-xs">Metrics unavailable: {err}</p>}
+
+      <section>
+        <h3 className="mb-2 flex items-center gap-2 font-semibold"><Globe size={15} /> This tab</h3>
+        <div className="grid grid-cols-2 gap-2">
+          <Stat label="Mode" value={tab.effectiveMode ?? "—"} sub={tab.modeReason || undefined} />
+          <Stat label="Load (measured)" value={formatMs(tab.timing?.measuredLoadMs)} sub="from navigation to load event" />
+          <Stat label="TTFB" value={formatMs(tab.timing?.ttfb)} sub="reported by the page" />
+          <Stat label="DOMContentLoaded" value={formatMs(tab.timing?.dcl)} />
+          {tab.effectiveMode === "remote" && <Stat label="Remote RTT" value={formatMs(remoteRtt)} sub="WebSocket ping" />}
+          {mem != null && <Stat label="UI JS heap" value={formatBytes(mem)} sub="this browser tab" />}
+        </div>
+      </section>
+
+      <section>
+        <h3 className="mb-2 flex items-center gap-2 font-semibold"><Activity size={15} /> Proxy (last {p ? Math.round(p.windowMs / 1000) : "…"} s, all users)</h3>
+        <div className="grid grid-cols-3 gap-2">
+          <Stat label="Requests" value={p ? String(p.requests) : "—"} />
+          <Stat label="Success" value={pct(p?.successRate)} />
+          <Stat label="Throughput" value={p ? `${formatBytes(p.throughputBps)}/s` : "—"} />
+          <Stat label="TTFB p50" value={formatMs(p?.ttfb.p50)} />
+          <Stat label="TTFB p95" value={formatMs(p?.ttfb.p95)} />
+          <Stat label="TTFB p99" value={formatMs(p?.ttfb.p99)} />
+          <Stat label="Total p50" value={formatMs(p?.total.p50)} />
+          <Stat label="Total p95" value={formatMs(p?.total.p95)} />
+          <Stat label="Total p99" value={formatMs(p?.total.p99)} />
+        </div>
+        <div className="mt-2 rounded-xl border border-line p-2"><div className="text-[11px] text-muted">TTFB p95 trend</div><Spark values={series.current.p95} /></div>
+        {p && Object.keys(p.errorsByKind).length > 0 && (
+          <div className="mt-2 text-xs text-muted">Errors: {Object.entries(p.errorsByKind).map(([k, v]) => `${k} ${v}`).join(" · ")}</div>
+        )}
+        {p && Object.keys(p.classifications).length > 0 && (
+          <div className="mt-1 text-xs text-muted">Responses: {Object.entries(p.classifications).map(([k, v]) => `${k} ${v}`).join(" · ")}</div>
+        )}
+      </section>
+
+      <section>
+        <h3 className="mb-2 flex items-center gap-2 font-semibold"><Cpu size={15} /> Server process</h3>
+        <div className="grid grid-cols-2 gap-2">
+          <Stat label="CPU" value={p ? `${p.process.cpuPercent.toFixed(1)}%` : "—"} />
+          <Stat label="RSS" value={formatBytes(p?.process.rssBytes)} sub={p ? `heap ${formatBytes(p.process.heapUsedBytes)}` : undefined} />
+          <Stat label="Event loop p99" value={formatMs(p?.process.eventLoopDelayP99Ms)} />
+          <Stat label="Upstream in flight" value={m ? String(m.upstreamInFlight) : "—"} />
+        </div>
+        <div className="mt-2 rounded-xl border border-line p-2"><div className="flex items-center gap-1 text-[11px] text-muted"><MemoryStick size={11} /> RSS trend</div><Spark values={series.current.rss} /></div>
+      </section>
+
+      <section>
+        <h3 className="mb-2 flex items-center gap-2 font-semibold"><Database size={15} /> Caches</h3>
+        <div className="grid grid-cols-2 gap-2">
+          <Stat label="Static cache" value={m ? `${m.cache.entries} items` : "—"} sub={m ? `${formatBytes(m.cache.bytes)} · hit ${pct(m.cache.hitRatio)}` : undefined} />
+          <Stat label="DNS cache" value={m ? `${m.dns.entries} hosts` : "—"} sub={m ? `${m.dns.hits} hits / ${m.dns.misses} misses` : undefined} />
+        </div>
+        <p className="mt-1 text-[11px] text-muted">Only public static files (no cookies, no auth, no Set-Cookie) are shared-cached. HTML and personalised responses never are.</p>
+      </section>
+
+      <section>
+        <h3 className="mb-2 flex items-center gap-2 font-semibold"><Server size={15} /> Connections</h3>
+        {m?.egress.map((e) => (
+          <div key={e.id} className={`mb-1 rounded-lg border p-2 text-xs ${e.id === m.assignedEgress ? "neon-border" : "border-line"}`}>
+            <div className="flex justify-between"><b>{e.label}</b><span className={e.healthy ? "text-emerald-300" : "text-red-300"}>{e.healthy ? "healthy" : "unhealthy"}</span></div>
+            <div className="text-muted">
+              samples {e.stats.n} · success {pct(e.stats.successRate)} · avg TTFB {formatMs(e.stats.avgTtfb)} · p95 {formatMs(e.stats.p95Ttfb)} · timeouts {pct(e.stats.timeoutRate)} · sessions {e.sessions}
+              {e.id === m.assignedEgress && " · your session"}
+            </div>
+          </div>
+        ))}
+        {m && <p className="mt-1 text-xs text-muted">Circuits open: {m.circuitsOpen} · Remote: {m.remote.browsers.join(", ") || "no browser running"}, {m.remote.pages} page(s) · WebSockets open: {p?.totals.wsOpen ?? 0}</p>}
+      </section>
+    </div>
+  );
+}

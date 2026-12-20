@@ -1,0 +1,58 @@
+/**
+ * Search Provider Adapters. Each provider only builds the URL the user's own
+ * query goes to; NEBULA X never sends automated queries, never fetches
+ * remote suggestion APIs and never scrapes result pages.
+ */
+export interface SearchProvider {
+  id: string;
+  name: string;
+  keyword: string;
+  homepage: string;
+  color: string;
+  searchUrl(query: string): string;
+}
+
+const q = (s: string) => encodeURIComponent(s);
+
+export const SEARCH_PROVIDERS: SearchProvider[] = [
+  { id: "google", name: "Google", keyword: "g", homepage: "https://www.google.com/", color: "#4285F4", searchUrl: (s) => `https://www.google.com/search?q=${q(s)}` },
+  { id: "bing", name: "Bing", keyword: "b", homepage: "https://www.bing.com/", color: "#00A4EF", searchUrl: (s) => `https://www.bing.com/search?q=${q(s)}` },
+  { id: "duckduckgo", name: "DuckDuckGo", keyword: "d", homepage: "https://duckduckgo.com/", color: "#DE5833", searchUrl: (s) => `https://duckduckgo.com/?q=${q(s)}` },
+  { id: "brave", name: "Brave Search", keyword: "br", homepage: "https://search.brave.com/", color: "#FB542B", searchUrl: (s) => `https://search.brave.com/search?q=${q(s)}` },
+  { id: "yahoo", name: "Yahoo", keyword: "y", homepage: "https://search.yahoo.com/", color: "#6001D2", searchUrl: (s) => `https://search.yahoo.com/search?p=${q(s)}` },
+  { id: "startpage", name: "Startpage", keyword: "sp", homepage: "https://www.startpage.com/", color: "#6573FF", searchUrl: (s) => `https://www.startpage.com/sp/search?query=${q(s)}` },
+];
+
+export function getProvider(id: string): SearchProvider {
+  return SEARCH_PROVIDERS.find((p) => p.id === id) ?? SEARCH_PROVIDERS[0];
+}
+
+export function providerByKeyword(kw: string): SearchProvider | undefined {
+  const k = kw.toLowerCase();
+  return SEARCH_PROVIDERS.find((p) => p.keyword === k || p.id === k);
+}
+
+/** Alternatives offered when a provider asks for human verification. */
+export function alternativeProviders(current: string): SearchProvider[] {
+  return SEARCH_PROVIDERS.filter((p) => p.id !== current);
+}
+
+/** Extracts the query from a known provider's result URL (used for "search elsewhere"). */
+export function queryFromSearchUrl(url: string): { provider: string; query: string } | null {
+  try {
+    const u = new URL(url);
+    const h = u.hostname.replace(/^www\./, "");
+    const get = (k: string) => u.searchParams.get(k);
+    if (h.endsWith("google.com") && (u.pathname === "/search" || u.pathname.startsWith("/sorry"))) {
+      const cont = get("continue");
+      if (cont) { const inner = queryFromSearchUrl(cont); if (inner) return inner; }
+      return get("q") ? { provider: "google", query: get("q")! } : null;
+    }
+    if (h === "bing.com" && get("q")) return { provider: "bing", query: get("q")! };
+    if ((h === "duckduckgo.com" || h === "html.duckduckgo.com") && get("q")) return { provider: "duckduckgo", query: get("q")! };
+    if (h === "search.brave.com" && get("q")) return { provider: "brave", query: get("q")! };
+    if (h === "search.yahoo.com" && get("p")) return { provider: "yahoo", query: get("p")! };
+    if (h === "startpage.com" && get("query")) return { provider: "startpage", query: get("query")! };
+  } catch { /* ignore */ }
+  return null;
+}

@@ -1,0 +1,24 @@
+# Render Blueprint: New → Blueprint → select this repository.
+# Render builds the Dockerfile and provides HTTPS + WebSockets.
+services:
+  - type: web
+    name: nebula-x
+    runtime: docker
+    # "free" (512 MB RAM): Fast + Compatibility modes. The free tier sleeps when idle and has no disk,
+    # so sessions reset on restart. For Remote Browser (server-side Chromium) use "standard" (2 GB)
+    # or larger and set NEBULA_REMOTE_ENABLED=true.
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: NEBULA_ACCESS_PASSWORD   # generated; see it in the Render dashboard → Environment
+        generateValue: true
+      - key: NEBULA_SECRET
+        generateValue: true
+      - key: TRUST_PROXY
+        value: "true"
+      - key: NEBULA_DATA_DIR
+        value: /data
+      - key: NEBULA_REMOTE_ENABLED
+        value: "false"
+      - key: NEBULA_REMOTE_MAX_CONTEXTS
+        value: "2"

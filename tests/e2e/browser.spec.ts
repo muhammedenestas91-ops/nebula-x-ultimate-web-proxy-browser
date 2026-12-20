@@ -1,0 +1,181 @@
+import { expect, test } from "@playwright/test";
+import { FIX, frame, frameSrc, go, openApp } from "./helpers.ts";
+
+test.describe("Fast proxy browsing", () => {
+  test("loads a page with CSS, images, fetch, XHR, WebSocket and JS cookies", async ({ page }) => {
+    await openApp(page);
+    await go(page, `${FIX}/`, "omnibox-hero");
+    const f = frame(page);
+    await expect(f.locator("#h")).toHaveText("Hello Fixture");
+    await expect(f.locator("#h")).toHaveCSS("color", "rgb(1, 2, 3)"); // external CSS through the proxy
+    await expect(f.locator("#fetch")).toHaveText("fetch:true");
+    await expect(f.locator("#xhr")).toHaveText("xhr:true");
+    await expect(f.locator("#ws")).toHaveText("ws:echo:ping");
+    await expect(f.locator("#jscookie")).toHaveText("jscookie:true");
+    expect(await f.locator("#img").evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
+    await expect(page.getByTestId("tab").first()).toContainText("Fixture Home");
+    expect(await frameSrc(page)).toContain("/fp/");
+  });
+
+  test("links, form POST, back / forward / reload", async ({ page }) => {
+    await openApp(page);
+    await go(page, `${FIX}/`, "omnibox-hero");
+    const f = frame(page);
+    await f.locator("#rel").click();
+    await expect(f.locator("#p2")).toHaveText("second page");
+    await expect(page.getByTestId("omnibox")).toHaveValue(/127\.0\.0\.1:4655\/page2\.html/);
+    await page.getByTestId("back").click();
+    await expect(f.locator("#h")).toHaveText("Hello Fixture");
+    await page.getByTestId("forward").click();
+    await expect(f.locator("#p2")).toBeVisible();
+    await page.getByTestId("back").click();
+    await f.locator("#sub").click();
+    await expect(f.locator("#posted")).toHaveText("POST:q=nebula");
+    await page.getByTestId("reload").click();
+    await expect(f.locator("#posted")).toBeVisible();
+  });
+
+  test("search goes to the selected provider (no automated queries)", async ({ page }) => {
+    await openApp(page);
+    await page.getByLabel("Engine").selectOption("duckduckgo");
+    await go(page, "nebula hypercore test", "omnibox-hero");
+    await expect.poll(() => frameSrc(page)).toMatch(/\/fp\/[^/]+\/https\/duckduckgo\.com\/\?q=nebula%20hypercore%20test/);
+    // keyword override
+    await go(page, "@b another query");
+    await expect.poll(() => frameSrc(page)).toMatch(/https\/www\.bing\.com\/search\?q=another%20query/);
+  });
+
+  test("tabs: open, switch, close, reopen closed", async ({ page }) => {
+    await openApp(page);
+    await go(page, `${FIX}/page2.html`, "omnibox-hero");
+    await expect(frame(page).locator("#p2")).toBeVisible();
+    await page.getByTestId("new-tab").click();
+    await expect(page.getByTestId("tab")).toHaveCount(2);
+    await go(page, `${FIX}/`, "omnibox-hero");
+    await expect(frame(page).locator("#h")).toBeVisible();
+    await page.getByTestId("tab").first().click();
+    await expect(frame(page).locator("#p2")).toBeVisible();
+    await page.getByTestId("tab").nth(1).getByTestId("tab-close").click();
+    await expect(page.getByTestId("tab")).toHaveCount(1);
+    await page.keyboard.press("Control+Shift+T");
+    await expect(page.getByTestId("tab")).toHaveCount(2);
+    await expect(frame(page).locator("#h")).toHaveText("Hello Fixture");
+  });
+
+  test("target=_blank links open a real NEBULA tab", async ({ page }) => {
+    await openApp(page);
+    await go(page, `${FIX}/`, "omnibox-hero");
+    await frame(page).locator("#blank").click();
+    await expect(page.getByTestId("tab")).toHaveCount(2);
+    await expect(frame(page).locator("#p2")).toBeVisible();
+  });
+
+  test("cookies persist across an app reload (server-side session)", async ({ page }) => {
+    await openApp(page);
+    await go(page, `${FIX}/set-cookie`, "omnibox-hero");
+    await expect(frame(page).locator("body")).toContainText("a=1");
+    await page.reload();
+    await go(page, `${FIX}/show-cookie`);
+    await expect(frame(page).locator("body")).toContainText("a=1");
+    await expect(frame(page).locator("body")).toContainText("strict=3");
+  });
+
+  test("incognito tabs have an isolated cookie jar and no history", async ({ page }) => {
+    await openApp(page);
+    await go(page, `${FIX}/set-cookie`, "omnibox-hero");
+    await expect(frame(page).locator("body")).toContainText("a=1");
+    await page.keyboard.press("Control+Shift+N");
+    await expect(page.getByTestId("newtab")).toContainText(/not anonymity|not anonymous/i);
+    await go(page, `${FIX}/show-cookie?incog=1`, "omnibox-hero");
+    await expect(frame(page).locator("body")).toHaveText("cookies:");
+    await page.getByTestId("sidebar-history").click();
+    await expect(page.getByTestId("history-item").filter({ hasText: "incog=1" })).toHaveCount(0);
+    await expect(page.getByTestId("history-item").first()).toBeVisible();
+  });
+
+  test("bookmarks and history managers", async ({ page }) => {
+    await openApp(page);
+    await go(page, `${FIX}/page2.html`, "omnibox-hero");
+    await expect(page.getByTestId("tab").first()).toContainText("Page Two");
+    await page.getByTestId("bookmark").click();
+    await page.getByTestId("sidebar-bookmarks").click();
+    await expect(page.getByTestId("bookmark-item")).toContainText("Page Two");
+    await page.getByTestId("sidebar-history").click();
+    await expect(page.getByTestId("history-item").first()).toContainText("Page Two");
+    // open from history in place
+    await go(page, `${FIX}/`);
+    await expect(frame(page).locator("#h")).toBeVisible();
+    await page.getByTestId("history-item").filter({ hasText: "Page Two" }).locator("button").first().click();
+    await expect(frame(page).locator("#p2")).toBeVisible();
+  });
+
+  test("find in page", async ({ page }) => {
+    await openApp(page);
+    await go(page, `${FIX}/`, "omnibox-hero");
+    await expect(frame(page).locator("#h")).toBeVisible();
+    await page.getByTestId("main-menu").click();
+    await page.getByText("Find in page").click();
+    await page.getByLabel("Find in page").fill("Fixture");
+    await expect(page.getByTestId("find-count")).toHaveText("1/1");
+  });
+
+  test("downloads stream through the proxy with progress and completion", async ({ page }) => {
+    await openApp(page);
+    const dl = page.waitForEvent("download");
+    await go(page, `${FIX}/download?size=3000000`, "omnibox-hero");
+    const d = await dl;
+    expect(d.suggestedFilename()).toBe("nebula-test.bin");
+    await page.getByTestId("sidebar-downloads").click();
+    await expect(page.getByTestId("download-item")).toContainText("nebula-test.bin");
+    await expect(page.getByTestId("download-state")).toContainText("Completed");
+    await expect(page.getByTestId("download-state")).toContainText("2.9 MB");
+  });
+
+  test("CAPTCHA / 429 pages are shown as-is with an explanation, not bypassed", async ({ page }) => {
+    await openApp(page);
+    await go(page, `${FIX}/sorry-redirect`, "omnibox-hero");
+    await expect(frame(page).locator("#captcha-form")).toBeVisible(); // real page stays visible
+    await expect(page.getByTestId("banner-challenge")).toContainText(/does not solve, hide or bypass|rate limit/);
+  });
+
+  test("blocked / failed targets show a classified error", async ({ page }) => {
+    await openApp(page);
+    await go(page, "http://127.0.0.1:1/", "omnibox-hero"); // port not allowed
+    await expect(page.getByTestId("banner-error")).toBeVisible();
+  });
+
+  test("settings: theme and animation level apply", async ({ page }) => {
+    await openApp(page);
+    await page.getByTestId("sidebar-settings").click();
+    await page.getByRole("tab", { name: "Appearance" }).click();
+    await page.getByTestId("settings-appearance").getByRole("button", { name: "AMOLED Black" }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "amoled");
+    await page.getByLabel("Animation quality").selectOption("off");
+    await expect(page.locator("html")).toHaveAttribute("data-fx", "off");
+  });
+});
+
+test.describe("Other engines", () => {
+  test("Remote Browser mode renders the page with server-side Chromium", async ({ page }) => {
+    await openApp(page);
+    const engines = await page.evaluate(() => fetch("/api/engines").then((r) => r.json()));
+    test.skip(!engines.some((e: any) => e.id === "chromium" && e.available), "Chromium not installed on the server");
+    await page.getByLabel("Mode").selectOption("remote");
+    await go(page, `${FIX}/page2.html`, "omnibox-hero");
+    await expect(page.locator('[data-mode="remote"] canvas')).toBeVisible();
+    await expect(page.getByTestId("tab").first()).toContainText("Page Two", { timeout: 20_000 });
+    // the canvas actually receives frames (not blank)
+    await expect.poll(() => page.locator('[data-mode="remote"] canvas').evaluate((c: HTMLCanvasElement) => c.width), { timeout: 15_000 }).toBeGreaterThan(100);
+    await page.getByTestId("sidebar-performance").click();
+    await expect(page.getByText("Remote RTT")).toBeVisible();
+  });
+
+  test("Compatibility mode (Scramjet + Wisp) loads the page", async ({ page }) => {
+    await openApp(page);
+    await page.getByLabel("Mode").selectOption("compat");
+    await go(page, `${FIX}/`, "omnibox-hero");
+    const f = page.frameLocator('[data-mode="compat"]');
+    await expect(f.locator("#h")).toHaveText("Hello Fixture", { timeout: 30_000 });
+    await expect(f.locator("#fetch")).toHaveText("fetch:true");
+  });
+});

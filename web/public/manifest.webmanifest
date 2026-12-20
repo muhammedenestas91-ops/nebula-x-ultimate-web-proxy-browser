@@ -1,0 +1,2 @@
+{ "name": "NEBULA X ULTIMATE", "short_name": "NEBULA X", "start_url": "/", "display": "standalone", "background_color": "#050509", "theme_color": "#050509",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }] }

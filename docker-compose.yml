@@ -1,0 +1,41 @@
+# One command: `docker compose up -d --build`, then open http://localhost:8080
+# (or https://<your domain> with the nginx profile: `docker compose --profile tls up -d`).
+services:
+  nebula:
+    build: .
+    image: nebula-x-ultimate:latest
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      NEBULA_DATA_DIR: /data
+      TRUST_PROXY: ${TRUST_PROXY:-false}
+    ports:
+      - "${PORT:-8080}:8080"
+    volumes:
+      - nebula-data:/data
+    # Chromium needs more than Docker's default 64 MB /dev/shm for heavy pages
+    shm_size: "1gb"
+    init: true
+    deploy:
+      resources:
+        limits:
+          memory: 4g
+    security_opt:
+      - no-new-privileges:true
+
+  nginx:
+    profiles: ["tls"]
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    depends_on: [nebula]
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./deploy/certs:/etc/nginx/certs:ro
+
+volumes:
+  nebula-data:
