@@ -13,6 +13,7 @@ async function req<T>(path: string, init: RequestInit = {}): Promise<T> {
 export const api = {
   bootstrap: () => req<Bootstrap>("/api/bootstrap"),
   login: (password: string) => req<{ ok: boolean }>("/api/login", { method: "POST", body: JSON.stringify({ password }) }),
+  lang: (lang: "tr" | "en") => req<{ ok: true }>("/api/lang", { method: "POST", body: JSON.stringify({ lang }) }),
   incognito: () => req<{ cap: string }>("/api/context/incognito", { method: "POST" }),
   dropContext: (cap: string) => req<{ ok: boolean }>(`/api/context/${encodeURIComponent(cap)}`, { method: "DELETE" }),
   cookies: (cap: string) => req<{ total: number; domains: { domain: string; count: number }[] }>(`/api/privacy/cookies?cap=${encodeURIComponent(cap)}`),

@@ -119,6 +119,12 @@ NEBULA X does **not** solve, hide or bypass CAPTCHAs, and it does not spoof brow
 * **Authentication:** `NEBULA_ACCESS_PASSWORD` (HMAC session cookie, rate-limited login), a CSRF header requirement on all mutating API calls, Secure/HttpOnly/SameSite cookies.
 * **Flood limits:** total open sockets are capped, long-lived sockets are capped per client address, slow header uploads time out, request bodies are streamed with a size cap, and the cache never takes more than a fixed share of memory. HSTS is sent on HTTPS.
 * **Origin isolation:** with `NEBULA_CONTENT_ORIGIN`, proxied pages run on a separate origin from the UI. **Recommended in production.**
+  The second hostname can be a custom domain pointing at the same server, or, without one, the relay in `edge/edge.mjs`
+  run as a second service (for example a free Render web service: start command `node edge/edge.mjs`, env
+  `NEBULA_UPSTREAM=https://<main service>`, `NEBULA_EDGE_KEY=<random, same on both>`, `TRUST_PROXY=true`). The main
+  server then gets `NEBULA_CONTENT_ORIGIN=https://<relay service>` and the same `NEBULA_EDGE_KEY`. The relay proves
+  itself with that key; its headers are removed before anything is proxied, and requests that forge them are refused.
+  `npm run test:e2e:edge` runs the whole browser suite through the relay.
 
 ## Environment variables
 
@@ -130,6 +136,7 @@ All variables, with defaults, are in [`.env.example`](.env.example). The most im
 | `NEBULA_ACCESS_PASSWORD` | — | Password protection (**strongly recommended**) |
 | `NEBULA_SECRET` | auto (`data/.secret`) | Session HMAC key |
 | `NEBULA_CONTENT_ORIGIN` | — | Separate origin for proxied content |
+| `NEBULA_EDGE_KEY` | — | Shared key (≥32 chars) of the content-origin relay, when the content origin is served by `edge/edge.mjs` |
 | `NEBULA_EGRESS_PROXIES` | — | Authorized upstream proxies (comma-separated) |
 | `NEBULA_EGRESS_INCLUDE_DIRECT` | true | Use the server's own network as an egress option |
 | `NEBULA_EGRESS_PROXY_DNS` | local | `proxy`: let the egress proxy resolve DNS (for networks without local DNS). Literal IPs and local names are still blocked. |

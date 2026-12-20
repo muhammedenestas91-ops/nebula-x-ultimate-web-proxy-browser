@@ -13,6 +13,7 @@ import { createHtmlRewriter } from "./rewriteHtml.js";
 import { rewriteCss } from "./rewriteCss.js";
 import { classifyResponse, type Classification } from "./classify.js";
 import { errorPage, pageLang } from "./errorPage.js";
+import { getSessionLang } from "../session/lang.js";
 import { clientIp } from "../net/clientIp.js";
 
 /** Request headers never forwarded upstream (hop-by-hop, managed, or identifying). */
@@ -139,14 +140,18 @@ export async function handleFastProxy(core: Hypercore, req: IncomingMessage, res
     });
   };
 
+  // Language of NEBULA X's own pages in the tab: on a separate content origin the UI's language cookie is not
+  // sent, so the language the UI reported for this session is used.
+  const langFor = (c: string | undefined) => { const i = c ? core.sessions.resolveCap(c) : null; return i ? getSessionLang(i.sid) : undefined; };
   const fail = (err: unknown) => {
     const e = classifyNetworkError(err);
     finishMetric(e.status, e.kind);
     if (res.headersSent) { res.destroy(); return; }
     const headers: Record<string, string> = { "x-nebula-error": e.kind, "cache-control": "no-store" };
+    if (isDownload && core.config.contentOrigin) { headers["access-control-allow-origin"] = "*"; headers["access-control-expose-headers"] = "x-nebula-error"; }
     if (isNavigation) {
       res.writeHead(e.status, { ...headers, "content-type": "text/html; charset=utf-8" });
-      res.end(errorPage(e.kind, e.message, target?.href ?? null, pageLang(req.headers)));
+      res.end(errorPage(e.kind, e.message, target?.href ?? null, pageLang(req.headers, langFor(parsed?.cap))));
     } else {
       res.writeHead(e.status, { ...headers, "content-type": "text/plain; charset=utf-8" });
       res.end(`NEBULA X: ${e.kind}: ${e.message}`);
@@ -319,6 +324,9 @@ export async function handleFastProxy(core: Hypercore, req: IncomingMessage, res
       out["content-disposition"] = `attachment; filename*=UTF-8''${encodeURIComponent(fname)}`;
       out["cache-control"] = "no-store";
       out["access-control-expose-headers"] = "content-length, content-disposition, content-type, x-nebula-class";
+      // The download manager (UI origin) reads this from the content origin. No credentials are involved:
+      // the capability in the path is what authorizes the request, as for any proxied request.
+      if (core.config.contentOrigin) out["access-control-allow-origin"] = "*";
     } else if (isNavigation && method === "GET" && status === 200 && /^\s*attachment/i.test(disposition)) {
       // Hand off to the download manager instead of a silent native download.
       discard(upstream.body);

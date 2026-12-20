@@ -55,6 +55,10 @@ export function App() {
     // Lets the server render its own pages (e.g. a failed page inside a tab) in the same language.
     document.cookie = `nx_lang=${language}; path=/; max-age=31536000; SameSite=Lax`;
   }, [language]);
+  // On a separate content origin that cookie is not sent with the tab's requests: tell the server instead.
+  useEffect(() => {
+    if (phase === "ready" && getState().boot?.contentOrigin) void api.lang(language).catch(() => { /* English fallback */ });
+  }, [phase, language]);
 
   useEffect(() => { document.title = tab.url ? `${tab.title} — NEBULA X` : "NEBULA X"; }, [tab.title, tab.url]);
 

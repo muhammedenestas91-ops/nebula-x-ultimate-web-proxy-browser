@@ -11,13 +11,14 @@ import { handleFastProxy, handleCookieWrite } from "./proxy/fastProxy.js";
 import { handleWsUpgrade } from "./proxy/wsBridge.js";
 import { parseProxyPath, encodeProxyUrl, proxyPrefix } from "./proxy/codec.js";
 import { configureWisp, handleWispUpgrade } from "./wisp.js";
-import { clientIp } from "./net/clientIp.js";
+import { clientIp, markRelayedClient } from "./net/clientIp.js";
 
 const envLimit = (name: string, def: number) => { const n = Number(process.env[name]); return Number.isFinite(n) && n > 0 ? Math.floor(n) : def; };
 import { GuardProxy } from "./security/guardProxy.js";
 import { RemoteManager } from "./remote/manager.js";
 import { ProxyError } from "./security/errors.js";
 import { AUTO_HINTS } from "./autoHints.js";
+import { setSessionLang } from "./session/lang.js";
 
 const ROOT = path.resolve(PUBLIC_DIR, "../..");
 const pkgDir = (name: string) => path.join(ROOT, "node_modules", name);
@@ -81,9 +82,29 @@ export async function createApp(config: AppConfig, opts: { dbFile?: string; webR
 
   // ---------- raw fast path for proxy traffic ----------
   const isContentPath = (p: string) => p.startsWith("/fp/") || p.startsWith("/fd/") || p.startsWith("/fc/") || p.startsWith("/fw/") || p.startsWith("/__nx/");
+  // Content-origin relay (edge/edge.mjs): a second hostname whose requests reach this server through a small
+  // relay. The relay proves itself with NEBULA_EDGE_KEY; such requests count as arriving on the content host,
+  // and the client address it reports is used for rate limits. The relay headers are removed from every
+  // request at once, valid or not, so they are never passed on to a proxied site.
+  const edgeKey = config.edgeKey && contentHost ? Buffer.from(config.edgeKey) : null;
+  const viaEdge = new WeakSet<IncomingMessage>();
+  const intake = (req: IncomingMessage) => {
+    const key = req.headers["x-nebula-edge-key"], ip = req.headers["x-nebula-client-ip"];
+    if (key === undefined && ip === undefined) return;
+    delete req.headers["x-nebula-edge-key"]; delete req.headers["x-nebula-client-ip"];
+    for (let i = req.rawHeaders.length - 2; i >= 0; i -= 2) {
+      const n = req.rawHeaders[i].toLowerCase();
+      if (n === "x-nebula-edge-key" || n === "x-nebula-client-ip") req.rawHeaders.splice(i, 2);
+    }
+    if (!edgeKey || typeof key !== "string") return;
+    const got = Buffer.from(key);
+    if (got.length !== edgeKey.length || !timingSafeEqual(got, edgeKey)) return;
+    viaEdge.add(req);
+    if (typeof ip === "string") markRelayedClient(req, ip);
+  };
   const hostAllowed = (req: IncomingMessage, contentPath: boolean) => {
     if (!contentHost) return true;
-    const host = String(req.headers.host ?? "");
+    const host = viaEdge.has(req) ? contentHost : String(req.headers.host ?? "");
     return contentPath ? host === contentHost : host !== contentHost;
   };
 
@@ -124,6 +145,7 @@ export async function createApp(config: AppConfig, opts: { dbFile?: string; webR
     if (config.trustProxy ? String(req.headers["x-forwarded-proto"] ?? "").startsWith("https") : (req.socket as any).encrypted === true) {
       res.setHeader("strict-transport-security", "max-age=15552000");
     }
+    intake(req);
     if (handleRaw(req, res)) return;
     fastifyHandler!(req, res);
   });
@@ -193,6 +215,14 @@ export async function createApp(config: AppConfig, opts: { dbFile?: string; webR
     if (!sid || !cap || !core.sessions.ownsCap(sid, cap)) throw new ProxyError("invalid_url", "Unknown context", 404);
     return { sid, cap };
   };
+
+  fastify.post<{ Body: { lang?: string } }>("/api/lang", async (req, reply) => {
+    if (!apiLimiter(req, reply)) return;
+    const lang = req.body?.lang;
+    if (lang !== "tr" && lang !== "en") return reply.code(400).send({ error: "lang" });
+    setSessionLang(sessionFor(req.raw, reply.raw), lang);
+    return { ok: true };
+  });
 
   fastify.post("/api/context/incognito", async (req, reply) => {
     if (!apiLimiter(req, reply)) return;
@@ -305,6 +335,7 @@ export async function createApp(config: AppConfig, opts: { dbFile?: string; webR
   server.on("upgrade", (req, socket, head) => {
     const url = req.url ?? "/";
     const deny = (code: number) => { socket.write(`HTTP/1.1 ${code} Denied\r\nConnection: close\r\n\r\n`); socket.destroy(); };
+    intake(req);
     const ip = clientIp(req, config.trustProxy);
     const open = openSockets.get(ip) ?? 0;
     if (open >= maxSocketsPerIp) return deny(429);

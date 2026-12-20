@@ -49,9 +49,10 @@ const UI = {
 };
 
 /** Language for server-rendered pages: the UI's `nx_lang` cookie, else the browser's Accept-Language. */
-export function pageLang(headers: { cookie?: string; "accept-language"?: string }): "tr" | "en" {
+export function pageLang(headers: { cookie?: string; "accept-language"?: string }, sessionLang?: "tr" | "en"): "tr" | "en" {
   const m = /(?:^|;\s*)nx_lang=(tr|en)\b/.exec(headers.cookie ?? "");
   if (m) return m[1] as "tr" | "en";
+  if (sessionLang) return sessionLang;
   return /^\s*tr\b/i.test(headers["accept-language"] ?? "") ? "tr" : "en";
 }
 

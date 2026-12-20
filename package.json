@@ -17,6 +17,7 @@
     "test": "npm run test:unit",
     "test:unit": "node --import tsx --disable-warning=ExperimentalWarning --test --test-reporter=spec 'tests/unit/**/*.test.ts' 'tests/integration/**/*.test.ts'",
     "test:e2e": "playwright test --trace off",
+    "test:e2e:edge": "playwright test -c playwright.edge.config.ts --trace off",
     "test:perf": "node --import tsx --disable-warning=ExperimentalWarning tests/perf/bench.ts",
     "test:all": "npm run test:unit && npm run build && npm run test:e2e && npm run test:perf"
   },

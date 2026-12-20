@@ -58,6 +58,8 @@ export function FastView({ tab, visible }: { tab: Tab; visible: boolean }) {
     const target = fastProxyUrl(cap, tab.url);
     shimAlive.current = false;
     if (tab.navKind === "reload") {
+      // On a separate content origin the page reloads itself (a reload keeps a POST result, like a browser).
+      if (crossOrigin && shimAlive.current) { post({ __nxcmd: "reload" }); return; }
       try { ifr.contentWindow!.location.reload(); return; } catch { /* cross-origin */ }
     }
     try {
@@ -68,7 +70,10 @@ export function FastView({ tab, visible }: { tab: Tab; visible: boolean }) {
   }, [tab.navNonce]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => registerView(tab.id, {
-    reload: () => { try { ref.current?.contentWindow?.location.reload(); } catch { if (ref.current) ref.current.src = ref.current.src; } },
+    reload: () => {
+      if (crossOrigin && shimAlive.current) { post({ __nxcmd: "reload" }); return; }
+      try { ref.current?.contentWindow?.location.reload(); } catch { if (ref.current) ref.current.src = ref.current.src; }
+    },
     stop: () => post({ __nxcmd: "stop" }),
     find: (q, step) => post({ __nxcmd: "find", q, step, id: Date.now() }),
     findClear: () => post({ __nxcmd: "find-clear" }),
@@ -143,6 +148,10 @@ export function FastView({ tab, visible }: { tab: Tab; visible: boolean }) {
         const url = decodeFast(w.location.href, cap);
         if (url && url !== t.url) onPageNav(t.id, { url, title: w.document.title || undefined });
       } catch { /* ignore */ }
+    } else if (crossOrigin && t.pendingNav && t.url) {
+      // A document without the runtime on the content origin (plain text, image, PDF) cannot be read from
+      // here: record the address that was opened.
+      onPageNav(t.id, { url: t.url });
     }
     if (t.status.loading) onPageLoaded(t.id, !t.status.error);
   };

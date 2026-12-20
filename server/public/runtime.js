@@ -386,6 +386,7 @@
     if (!isTabRoot || e.source !== window.parent || !e.data || typeof e.data.__nxcmd !== "string") return;
     const d = e.data;
     switch (d.__nxcmd) {
+      case "reload": location.reload(); break;
       case "stop": window.stop(); post({ __nx: "loading", state: "end" }); break;
       case "find": post({ __nx: "find-result", id: d.id, ...find(String(d.q || ""), Number(d.step || 0)) }); break;
       case "find-clear": clearFind(); break;

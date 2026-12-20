@@ -35,6 +35,8 @@ export interface AppConfig {
   secret: string;
   /** If set, proxied content is only served from this origin (recommended in production). */
   contentOrigin: string;
+  /** Shared key of the content-origin relay (edge/edge.mjs); empty = no relay. */
+  edgeKey: string;
   /** TESTING ONLY: allow proxying to loopback/private targets. Never enable in production. */
   allowPrivateTargets: boolean;
   allowedPorts: Set<number>;
@@ -75,6 +77,12 @@ export interface AppConfig {
   logLevel: string;
 }
 
+function loadEdgeKey(): string {
+  const k = env("NEBULA_EDGE_KEY", "") ?? "";
+  if (k && k.length < 32) throw new Error("NEBULA_EDGE_KEY must be at least 32 characters");
+  return k;
+}
+
 function loadSecret(dataDir: string): string {
   const fromEnv = env("NEBULA_SECRET");
   if (fromEnv) {
@@ -105,6 +113,7 @@ export function loadConfig(): AppConfig {
     accessPassword: env("NEBULA_ACCESS_PASSWORD", "")!,
     secret: loadSecret(dataDir),
     contentOrigin: (env("NEBULA_CONTENT_ORIGIN", "") ?? "").replace(/\/$/, ""),
+    edgeKey: loadEdgeKey(),
     allowPrivateTargets: envBool("NEBULA_ALLOW_PRIVATE_TARGETS", false),
     allowedPorts,
     egressProxies: envList("NEBULA_EGRESS_PROXIES"),
