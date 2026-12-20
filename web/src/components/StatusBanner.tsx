@@ -2,7 +2,7 @@ import { AlertTriangle, Info, RotateCw, ShieldAlert, X } from "lucide-react";
 import { navigate, reload, setTabMode } from "../lib/actions.ts";
 import { escalation, setPreferred } from "../lib/auto.ts";
 import { alternativeProviders, getProvider, queryFromSearchUrl } from "../lib/search.ts";
-import { updateTab, useStore, type Tab } from "../lib/store.ts";
+import { patchSettings, toast, updateTab, useStore, type Tab } from "../lib/store.ts";
 import { Button } from "./ui/primitives.tsx";
 
 const ERROR_TEXT: Record<string, string> = {
@@ -27,6 +27,8 @@ const ERROR_TEXT: Record<string, string> = {
 export function StatusBanner({ tab }: { tab: Tab }) {
   const httpsWarning = useStore((s) => s.settings.httpsWarning);
   const egressCount = useStore((s) => s.boot?.egress?.length ?? 0);
+  const remoteAvailable = useStore((s) => s.boot?.features?.remote ?? false);
+  const defaultSearch = useStore((s) => s.settings.searchEngine);
   const dismiss = (patch: Partial<Tab["status"]>) => updateTab(tab.id, (t) => ({ status: { ...t.status, ...patch } }));
   const st = tab.status;
   const search = tab.url ? queryFromSearchUrl(tab.url) : null;
@@ -51,11 +53,17 @@ export function StatusBanner({ tab }: { tab: Tab }) {
   if (st.challenge || st.cls === "captcha" || st.cls === "rate_limited" || st.cls === "forbidden") {
     const kind = st.cls === "rate_limited" ? "rate limit (HTTP 429)" : st.cls === "forbidden" && !st.challenge ? "access denied (HTTP 403)" : "human verification (CAPTCHA)";
     const alts = search ? alternativeProviders(search.provider).slice(0, 4) : [];
+  // DuckDuckGo is the alternative least likely to challenge a shared server address.
+  const suggested = alts.find((p) => p.id === "duckduckgo") ?? alts[0];
     return (
       <Banner tone="warn" testId="banner-challenge" icon={<ShieldAlert size={16} />} onClose={() => dismiss({ challenge: false, cls: "ok" })}>
         <span>
           <b>{search ? getProvider(search.provider).name : "This site"} is asking for {kind}.</b>{" "}
-          {st.cls !== "forbidden" && "Complete it yourself in the page — NEBULA X does not solve, hide or bypass these checks. "}
+          {st.cls === "captcha" || st.challenge
+            ? tab.effectiveMode === "remote"
+              ? "Complete it yourself in the page — NEBULA X does not solve, hide or bypass these checks. "
+              : `NEBULA X does not solve, hide or bypass these checks. In ${tab.effectiveMode === "compat" ? "Compatibility" : "Fast"} mode the check usually cannot even be completed, because widgets such as reCAPTCHA only run on the site's real address${remoteAvailable ? " — open the page in Remote Browser to complete it there" : ", and Remote Browser is not enabled on this server"}. `
+            : st.cls !== "forbidden" && "NEBULA X does not solve, hide or bypass these checks. "}
           This usually happens because all users of this server share {egressCount > 1 ? "a few" : "one"} datacenter IP address{egressCount > 1 ? "es" : ""}, which search engines rate-limit; it is not a connection failure.
           Your cookies are kept, so after you pass the check the site normally stops asking for a while.
         </span>
@@ -65,7 +73,22 @@ export function StatusBanner({ tab }: { tab: Tab }) {
             {alts.map((p) => <Button key={p.id} variant="outline" onClick={() => navigate(tab.id, p.searchUrl(search!.query))}>{p.name}</Button>)}
           </div>
         )}
-        {tab.effectiveMode === "fast" && st.cls !== "rate_limited" && (
+        {search && search.provider === defaultSearch && suggested && (
+          <div>
+            <Button
+              variant="outline"
+              data-testid="switch-default-search"
+              onClick={() => {
+                patchSettings({ searchEngine: suggested.id });
+                toast(`Default search engine is now ${suggested.name}. You can change it in Settings → Search.`);
+                navigate(tab.id, suggested.searchUrl(search.query));
+              }}
+            >
+              Make {suggested.name} my default search engine
+            </Button>
+          </div>
+        )}
+        {tab.effectiveMode !== "remote" && remoteAvailable && st.cls !== "rate_limited" && (
           <div><Button variant="outline" onClick={() => setTabMode(tab.id, "remote")}>Open in Remote Browser (real browser engine)</Button></div>
         )}
       </Banner>
