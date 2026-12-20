@@ -163,6 +163,8 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; overs
 @media (max-width: 768px) {
   .glass { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--nx-surface); }
   .neon-border { box-shadow: none; }
+  /* Phones: no frosted glass over the moving water (the blur would be recomputed on every frame). */
+  .nx-pill { backdrop-filter: none; -webkit-backdrop-filter: none; background: linear-gradient(180deg, rgb(28 34 42 / .88), rgb(18 23 30 / .88)); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
@@ -170,3 +172,7 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; overs
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { scrollbar-width: none; }
 .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+
+/* A vertical scroller never scrolls sideways: a long word or address inside must not let the page slide left on a phone. */
+.overflow-y-auto:not(.overflow-x-auto), .overflow-auto:not(.overflow-x-auto) { overflow-x: hidden; }
+html, body { overflow-x: hidden; overscroll-behavior-x: none; }

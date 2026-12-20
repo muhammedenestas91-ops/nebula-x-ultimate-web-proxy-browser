@@ -186,18 +186,18 @@ function Lists({ tab, panel }: { tab: Tab; panel: string }) {
   const history = useStore((s) => s.history);
   const recent = tab.incognito ? [] : history.filter((h) => !h.title.endsWith("— search")).slice(0, 8);
   return (
-    <div className="grid w-full gap-4 sm:grid-cols-2">
-      <section className={cx(panel, "rounded-2xl p-4")}>
+    <div className="grid w-full grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2">
+      <section className={cx(panel, "min-w-0 rounded-2xl p-4")}>
         <h2 className="mb-2 text-xs font-semibold uppercase tracking-widest text-muted">{tr("Bookmarks")}</h2>
         {bookmarks.length === 0 && <p className="text-sm text-muted">{tr("No bookmarks yet. Press Ctrl+D on any page.")}</p>}
         <ul className="space-y-0.5">
           {bookmarks.slice(0, 8).map((b) => (
-            <li key={b.id}><button type="button" onClick={() => navigate(tab.id, b.url)} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-white/5"><Favicon src={b.favicon} /><span className="truncate">{b.title}</span></button></li>
+            <li key={b.id}><button type="button" onClick={() => navigate(tab.id, b.url)} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-white/5"><Favicon src={b.favicon} /><span className="min-w-0 flex-1 truncate">{b.title}</span></button></li>
           ))}
         </ul>
         {bookmarks.length > 8 && <button className="mt-1 text-xs text-secondary" onClick={() => patchUI({ sidebar: "bookmarks" })}>{tr("All bookmarks →")}</button>}
       </section>
-      <section className={cx(panel, "rounded-2xl p-4")}>
+      <section className={cx(panel, "min-w-0 rounded-2xl p-4")}>
         <h2 className="mb-2 text-xs font-semibold uppercase tracking-widest text-muted">{tr("Recently visited")}</h2>
         {recent.length === 0 && <p className="text-sm text-muted">{tab.incognito ? tr("Not shown in incognito.") : tr("Nothing yet.")}</p>}
         <ul className="space-y-0.5">
@@ -285,10 +285,13 @@ function ElegantNewTab({ tab }: { tab: Tab }) {
   const settings = useStore((s) => s.settings);
   const focusKey = useStore((s) => s.ui.omniboxFocus);
   const still = settings.lowPower || settings.fx === "off";
+  // On a phone the section sheet covers the water: stop drawing it meanwhile.
+  const sheet = useStore((s) => !!s.ui.sidebar);
+  const covered = sheet && typeof window !== "undefined" && window.innerWidth < 768;
   return (
     <div className="relative h-full overflow-hidden bg-[#06080c]" data-testid="newtab" data-style="elegant">
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_80%_at_45%_60%,#122030,#06080c_70%)]">
-        <Water still={still} />
+        <Water still={still} paused={covered} />
         <div className="nx-water-shade" />
       </div>
       <div className="absolute left-4 top-3 z-10 select-none sm:left-6 sm:top-4"><span className="nx-serif text-[2rem] italic leading-none text-fg">Nebula</span></div>

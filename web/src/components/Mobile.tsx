@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowLeft, ArrowRight, EyeOff, Menu, Plus, RotateCw, Star, X } from "lucide-react";
 import { activate, closeTab, goBack, goForward, openTab, reload, stop, toggleBookmark } from "../lib/actions.ts";
@@ -9,6 +9,7 @@ import { MODE_COLOR } from "./TabStrip.tsx";
 import { modeMenuItems } from "./Toolbar.tsx";
 import { ContextMenu, Favicon, cx } from "./ui/primitives.tsx";
 import { tabTitle, tr } from "../lib/i18n.ts";
+import { TAB_GRID, hasPreview, tabGridLayout } from "../lib/tabGrid.ts";
 
 export function useIsMobile() {
   const q = "(max-width: 767px)";
@@ -34,7 +35,7 @@ export function MobileBar({ tab }: { tab: Tab }) {
   const canFwd = tab.effectiveMode === "remote" ? !!tab.url : tab.history.index < tab.history.entries.length - 1;
   const btn = "grid h-11 w-11 place-items-center rounded-xl text-fg active:bg-white/10 disabled:opacity-30";
   return (
-    <div className="safe-bottom relative bg-surface/95 px-2 pt-2 backdrop-blur md:hidden" data-testid="mobile-bar">
+    <div className="safe-bottom relative bg-surface px-2 pt-2 md:hidden" data-testid="mobile-bar">
       <div aria-hidden className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary to-transparent opacity-80" />
       {tab.status.loading && <div aria-hidden className="loading-bar absolute inset-x-0 top-0 h-0.5" />}
       <div className="flex items-center gap-1.5">
@@ -72,36 +73,128 @@ export function MobileTabs() {
   const tabs = useStore((s) => s.tabs);
   const activeId = useStore((s) => s.activeId);
   const close = () => patchUI({ mobileTabsOpen: false });
+  const [width, setWidth] = useState(() => window.innerWidth);
+  useEffect(() => {
+    const on = () => setWidth(window.innerWidth);
+    window.addEventListener("resize", on);
+    return () => window.removeEventListener("resize", on);
+  }, []);
+  // Previews (Viewport.tsx) follow this list's scroll position.
+  const onScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    document.querySelector<HTMLElement>('[data-testid="viewport"]')?.style.setProperty("--ov-scroll", `${e.currentTarget.scrollTop}px`);
+  };
+  useEffect(() => {
+    if (!open) document.querySelector<HTMLElement>('[data-testid="viewport"]')?.style.removeProperty("--ov-scroll");
+  }, [open]);
+  const grid = tabGridLayout(width);
   return (
     <AnimatePresence>
       {open && (
         <motion.div
-          className="fixed inset-0 z-50 flex flex-col bg-bg/95 backdrop-blur md:hidden" data-testid="mobile-tab-grid"
-          initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 40 }} transition={{ duration: 0.18 }}
+          className="fixed inset-0 z-50 flex flex-col md:hidden" data-testid="mobile-tab-grid"
+          initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}
         >
-          <div className="flex items-center justify-between p-3">
+          <div className="flex shrink-0 items-center justify-between bg-bg px-3" style={{ height: TAB_GRID.header }}>
             <span className="text-sm font-semibold tracking-widest"><span className="text-gradient">{tabs.length}</span> {tr("TABS")}</span>
             <div className="flex gap-2">
               <button className="rounded-lg border border-line px-3 py-1.5 text-sm" onClick={() => { void openTab({ incognito: true }); close(); }}><EyeOff size={14} className="inline" /> {tr("Incognito")}</button>
               <button className="bg-gradient-brand rounded-lg px-3 py-1.5 text-sm font-medium text-white" onClick={close}>{tr("Done")}</button>
             </div>
           </div>
-          <div className="grid flex-1 grid-cols-2 content-start gap-3 overflow-y-auto p-3">
-            {tabs.map((t) => (
-              <div key={t.id} className={cx("relative flex h-36 flex-col rounded-2xl border p-3", t.id === activeId ? "neon-border bg-primary/10" : "border-line bg-surface", t.incognito && "border-accent/50")}>
-                <button className="flex min-h-0 flex-1 flex-col items-start gap-2 text-left" onClick={() => { activate(t.id); close(); }}>
-                  {t.incognito ? <EyeOff size={20} className="text-accent" /> : <Favicon src={t.favicon ?? t.url} size={20} incognito={t.incognito} />}
-                  <span className="line-clamp-3 text-sm">{tabTitle(t)}</span>
-                  {t.url && <span className="w-full truncate text-xs text-muted">{new URL(t.url).host}</span>}
-                </button>
-                <button aria-label={tr("Close {title}", { title: tabTitle(t) })} className="absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-full bg-black/40" onClick={() => closeTab(t.id)}><X size={15} /></button>
-              </div>
-            ))}
-            <button className="grid h-36 place-items-center rounded-2xl border border-dashed border-line text-muted" onClick={() => { void openTab(); close(); }}><Plus size={26} /></button>
+          <div className="min-h-0 flex-1 overflow-y-auto" onScroll={onScroll}>
+            <div className="relative" style={{ height: grid.height(tabs.length + 1) }}>
+              {tabs.map((t, i) => {
+                const { x, y } = grid.pos(i);
+                return (
+                  <SwipeCard key={t.id} id={t.id} width={grid.cw} onClose={() => closeTab(t.id)} style={{ left: x, top: y, width: grid.cw, height: grid.ch }}>
+                    <div className={cx("flex h-full flex-col overflow-hidden rounded-2xl border", t.id === activeId ? "border-primary/70 ring-1 ring-primary/40" : "border-line", t.incognito && "border-accent/50")}>
+                      <button className="relative block w-full shrink-0 text-left" style={{ height: grid.ph }} onClick={() => { activate(t.id); close(); }} aria-label={tabTitle(t)}>
+                        {!hasPreview(t) && (
+                          <span className="grid h-full w-full place-items-center bg-surface">
+                            {t.incognito ? <EyeOff size={30} className="text-accent" /> : <Favicon src={t.favicon ?? t.url} size={34} incognito={t.incognito} />}
+                          </span>
+                        )}
+                      </button>
+                      <div className="flex min-w-0 flex-1 items-center gap-2 border-t border-line bg-surface pl-2.5 pr-1">
+                        {t.incognito ? <EyeOff size={14} className="shrink-0 text-accent" /> : <Favicon src={t.favicon ?? t.url} size={14} incognito={t.incognito} />}
+                        <button className="min-w-0 flex-1 truncate text-left text-xs" onClick={() => { activate(t.id); close(); }}>{tabTitle(t)}</button>
+                        <button aria-label={tr("Close {title}", { title: tabTitle(t) })} className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted" onClick={() => closeTab(t.id)}><X size={15} /></button>
+                      </div>
+                    </div>
+                  </SwipeCard>
+                );
+              })}
+              {(() => {
+                const { x, y } = grid.pos(tabs.length);
+                return <button aria-label={tr("New tab")} className="absolute grid place-items-center rounded-2xl border border-dashed border-line bg-bg text-muted" style={{ left: x, top: y, width: grid.cw, height: grid.ch }} onClick={() => { void openTab(); close(); }}><Plus size={26} /></button>;
+              })()}
+            </div>
           </div>
         </motion.div>
       )}
     </AnimatePresence>
+  );
+}
+
+/**
+ * A tab card that closes when swiped sideways (past about a third of its width). Vertical movement is left to
+ * the list's own scrolling. The card's live preview (in the viewport) is moved along through --dx.
+ */
+function SwipeCard({ id, width, onClose, style, children }: { id: string; width: number; onClose: () => void; style: React.CSSProperties; children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const st = useRef<{ x: number; y: number; dx: number; drag: boolean; pid: number } | null>(null);
+  const moved = useRef(false);
+  const preview = () => document.querySelector<HTMLElement>(`[data-preview="${CSS.escape(id)}"]`);
+  const place = (dx: number, animate: boolean) => {
+    const el = ref.current;
+    if (!el) return;
+    const fade = String(1 - Math.min(Math.abs(dx) / width, 0.8));
+    const tr = animate ? "transform .2s ease, opacity .2s ease" : "none";
+    el.style.transition = tr; el.style.transform = `translateX(${dx}px)`; el.style.opacity = fade;
+    const p = preview();
+    if (p) { p.style.transition = tr; p.style.setProperty("--dx", `${dx}px`); p.style.opacity = fade; }
+  };
+  const settle = () => {
+    const p = preview();
+    if (p) p.style.transition = "none";
+  };
+  const end = () => {
+    const s = st.current;
+    st.current = null;
+    if (!s?.drag) return;
+    if (Math.abs(s.dx) > width * 0.35) {
+      place(Math.sign(s.dx) * window.innerWidth, true);
+      window.setTimeout(onClose, 180);
+    } else {
+      place(0, true);
+      window.setTimeout(settle, 220);
+    }
+  };
+  return (
+    <div
+      ref={ref}
+      className="absolute touch-pan-y select-none"
+      style={style}
+      data-testid="tab-card"
+      onPointerDown={(e) => { if (e.button === 0) { st.current = { x: e.clientX, y: e.clientY, dx: 0, drag: false, pid: e.pointerId }; moved.current = false; } }}
+      onPointerMove={(e) => {
+        const s = st.current;
+        if (!s || e.pointerId !== s.pid) return;
+        const dx = e.clientX - s.x, dy = e.clientY - s.y;
+        if (!s.drag) {
+          if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.5) { s.drag = true; moved.current = true; ref.current?.setPointerCapture(e.pointerId); }
+          else if (Math.abs(dy) > 10) { st.current = null; return; }
+          else return;
+        }
+        s.dx = dx;
+        place(dx, false);
+      }}
+      onPointerUp={end}
+      onPointerCancel={end}
+      onClickCapture={(e) => { if (moved.current) { e.stopPropagation(); e.preventDefault(); moved.current = false; } }}
+    >
+      {children}
+    </div>
   );
 }
 

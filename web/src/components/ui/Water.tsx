@@ -117,8 +117,12 @@ void main(){
 
 const SCALES = [1, 0.82, 0.66, 0.52, 0.4];
 
-export function Water({ still = false }: { still?: boolean }) {
+/** `paused`: something covers the water (a sheet on a phone); keep the last frame and draw nothing until uncovered. */
+export function Water({ still = false, paused = false }: { still?: boolean; paused?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const pausedRef = useRef(paused);
+  const kickRef = useRef<() => void>(() => {});
+  useEffect(() => { pausedRef.current = paused; kickRef.current(); }, [paused]);
 
   useEffect(() => {
     const canvas = ref.current;
@@ -152,7 +156,9 @@ export function Water({ still = false }: { still?: boolean }) {
     let level = 0, sizedLevel = -1;
     const size = () => {
       const w = canvas.clientWidth || 1, hgt = canvas.clientHeight || 1;
-      const kk = Math.min(Math.min(window.devicePixelRatio || 1, 1.25) * SCALES[level], 1600 / w);
+      // Phones: one buffer pixel per CSS pixel is plenty for soft water and halves the work of a 1.25 ratio.
+      const maxRatio = w < 768 ? 1 : 1.25;
+      const kk = Math.min(Math.min(window.devicePixelRatio || 1, maxRatio) * SCALES[level], 1600 / w);
       const W = Math.max(1, Math.round(w * kk)), H = Math.max(1, Math.round(hgt * kk));
       // Resize only for a new quality step or a real change (>12%): a phone's address bar sliding in and out
       // changes the height a little, and resizing the buffer for that would flash the picture.
@@ -185,7 +191,7 @@ export function Water({ still = false }: { still?: boolean }) {
     let raf = 0, last = 0, onScreen = true, stopped = false, frames = 0, spent = 0;
     const loop = (now: number) => {
       raf = 0;
-      if (stopped || document.hidden || !onScreen) return;
+      if (stopped || document.hidden || !onScreen || pausedRef.current) return;
       if (!last || now - last >= 15) {
         if (last) {
           spent += Math.min(now - last, 250); frames++;
@@ -201,12 +207,14 @@ export function Water({ still = false }: { still?: boolean }) {
       }
       raf = requestAnimationFrame(loop);
     };
-    const kick = () => { last = 0; frames = 0; spent = 0; if (!raf && !stopped && !document.hidden && onScreen) raf = requestAnimationFrame(loop); };
+    const kick = () => { last = 0; frames = 0; spent = 0; if (!raf && !stopped && !document.hidden && onScreen && !pausedRef.current) raf = requestAnimationFrame(loop); };
+    kickRef.current = kick;
     const io = new IntersectionObserver(([e]) => { onScreen = e.isIntersecting; kick(); });
     io.observe(canvas);
     document.addEventListener("visibilitychange", kick);
     kick();
     return () => {
+      kickRef.current = () => {};
       cancelAnimationFrame(raf); io.disconnect(); document.removeEventListener("visibilitychange", kick);
       gl.getExtension("WEBGL_lose_context")?.loseContext();
     };
