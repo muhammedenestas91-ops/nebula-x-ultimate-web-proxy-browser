@@ -13,6 +13,7 @@ import { createHtmlRewriter } from "./rewriteHtml.js";
 import { rewriteCss } from "./rewriteCss.js";
 import { classifyResponse, type Classification } from "./classify.js";
 import { errorPage, pageLang } from "./errorPage.js";
+import { clientIp } from "../net/clientIp.js";
 
 /** Request headers never forwarded upstream (hop-by-hop, managed, or identifying). */
 const DROP_REQ = new Set([
@@ -71,9 +72,7 @@ function headerStr(h: string | string[] | undefined): string {
   return Array.isArray(h) ? h.join(", ") : (h ?? "");
 }
 
-function clientIp(req: IncomingMessage): string {
-  return req.socket.remoteAddress ?? "unknown";
-}
+
 
 /** The page (target URL) that initiated this request, taken from our own Referer. */
 function initiatorOf(req: IncomingMessage): URL | null {
@@ -159,7 +158,7 @@ export async function handleFastProxy(core: Hypercore, req: IncomingMessage, res
   if (!target) return fail(new ProxyError("invalid_url", "Malformed proxy URL", 400));
   const cap = info.cap;
 
-  if (!core.rateLimiter.take(`cap:${cap}`) || !core.rateLimiter.take(`ip:${clientIp(req)}`)) {
+  if (!core.rateLimiter.take(`cap:${cap}`) || !core.rateLimiter.take(`ip:${clientIp(req, core.config.trustProxy)}`)) {
     return fail(new ProxyError("rate_limited", "Rate limit exceeded", 429));
   }
 

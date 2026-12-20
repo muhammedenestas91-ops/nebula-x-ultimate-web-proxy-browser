@@ -150,7 +150,7 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
     <div className="fixed inset-0 z-[90] grid place-items-center bg-black/60 p-4" onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div role="dialog" aria-modal="true" aria-label={title} className={cx("glass neon-border w-full rounded-2xl p-5 shadow-2xl", wide ? "max-w-2xl" : "max-w-md")}>
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="font-display text-base font-semibold tracking-wide">{title}</h2>
+          <h2 className="text-base font-semibold tracking-wide">{title}</h2>
           <IconButton label={tr("Close")} onClick={onClose}><X size={16} /></IconButton>
         </div>
         {children}

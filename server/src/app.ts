@@ -11,6 +11,7 @@ import { handleFastProxy, handleCookieWrite } from "./proxy/fastProxy.js";
 import { handleWsUpgrade } from "./proxy/wsBridge.js";
 import { parseProxyPath, encodeProxyUrl, proxyPrefix } from "./proxy/codec.js";
 import { configureWisp, handleWispUpgrade } from "./wisp.js";
+import { clientIp } from "./net/clientIp.js";
 import { GuardProxy } from "./security/guardProxy.js";
 import { RemoteManager } from "./remote/manager.js";
 import { ProxyError } from "./security/errors.js";
@@ -124,7 +125,8 @@ export async function createApp(config: AppConfig, opts: { dbFile?: string; webR
 
   const fastify = Fastify({
     logger: opts.logger === false ? false : { level: config.logLevel },
-    trustProxy: config.trustProxy,
+    // one trusted hop: req.ip is the address that proxy saw, not an entry the client wrote into X-Forwarded-For
+    trustProxy: config.trustProxy ? (_addr: string, hop: number) => hop < 1 : false,
     bodyLimit: 64 * 1024,
     serverFactory: (handler) => { fastifyHandler = handler; return server; },
   });
@@ -260,19 +262,24 @@ export async function createApp(config: AppConfig, opts: { dbFile?: string; webR
   });
 
   // ---------- static: Scramjet/Epoxy assets + built UI ----------
-  await fastify.register(fastifyStatic, { root: path.join(pkgDir("@mercuryworkshop/scramjet"), "dist"), prefix: "/scramjet/", decorateReply: false, maxAge: "1d" });
-  await fastify.register(fastifyStatic, { root: path.join(pkgDir("@mercuryworkshop/scramjet-controller"), "dist"), prefix: "/controller/", decorateReply: false, maxAge: "1d" });
-  await fastify.register(fastifyStatic, { root: path.join(pkgDir("@mercuryworkshop/epoxy-transport"), "dist"), prefix: "/epoxy/", decorateReply: false, maxAge: "1d" });
-  await fastify.register(fastifyStatic, { root: PUBLIC_DIR, prefix: "/__static/", decorateReply: false });
+  // A production build copies the engine into dist/engine with brotli/gzip twins (scripts/precompress.mjs);
+  // in development it is served straight from node_modules.
   const webRoot = opts.webRoot ?? path.resolve(PUBLIC_DIR, "../../dist/web");
+  const engineRoot = path.resolve(webRoot, "../engine");
+  const engineDir = (pkg: string, as: string) => (existsSync(path.join(engineRoot, as)) ? path.join(engineRoot, as) : path.join(pkgDir(pkg), "dist"));
+  for (const [pkg, as] of [["@mercuryworkshop/scramjet", "scramjet"], ["@mercuryworkshop/scramjet-controller", "controller"], ["@mercuryworkshop/epoxy-transport", "epoxy"]] as const) {
+    await fastify.register(fastifyStatic, { root: engineDir(pkg, as), prefix: `/${as}/`, decorateReply: false, maxAge: "1d", preCompressed: true });
+  }
+  await fastify.register(fastifyStatic, { root: PUBLIC_DIR, prefix: "/__static/", decorateReply: false });
   if (existsSync(webRoot)) {
     await fastify.register(fastifyStatic, {
-      root: webRoot, prefix: "/", wildcard: false,
-      setHeaders: (res, file) => {
-        if (/\/assets\//.test(file)) res.setHeader("cache-control", "public, max-age=31536000, immutable");
-        else res.setHeader("cache-control", "no-cache");
-        if (file.endsWith(".html")) res.setHeader("content-security-policy", "frame-ancestors 'self'");
-        if (file.endsWith("sw.js")) res.setHeader("service-worker-allowed", "/");
+      root: webRoot, prefix: "/", wildcard: false, preCompressed: true,
+      setHeaders: (reply, file) => {
+        if (/\/assets\//.test(file)) reply.header("cache-control", "public, max-age=31536000, immutable");
+        else reply.header("cache-control", "no-cache");
+        reply.header("x-content-type-options", "nosniff");
+        if (file.endsWith(".html")) { reply.header("content-security-policy", "frame-ancestors 'self'"); reply.header("referrer-policy", "strict-origin-when-cross-origin"); }
+        if (file.endsWith("sw.js")) reply.header("service-worker-allowed", "/");
       },
     });
     fastify.setNotFoundHandler((req, reply) => {
@@ -302,7 +309,7 @@ export async function createApp(config: AppConfig, opts: { dbFile?: string; webR
       const cap = new URL(url, "http://x").searchParams.get("cap") ?? "";
       const sid = parseCookies(req.headers.cookie)[SID];
       if (!sid || !core.sessions.ownsCap(sid, cap)) return deny(403);
-      if (!core.rateLimiter.take(`ip:${req.socket.remoteAddress}`, 5)) return deny(429);
+      if (!core.rateLimiter.take(`ip:${clientIp(req, config.trustProxy)}`, 5)) return deny(429);
       return rbWss.handleUpgrade(req, socket, head, (ws) => remote.attach(ws, cap));
     }
     deny(404);

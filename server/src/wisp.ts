@@ -3,6 +3,7 @@ import type { Duplex } from "node:stream";
 // @ts-ignore - wisp-js ships no type declarations
 import { server as wisp, logging } from "@mercuryworkshop/wisp-js/server";
 import type { Hypercore } from "./hypercore.js";
+import { clientIp } from "./net/clientIp.js";
 
 /**
  * Wisp endpoint for Compatibility mode (Scramjet + Epoxy). TLS is end-to-end
@@ -30,7 +31,7 @@ export function configureWisp(core: Hypercore) {
 }
 
 export function handleWispUpgrade(core: Hypercore, req: IncomingMessage, socket: Duplex, head: Buffer) {
-  if (!core.rateLimiter.take(`ip:${req.socket.remoteAddress}`, 5)) {
+  if (!core.rateLimiter.take(`ip:${clientIp(req, core.config.trustProxy)}`, 5)) {
     socket.write("HTTP/1.1 429 Too Many Requests\r\nConnection: close\r\n\r\n");
     socket.destroy();
     return;

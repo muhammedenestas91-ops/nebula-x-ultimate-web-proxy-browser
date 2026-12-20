@@ -68,3 +68,13 @@ test("name-only checks (used when an authorized egress proxy resolves DNS)", () 
   assert.throws(() => r.checkName("[::1]"));
   assert.doesNotThrow(() => r.checkName("en.wikipedia.org"));
 });
+
+test("rate-limit identity: behind a trusted proxy the proxy-appended client address is used, never a forged one", async () => {
+  const { clientIp } = await import("../../server/src/net/clientIp.ts");
+  const req = (xff: string | undefined, peer = "10.0.0.5") => ({ headers: xff === undefined ? {} : { "x-forwarded-for": xff }, socket: { remoteAddress: peer } }) as any;
+  assert.equal(clientIp(req("203.0.113.9"), true), "203.0.113.9");
+  assert.equal(clientIp(req("1.1.1.1, 203.0.113.9"), true), "203.0.113.9", "a client-supplied left entry is ignored");
+  assert.equal(clientIp(req("203.0.113.9"), false), "10.0.0.5", "XFF ignored without TRUST_PROXY");
+  assert.equal(clientIp(req(undefined), true), "10.0.0.5");
+  assert.equal(clientIp(req("<script>"), true), "10.0.0.5");
+});

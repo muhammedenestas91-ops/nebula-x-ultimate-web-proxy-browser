@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
+import { flushSync } from "react-dom";
 import { motion } from "motion/react";
-import { Check, Cpu, EyeOff, Palette, Pencil, Plus, Settings2, ShieldAlert, Sparkles, X, Zap } from "lucide-react";
+import { Check, Cpu, EyeOff, Palette, Pencil, Plus, Settings2, ShieldAlert, Sparkles, WandSparkles, X, Zap } from "lucide-react";
 import { Omnibox } from "../Omnibox.tsx";
 import { locale, tr } from "../../lib/i18n.ts";
 import { addTile, navigate, openTab, removeTile } from "../../lib/actions.ts";
 import { SEARCH_PROVIDERS, type SearchProvider } from "../../lib/search.ts";
 import { displayUrl } from "../../lib/omnibox.ts";
-import { patchSettings, patchUI, updateTab, useStore, type ProxyMode, type Tab, type ThemeId } from "../../lib/store.ts";
+import { getState, patchSettings, patchUI, updateTab, useStore, type ProxyMode, type Tab, type ThemeId } from "../../lib/store.ts";
+import { Water } from "../ui/Water.tsx";
 import { Button, Favicon, Modal, Select, cx, timeAgo } from "../ui/primitives.tsx";
 
 export const THEMES: { id: ThemeId; name: string; swatch: string[] }[] = [
@@ -20,14 +22,66 @@ export const MODE_OPTIONS: { value: ProxyMode; label: string }[] = [
   { value: "auto", label: "Automatic" }, { value: "fast", label: "Fast Proxy" }, { value: "compat", label: "Compatibility" }, { value: "remote", label: "Remote Browser" },
 ];
 
-function Clock() {
+function useNow(): Date {
   const [now, setNow] = useState(() => new Date());
-  useEffect(() => { const t = window.setInterval(() => setNow(new Date()), 1000); return () => window.clearInterval(t); }, []);
+  useEffect(() => {
+    // tick on the minute boundary only: the display has no seconds
+    let t = 0;
+    const arm = () => { t = window.setTimeout(() => { setNow(new Date()); arm(); }, 60_000 - (Date.now() % 60_000) + 50); };
+    arm();
+    return () => window.clearTimeout(t);
+  }, []);
+  return now;
+}
+
+function Clock() {
+  const now = useNow();
   return (
     <div className="text-center">
       <div className="nx-glow-text font-display text-4xl font-semibold tabular-nums tracking-wider text-fg sm:text-6xl">{now.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })}</div>
       <div className="mt-1 text-xs uppercase tracking-[0.25em] text-muted sm:text-sm">{now.toLocaleDateString(locale(), { weekday: "long", year: "numeric", month: "long", day: "numeric" })}</div>
     </div>
+  );
+}
+
+function QuietClock() {
+  const now = useNow();
+  return (
+    <p className="text-sm tracking-wide text-muted">
+      <span className="tabular-nums text-fg/90">{now.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })}</span>
+      <span className="mx-2 opacity-50">·</span>{now.toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" })}
+    </p>
+  );
+}
+
+/** The "Change" button: switches between the futuristic and the elegant style, with a cross-fade where supported. */
+export function toggleStyle() {
+  const next = getState().settings.style === "elegant" ? "futuristic" : "elegant";
+  const apply = () => flushSync(() => patchSettings({ style: next }));
+  const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
+  if (doc.startViewTransition && getState().settings.fx !== "off" && !matchMedia("(prefers-reduced-motion: reduce)").matches) doc.startViewTransition(apply);
+  else apply();
+}
+
+function ChangeButton({ elegant }: { elegant: boolean }) {
+  return (
+    <button type="button" data-testid="change-style" onClick={toggleStyle} title={tr("Switch style")} aria-label={tr("Switch style")}
+      className={cx("absolute right-3 top-3 z-10 flex items-center gap-2 rounded-full px-4 py-2 text-sm transition sm:right-5 sm:top-5",
+        elegant ? "border border-white/15 bg-white/[0.06] text-fg hover:bg-white/[0.12]" : "nx-chip border border-primary/50 bg-surface/80 font-display text-xs tracking-[0.2em] text-fg shadow-[0_0_22px_-6px_var(--nx-primary)] hover:border-secondary")}>
+      <WandSparkles size={15} className={elegant ? "text-primary" : "text-secondary"} /> Change
+    </button>
+  );
+}
+
+/** Thin-line mark for the elegant style: an eight-point star inside a ring. */
+function Mark() {
+  return (
+    <svg aria-hidden viewBox="0 0 64 64" className="h-14 w-14 text-fg/90" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round">
+      <circle cx="32" cy="32" r="27" opacity=".45" />
+      <path d="M32 6 L36 28 L58 32 L36 36 L32 58 L28 36 L6 32 L28 28 Z" />
+      <path d="M32 18 L34 30 L46 32 L34 34 L32 46 L30 34 L18 32 L30 30 Z" opacity=".55" />
+      <circle cx="32" cy="32" r="2.2" fill="currentColor" stroke="none" />
+    </svg>
   );
 }
 
@@ -43,12 +97,13 @@ function Emblem() {
   );
 }
 
-function EngineChip({ p, active, onPick }: { p: SearchProvider; active: boolean; onPick(): void }) {
+function EngineChip({ p, active, onPick, quiet }: { p: SearchProvider; active: boolean; onPick(): void; quiet?: boolean }) {
   return (
     <button
       type="button" role="radio" aria-checked={active} data-testid={`engine-${p.id}`} onClick={onPick} title={tr("Search with {name}", { name: p.name })}
-      className={cx("nx-chip flex shrink-0 items-center gap-2 rounded-full border py-1.5 pl-1.5 pr-3.5 text-xs font-medium", active ? "text-fg" : "border-line bg-surface-2/70 text-muted hover:text-fg")}
-      style={active ? { borderColor: p.color, background: `color-mix(in srgb, ${p.color} 20%, transparent)`, boxShadow: `0 0 18px -4px ${p.color}, inset 0 0 12px -6px ${p.color}` } : undefined}
+      className={cx("nx-chip flex shrink-0 items-center gap-2 rounded-full border py-1.5 pl-1.5 pr-3.5 text-xs font-medium",
+        quiet ? (active ? "border-white/30 bg-black/45 text-fg" : "border-white/10 bg-black/35 text-fg/75 hover:text-fg") : active ? "text-fg" : "border-line bg-surface-2/70 text-muted hover:text-fg")}
+      style={active && !quiet ? { borderColor: p.color, background: `color-mix(in srgb, ${p.color} 20%, transparent)`, boxShadow: `0 0 18px -4px ${p.color}, inset 0 0 12px -6px ${p.color}` } : undefined}
     >
       <span className="grid h-6 w-6 place-items-center rounded-full bg-white/95"><Favicon src={p.icon} size={15} fallback={{ label: p.name, color: p.color }} /></span>
       {p.name}
@@ -57,27 +112,139 @@ function EngineChip({ p, active, onPick }: { p: SearchProvider; active: boolean;
   );
 }
 
-export function NewTab({ tab }: { tab: Tab }) {
+function IncognitoNote({ quiet }: { quiet?: boolean }) {
+  return (
+    <div className={cx("flex max-w-xl items-start gap-3 rounded-xl border p-3 text-sm text-fg", quiet ? "nx-quiet" : "border-accent/30 bg-accent/10")}>
+      <EyeOff size={18} className="mt-0.5 shrink-0 text-accent" />
+      <div>
+        <b>{tr("Incognito tab.")}</b> {tr("History, tabs and downloads are not saved, and this tab gets its own temporary cookie jar that is deleted when the last incognito tab closes.")}
+        <span className="mt-1 block text-muted">{tr("Incognito is not anonymity: websites still see this server's IP address, your account logins still identify you, and the server operator's network can observe traffic.")}</span>
+      </div>
+    </div>
+  );
+}
+
+function EngineChips({ quiet }: { quiet?: boolean }) {
+  const engine = useStore((s) => s.settings.searchEngine);
+  return (
+    <div role="radiogroup" aria-label={tr("Search engine")} className="no-scrollbar -mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:-mx-20 sm:flex-wrap sm:justify-center sm:overflow-visible sm:px-0">
+      {SEARCH_PROVIDERS.map((p) => <EngineChip key={p.id} p={p} quiet={quiet} active={engine === p.id} onPick={() => patchSettings({ searchEngine: p.id })} />)}
+    </div>
+  );
+}
+
+function ModeSelect({ tab }: { tab: Tab }) {
+  return (
+    <label className="flex items-center gap-2">
+      <Cpu size={14} className="text-secondary" /><span className="uppercase tracking-widest">{tr("Mode")}</span>
+      <Select label={tr("Default proxy mode")} value={tab.mode} onChange={(v) => { patchSettings({ defaultMode: v }); updateTab(tab.id, { mode: v }); }} options={MODE_OPTIONS.map((o) => ({ ...o, label: tr(o.label) }))} />
+    </label>
+  );
+}
+
+function Tiles({ tab, panel }: { tab: Tab; panel: string }) {
   const tiles = useStore((s) => s.tiles);
-  const bookmarks = useStore((s) => s.bookmarks);
-  const history = useStore((s) => s.history);
-  const settings = useStore((s) => s.settings);
-  const focusKey = useStore((s) => s.ui.omniboxFocus);
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
   const [form, setForm] = useState({ title: "", url: "" });
-  const recent = tab.incognito ? [] : history.filter((h) => !h.title.endsWith("— search")).slice(0, 8);
-
   return (
-    <div className="starfield relative h-full overflow-hidden" data-testid="newtab">
-      <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="nx-aurora -left-24 -top-24 h-80 w-80 bg-primary" />
-        <div className="nx-aurora -right-24 top-1/3 h-72 w-72 bg-secondary" style={{ animationDelay: "-6s" }} />
-        <div className="nx-aurora bottom-0 left-1/4 h-64 w-64 bg-accent" style={{ animationDelay: "-11s", opacity: 0.25 }} />
-        <div className="nx-grid" />
+    <section className="w-full">
+      <div className="mb-3 flex items-center justify-between">
+        <h2 className="text-xs font-semibold uppercase tracking-widest text-muted">{tr("Quick access")}</h2>
+        <div className="flex gap-1">
+          <Button onClick={() => setAdding(true)} className="text-xs"><Plus size={13} /> {tr("Add")}</Button>
+          <Button onClick={() => setEditing((e) => !e)} className={cx("text-xs", editing && "bg-primary/25")}><Pencil size={13} /> {editing ? tr("Done") : tr("Edit")}</Button>
+        </div>
       </div>
+      <div className="grid grid-cols-3 gap-3 sm:grid-cols-6">
+        {tiles.map((t, i) => (
+          <motion.div key={t.id} initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: Math.min(i, 10) * 0.03 }} className="relative">
+            <button type="button" data-testid="tile" onClick={() => !editing && navigate(tab.id, t.url)} onAuxClick={(e) => e.button === 1 && void openTab({ url: t.url, background: true })}
+              className={cx(panel, "group flex w-full flex-col items-center gap-2 rounded-2xl px-2 py-4 transition hover:-translate-y-0.5 hover:border-primary/60")}>
+              <span className="grid h-11 w-11 place-items-center rounded-xl bg-white/90 shadow-[0_0_18px_-6px_var(--nx-primary)] ring-1 ring-white/10 transition group-hover:ring-2 group-hover:ring-primary/70"><Favicon src={`${new URL(t.url).origin}/favicon.ico`} size={24} fallback={{ label: t.title || t.url }} /></span>
+              <span className="w-full truncate text-center text-xs text-fg">{t.title}</span>
+            </button>
+            {editing && <button type="button" aria-label={tr("Remove {title}", { title: t.title })} onClick={() => removeTile(t.id)} className="absolute -right-1.5 -top-1.5 grid h-6 w-6 place-items-center rounded-full bg-accent text-white shadow"><X size={13} /></button>}
+          </motion.div>
+        ))}
+      </div>
+      {adding && (
+        <Modal title={tr("Add quick access tile")} onClose={() => setAdding(false)}>
+          <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); addTile(form.title, form.url); setForm({ title: "", url: "" }); setAdding(false); }}>
+            <input autoFocus placeholder={tr("Name (optional)")} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className="w-full rounded-lg border border-line bg-surface-2 px-3 py-2 text-sm outline-none focus:border-primary" />
+            <input placeholder="example.com" value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} className="w-full rounded-lg border border-line bg-surface-2 px-3 py-2 text-sm outline-none focus:border-primary" />
+            <div className="flex justify-end gap-2"><Button onClick={() => setAdding(false)}>{tr("Cancel")}</Button><Button variant="primary" type="submit">{tr("Add tile")}</Button></div>
+          </form>
+        </Modal>
+      )}
+    </section>
+  );
+}
+
+function Lists({ tab, panel }: { tab: Tab; panel: string }) {
+  const bookmarks = useStore((s) => s.bookmarks);
+  const history = useStore((s) => s.history);
+  const recent = tab.incognito ? [] : history.filter((h) => !h.title.endsWith("— search")).slice(0, 8);
+  return (
+    <div className="grid w-full gap-4 sm:grid-cols-2">
+      <section className={cx(panel, "rounded-2xl p-4")}>
+        <h2 className="mb-2 text-xs font-semibold uppercase tracking-widest text-muted">{tr("Bookmarks")}</h2>
+        {bookmarks.length === 0 && <p className="text-sm text-muted">{tr("No bookmarks yet. Press Ctrl+D on any page.")}</p>}
+        <ul className="space-y-0.5">
+          {bookmarks.slice(0, 8).map((b) => (
+            <li key={b.id}><button type="button" onClick={() => navigate(tab.id, b.url)} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-white/5"><Favicon src={b.favicon} /><span className="truncate">{b.title}</span></button></li>
+          ))}
+        </ul>
+        {bookmarks.length > 8 && <button className="mt-1 text-xs text-secondary" onClick={() => patchUI({ sidebar: "bookmarks" })}>{tr("All bookmarks →")}</button>}
+      </section>
+      <section className={cx(panel, "rounded-2xl p-4")}>
+        <h2 className="mb-2 text-xs font-semibold uppercase tracking-widest text-muted">{tr("Recently visited")}</h2>
+        {recent.length === 0 && <p className="text-sm text-muted">{tab.incognito ? tr("Not shown in incognito.") : tr("Nothing yet.")}</p>}
+        <ul className="space-y-0.5">
+          {recent.map((h) => (
+            <li key={h.url}><button type="button" onClick={() => navigate(tab.id, h.url)} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-white/5"><Favicon src={h.favicon} /><span className="min-w-0 flex-1 truncate">{h.title || displayUrl(h.url)}</span><span className="shrink-0 text-[11px] text-muted">{timeAgo(h.lastVisit)}</span></button></li>
+          ))}
+        </ul>
+      </section>
+    </div>
+  );
+}
+
+function Footer() {
+  return (
+    <>
+      <div className="flex flex-wrap justify-center gap-2">
+        <Button onClick={() => void openTab({ incognito: true })}><EyeOff size={14} /> {tr("New incognito tab")}</Button>
+        <Button onClick={() => patchUI({ sidebar: "settings" })}><Settings2 size={14} /> {tr("Settings")}</Button>
+        <Button onClick={() => patchUI({ sidebar: "performance" })}><Zap size={14} /> {tr("Performance")}</Button>
+        <Button onClick={() => patchUI({ sidebar: "privacy" })}><ShieldAlert size={14} /> {tr("Privacy center")}</Button>
+      </div>
+      <p className="flex items-center gap-1.5 text-center text-[11px] text-muted"><Sparkles size={12} className="shrink-0" /> {tr("Address bar suggestions come only from your local history, bookmarks and tabs — no queries are sent while you type.")}</p>
+    </>
+  );
+}
+
+export function NewTab({ tab }: { tab: Tab }) {
+  const style = useStore((s) => s.settings.style);
+  return style === "elegant" ? <ElegantNewTab tab={tab} /> : <FuturisticNewTab tab={tab} />;
+}
+
+function FuturisticNewTab({ tab }: { tab: Tab }) {
+  const settings = useStore((s) => s.settings);
+  const focusKey = useStore((s) => s.ui.omniboxFocus);
+  return (
+    <div className="starfield relative h-full overflow-hidden" data-testid="newtab" data-style="futuristic">
+      <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+        <div className="nx-grid" />
+        <div className="nx-horizon" />
+        <div className="nx-aurora -left-32 -top-32 h-[28rem] w-[28rem]" style={{ ["--glow" as string]: "var(--nx-primary)" }} />
+        <div className="nx-aurora -right-32 top-1/4 h-96 w-96" style={{ ["--glow" as string]: "var(--nx-secondary)", animationDelay: "-6s" }} />
+        <div className="nx-aurora bottom-[-4rem] left-1/4 h-80 w-80" style={{ ["--glow" as string]: "var(--nx-accent)", animationDelay: "-11s", opacity: 0.3 }} />
+        <div className="nx-sweep" />
+      </div>
+      <ChangeButton elegant={false} />
       <div className="absolute inset-0 overflow-y-auto">
-      <div className="relative mx-auto flex min-h-full max-w-4xl flex-col items-center gap-6 px-4 pb-24 pt-[5vh] sm:gap-8 sm:px-5 sm:pt-[8vh]">
+      <div className="relative mx-auto flex min-h-full max-w-4xl flex-col items-center gap-6 px-4 pb-24 pt-[7vh] sm:gap-8 sm:px-5 sm:pt-[8vh]">
         {settings.showClock && <Clock />}
         <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }} className="flex flex-col items-center gap-3">
           <Emblem />
@@ -85,26 +252,13 @@ export function NewTab({ tab }: { tab: Tab }) {
           <p className="flex items-center gap-2 text-[10px] uppercase tracking-[0.4em] text-muted sm:text-xs"><span className="h-px w-6 bg-gradient-to-r from-transparent to-secondary" />{tr("Hypercore Edition")}<span className="h-px w-6 bg-gradient-to-l from-transparent to-secondary" /></p>
         </motion.div>
 
-        {tab.incognito && (
-          <div className="flex max-w-xl items-start gap-3 rounded-xl border border-accent/30 bg-accent/10 p-3 text-sm text-fg">
-            <EyeOff size={18} className="mt-0.5 shrink-0 text-accent" />
-            <div>
-              <b>{tr("Incognito tab.")}</b> {tr("History, tabs and downloads are not saved, and this tab gets its own temporary cookie jar that is deleted when the last incognito tab closes.")}
-              <span className="mt-1 block text-muted">{tr("Incognito is not anonymity: websites still see this server's IP address, your account logins still identify you, and the server operator's network can observe traffic.")}</span>
-            </div>
-          </div>
-        )}
+        {tab.incognito && <IncognitoNote />}
 
         <div className="w-full max-w-2xl">
-          <div className="nx-frame"><div className="bg-surface"><Omnibox tab={tab} variant="hero" autoFocusKey={focusKey} /></div></div>
-          <div role="radiogroup" aria-label={tr("Search engine")} className="no-scrollbar -mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:-mx-20 sm:flex-wrap sm:justify-center sm:overflow-visible sm:px-0">
-            {SEARCH_PROVIDERS.map((p) => <EngineChip key={p.id} p={p} active={settings.searchEngine === p.id} onPick={() => patchSettings({ searchEngine: p.id })} />)}
-          </div>
-          <div className="glass neon-border mt-3 flex flex-wrap items-center justify-center gap-x-5 gap-y-3 rounded-2xl px-4 py-3 text-xs text-muted">
-            <label className="flex items-center gap-2">
-              <Cpu size={14} className="text-secondary" /><span className="uppercase tracking-widest">{tr("Mode")}</span>
-              <Select label={tr("Default proxy mode")} value={tab.mode} onChange={(v) => { patchSettings({ defaultMode: v }); updateTab(tab.id, { mode: v }); }} options={MODE_OPTIONS.map((o) => ({ ...o, label: tr(o.label) }))} />
-            </label>
+          <div className="nx-hud"><div className="nx-frame"><div className="bg-surface"><Omnibox tab={tab} variant="hero" autoFocusKey={focusKey} /></div></div></div>
+          <EngineChips />
+          <div className="nx-panel neon-border mt-3 flex flex-wrap items-center justify-center gap-x-5 gap-y-3 rounded-2xl px-4 py-3 text-xs text-muted">
+            <ModeSelect tab={tab} />
             <div className="flex items-center gap-2">
               <Palette size={14} className="text-accent" /><span className="uppercase tracking-widest">{tr("Theme")}</span>
               <div className="flex gap-1.5">
@@ -118,69 +272,47 @@ export function NewTab({ tab }: { tab: Tab }) {
           </div>
         </div>
 
-        <section className="w-full">
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-xs font-semibold uppercase tracking-widest text-muted">{tr("Quick access")}</h2>
-            <div className="flex gap-1">
-              <Button onClick={() => setAdding(true)} className="text-xs"><Plus size={13} /> {tr("Add")}</Button>
-              <Button onClick={() => setEditing((e) => !e)} className={cx("text-xs", editing && "bg-primary/25")}><Pencil size={13} /> {editing ? tr("Done") : tr("Edit")}</Button>
-            </div>
-          </div>
-          <div className="grid grid-cols-3 gap-3 sm:grid-cols-6">
-            {tiles.map((t, i) => (
-              <motion.div key={t.id} initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: Math.min(i, 10) * 0.03 }} className="relative">
-                <button type="button" data-testid="tile" onClick={() => !editing && navigate(tab.id, t.url)} onAuxClick={(e) => e.button === 1 && void openTab({ url: t.url, background: true })}
-                  className="glass neon-border group flex w-full flex-col items-center gap-2 rounded-2xl px-2 py-4 transition hover:-translate-y-0.5 hover:border-primary/60">
-                  <span className="grid h-11 w-11 place-items-center rounded-xl bg-white/90 shadow-[0_0_18px_-6px_var(--nx-primary)] ring-1 ring-white/10 transition group-hover:ring-2 group-hover:ring-primary/70"><Favicon src={`${new URL(t.url).origin}/favicon.ico`} size={24} fallback={{ label: t.title || t.url }} /></span>
-                  <span className="w-full truncate text-center text-xs text-fg">{t.title}</span>
-                </button>
-                {editing && <button type="button" aria-label={tr("Remove {title}", { title: t.title })} onClick={() => removeTile(t.id)} className="absolute -right-1.5 -top-1.5 grid h-6 w-6 place-items-center rounded-full bg-accent text-white shadow"><X size={13} /></button>}
-              </motion.div>
-            ))}
-          </div>
-        </section>
-
-        <div className="grid w-full gap-4 sm:grid-cols-2">
-          <section className="glass neon-border rounded-2xl p-4">
-            <h2 className="mb-2 text-xs font-semibold uppercase tracking-widest text-muted">{tr("Bookmarks")}</h2>
-            {bookmarks.length === 0 && <p className="text-sm text-muted">{tr("No bookmarks yet. Press Ctrl+D on any page.")}</p>}
-            <ul className="space-y-0.5">
-              {bookmarks.slice(0, 8).map((b) => (
-                <li key={b.id}><button type="button" onClick={() => navigate(tab.id, b.url)} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-white/5"><Favicon src={b.favicon} /><span className="truncate">{b.title}</span></button></li>
-              ))}
-            </ul>
-            {bookmarks.length > 8 && <button className="mt-1 text-xs text-secondary" onClick={() => patchUI({ sidebar: "bookmarks" })}>{tr("All bookmarks →")}</button>}
-          </section>
-          <section className="glass neon-border rounded-2xl p-4">
-            <h2 className="mb-2 text-xs font-semibold uppercase tracking-widest text-muted">{tr("Recently visited")}</h2>
-            {recent.length === 0 && <p className="text-sm text-muted">{tab.incognito ? tr("Not shown in incognito.") : tr("Nothing yet.")}</p>}
-            <ul className="space-y-0.5">
-              {recent.map((h) => (
-                <li key={h.url}><button type="button" onClick={() => navigate(tab.id, h.url)} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-white/5"><Favicon src={h.favicon} /><span className="min-w-0 flex-1 truncate">{h.title || displayUrl(h.url)}</span><span className="shrink-0 text-[11px] text-muted">{timeAgo(h.lastVisit)}</span></button></li>
-              ))}
-            </ul>
-          </section>
-        </div>
-
-        <div className="flex flex-wrap justify-center gap-2">
-          <Button onClick={() => void openTab({ incognito: true })}><EyeOff size={14} /> {tr("New incognito tab")}</Button>
-          <Button onClick={() => patchUI({ sidebar: "settings" })}><Settings2 size={14} /> {tr("Settings")}</Button>
-          <Button onClick={() => patchUI({ sidebar: "performance" })}><Zap size={14} /> {tr("Performance")}</Button>
-          <Button onClick={() => patchUI({ sidebar: "privacy" })}><ShieldAlert size={14} /> {tr("Privacy center")}</Button>
-        </div>
-        <p className="flex items-center gap-1.5 text-center text-[11px] text-muted"><Sparkles size={12} className="shrink-0" /> {tr("Address bar suggestions come only from your local history, bookmarks and tabs — no queries are sent while you type.")}</p>
+        <Tiles tab={tab} panel="nx-panel neon-border" />
+        <Lists tab={tab} panel="nx-panel neon-border" />
+        <Footer />
       </div>
       </div>
+    </div>
+  );
+}
 
-      {adding && (
-        <Modal title={tr("Add quick access tile")} onClose={() => setAdding(false)}>
-          <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); addTile(form.title, form.url); setForm({ title: "", url: "" }); setAdding(false); }}>
-            <input autoFocus placeholder={tr("Name (optional)")} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className="w-full rounded-lg border border-line bg-surface-2 px-3 py-2 text-sm outline-none focus:border-primary" />
-            <input placeholder="example.com" value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} className="w-full rounded-lg border border-line bg-surface-2 px-3 py-2 text-sm outline-none focus:border-primary" />
-            <div className="flex justify-end gap-2"><Button onClick={() => setAdding(false)}>{tr("Cancel")}</Button><Button variant="primary" type="submit">{tr("Add tile")}</Button></div>
-          </form>
-        </Modal>
-      )}
+function ElegantNewTab({ tab }: { tab: Tab }) {
+  const settings = useStore((s) => s.settings);
+  const focusKey = useStore((s) => s.ui.omniboxFocus);
+  const still = settings.lowPower || settings.fx === "off";
+  return (
+    <div className="relative h-full overflow-hidden bg-[#06080c]" data-testid="newtab" data-style="elegant">
+      <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_80%_at_45%_60%,#122030,#06080c_70%)]">
+        <Water still={still} />
+        <div className="nx-water-shade" />
+      </div>
+      <div className="absolute left-4 top-3 z-10 select-none sm:left-6 sm:top-4"><span className="nx-serif text-[2rem] italic leading-none text-fg">Nebula</span></div>
+      <ChangeButton elegant />
+      <div className="absolute inset-0 overflow-y-auto">
+        <div className="relative mx-auto flex min-h-full max-w-3xl flex-col items-center gap-6 px-5 pb-24 pt-[16vh] sm:pt-[20vh]">
+          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: "easeOut" }} className="flex flex-col items-center gap-4 text-center">
+            <Mark />
+            <h1 className="nx-serif text-[2.75rem] leading-tight text-fg sm:text-6xl">{tr("Where to next?")}</h1>
+            {settings.showClock && <QuietClock />}
+          </motion.div>
+          {tab.incognito && <IncognitoNote quiet />}
+          <div className="w-full max-w-2xl">
+            <Omnibox tab={tab} variant="hero" skin="pill" autoFocusKey={focusKey} />
+            <EngineChips quiet />
+            <div className="mt-4 flex justify-center text-xs text-muted"><ModeSelect tab={tab} /></div>
+          </div>
+          <div className="mt-[8vh] w-full space-y-6">
+            <Tiles tab={tab} panel="nx-quiet" />
+            <Lists tab={tab} panel="nx-quiet" />
+            <Footer />
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

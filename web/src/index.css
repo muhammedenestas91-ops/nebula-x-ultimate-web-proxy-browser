@@ -11,7 +11,8 @@
   --color-muted: var(--nx-muted);
   --color-line: var(--nx-border);
   --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
-  --font-display: "Orbitron", "Rajdhani", "Inter", system-ui, sans-serif;
+  --font-display: "Orbitron Variable", "Orbitron", "Inter", system-ui, sans-serif;
+  --font-serif: "Instrument Serif", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
 }
 
 :root, [data-theme="nebula"] {
@@ -57,10 +58,12 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; overs
 .neon-focus:focus-within { border-color: color-mix(in srgb, var(--nx-primary) 70%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--nx-primary) 22%, transparent), 0 0 24px -6px var(--nx-primary); }
 .text-gradient { background: linear-gradient(90deg, var(--nx-primary), var(--nx-secondary) 55%, var(--nx-accent)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .bg-gradient-brand { background: linear-gradient(120deg, var(--nx-primary), var(--nx-secondary) 60%, var(--nx-accent)); }
-.animated-gradient { background: linear-gradient(120deg, var(--nx-primary), var(--nx-secondary), var(--nx-accent), var(--nx-primary)); background-size: 300% 300%; animation: nx-gradient 12s ease infinite; }
-@keyframes nx-gradient { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
-.loading-bar { background: linear-gradient(90deg, transparent, var(--nx-secondary), var(--nx-primary), transparent); background-size: 200% 100%; animation: nx-load 1.1s linear infinite; }
-@keyframes nx-load { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+/* Every looping animation below moves only `transform` or `opacity`, which the compositor runs on the GPU
+   without repainting. (Animating background-position repainted the area ~60 times a second.) */
+.animated-gradient { background: linear-gradient(120deg, var(--nx-primary), var(--nx-secondary), var(--nx-accent)); }
+.loading-bar { overflow: hidden; }
+.loading-bar::before { content: ""; position: absolute; inset: 0; width: 50%; background: linear-gradient(90deg, transparent, var(--nx-secondary), var(--nx-primary), transparent); animation: nx-load 1.1s linear infinite; will-change: transform; }
+@keyframes nx-load { from { transform: translateX(-100%); } to { transform: translateX(200%); } }
 .starfield {
   background-image:
     radial-gradient(1px 1px at 20% 30%, rgb(255 255 255 / .5), transparent),
@@ -72,35 +75,85 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; overs
 }
 
 /* ---------- New Tab: futuristic backdrop ---------- */
-.nx-grid {
-  position: absolute; left: -50%; right: -50%; bottom: -2px; height: 46%; pointer-events: none;
+/* Perspective grid. The moving layer carries its own 3D transform and the fade is a gradient drawn over it
+   (no mask), so the compositor just moves one texture: a mask over moving content is re-composited every frame. */
+.nx-grid { position: absolute; left: 0; right: 0; bottom: -2px; height: 46%; pointer-events: none; overflow: hidden; opacity: .55; }
+.nx-grid::before {
+  content: ""; position: absolute; left: -50%; right: -50%; top: -56px; bottom: 0;
   background-image:
     linear-gradient(color-mix(in srgb, var(--nx-primary) 38%, transparent) 1px, transparent 1px),
     linear-gradient(90deg, color-mix(in srgb, var(--nx-secondary) 30%, transparent) 1px, transparent 1px);
   background-size: 56px 56px;
-  transform: perspective(420px) rotateX(64deg); transform-origin: 50% 100%;
-  -webkit-mask-image: linear-gradient(to top, #000 5%, transparent 80%); mask-image: linear-gradient(to top, #000 5%, transparent 80%);
-  animation: nx-grid 5s linear infinite; opacity: .55;
+  transform-origin: 50% 100%; transform: perspective(420px) rotateX(64deg);
+  animation: nx-grid 3.2s linear infinite; will-change: transform;
 }
-@keyframes nx-grid { to { background-position: 0 56px, 0 0; } }
-.nx-aurora { position: absolute; border-radius: 9999px; filter: blur(70px); opacity: .45; pointer-events: none; animation: nx-float 16s ease-in-out infinite alternate; }
+.nx-grid::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, var(--nx-bg) 18%, transparent 85%); }
+@keyframes nx-grid { from { transform: perspective(420px) rotateX(64deg) translateY(0); } to { transform: perspective(420px) rotateX(64deg) translateY(56px); } }
+/* A soft glow where the grid meets the horizon. */
+.nx-horizon { position: absolute; left: 0; right: 0; bottom: 46%; height: 1px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--nx-secondary) 80%, transparent), transparent);
+  box-shadow: 0 0 22px 2px color-mix(in srgb, var(--nx-secondary) 45%, transparent); opacity: .3; }
+/* Glows are radial gradients, not filter: blur(): no blur pass, and only their transform animates. */
+.nx-aurora { position: absolute; border-radius: 9999px; pointer-events: none; opacity: .5;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--glow, var(--nx-primary)) 70%, transparent), transparent);
+  animation: nx-float 16s ease-in-out infinite alternate; will-change: transform; }
 @keyframes nx-float { 0% { transform: translate3d(0,0,0) scale(1); } 100% { transform: translate3d(8%, 6%, 0) scale(1.15); } }
+/* A thin scan line that sweeps down the page now and then. */
+.nx-sweep { position: absolute; left: 10%; right: 10%; top: 0; height: 2px; pointer-events: none; opacity: .35;
+  background: linear-gradient(90deg, transparent, var(--nx-secondary), transparent);
+  box-shadow: 0 0 16px 1px color-mix(in srgb, var(--nx-secondary) 40%, transparent);
+  animation: nx-sweep 11s cubic-bezier(.45,0,.55,1) infinite; will-change: transform; }
+@keyframes nx-sweep { 0% { transform: translateY(-10px); opacity: 0; } 5% { opacity: .35; } 55% { transform: translateY(100vh); opacity: .2; } 56%, 100% { transform: translateY(100vh); opacity: 0; } }
 .nx-ring {
   background: conic-gradient(from 0deg, var(--nx-primary), var(--nx-secondary), var(--nx-accent), var(--nx-primary));
   -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
   mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
-  animation: nx-spin 7s linear infinite;
+  animation: nx-spin 7s linear infinite; will-change: transform;
 }
-.nx-ring-dash { border: 1px dashed color-mix(in srgb, var(--nx-secondary) 55%, transparent); animation: nx-spin 22s linear infinite reverse; }
+.nx-ring-dash { border: 1px dashed color-mix(in srgb, var(--nx-secondary) 55%, transparent); animation: nx-spin 22s linear infinite reverse; will-change: transform; }
 @keyframes nx-spin { to { transform: rotate(360deg); } }
 .nx-glow-text { text-shadow: 0 0 18px color-mix(in srgb, var(--nx-primary) 60%, transparent), 0 0 42px color-mix(in srgb, var(--nx-secondary) 25%, transparent); }
-.nx-frame { position: relative; border-radius: 1.1rem; padding: 1.5px; background: linear-gradient(120deg, var(--nx-primary), var(--nx-secondary), var(--nx-accent), var(--nx-primary)); background-size: 300% 300%; animation: nx-gradient 8s ease infinite; box-shadow: 0 0 46px -14px var(--nx-primary); }
+/* Gradient border whose colours flow: a wide gradient layer slides behind the opaque content. */
+.nx-frame { position: relative; isolation: isolate; overflow: hidden; border-radius: 1.1rem; padding: 1.5px; box-shadow: 0 0 46px -14px var(--nx-primary); }
+.nx-frame::before { content: ""; position: absolute; z-index: -1; top: 0; bottom: 0; left: 0; width: 300%;
+  background: linear-gradient(90deg, var(--nx-primary), var(--nx-secondary), var(--nx-accent), var(--nx-primary), var(--nx-secondary), var(--nx-accent), var(--nx-primary));
+  animation: nx-flow 10s linear infinite; will-change: transform; }
+@keyframes nx-flow { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 .nx-frame > * { border-radius: calc(1.1rem - 1.5px); }
+/* HUD corner brackets around the search box. */
+.nx-hud { position: relative; }
+.nx-hud::before, .nx-hud::after { content: ""; position: absolute; width: 14px; height: 14px; pointer-events: none; border-color: var(--nx-secondary); opacity: .8; }
+.nx-hud::before { left: -7px; top: -7px; border-left: 2px solid; border-top: 2px solid; border-top-left-radius: 4px; }
+.nx-hud::after { right: -7px; bottom: -7px; border-right: 2px solid; border-bottom: 2px solid; border-bottom-right-radius: 4px; }
 .nx-chip { transition: transform .15s ease, box-shadow .2s ease, background-color .2s ease, border-color .2s ease; }
 .nx-chip:active { transform: scale(.96); }
-.nx-scan { background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--nx-secondary) 10%, transparent) 50%, transparent); background-size: 100% 6px; }
-[data-fx="off"] .nx-grid, [data-fx="off"] .nx-aurora { display: none; }
-[data-fx="low"] .nx-aurora { display: none; }
+/* Panels drawn over animated backdrops: translucent, but no backdrop-filter (that re-blurs every frame). */
+.nx-panel { background: color-mix(in srgb, var(--nx-surface) 82%, transparent); }
+[data-fx="off"] .nx-grid, [data-fx="off"] .nx-aurora, [data-fx="off"] .nx-sweep { display: none; }
+[data-fx="low"] .nx-aurora, [data-fx="low"] .nx-sweep { display: none; }
+@media (max-width: 768px) { .nx-sweep { display: none; } }
+
+/* ---------- "Change" style: elegant night sea ---------- */
+[data-style="elegant"] {
+  --nx-bg: #07090d; --nx-surface: #0e1217; --nx-surface-2: #151a21;
+  --nx-primary: #c9b88f; --nx-secondary: #9fb4c7; --nx-accent: #e8dcc0;
+  --nx-text: #eeebe4; --nx-muted: #9399a3; --nx-border: rgb(238 235 228 / 0.12);
+}
+[data-style="elegant"] .neon-border { box-shadow: none; }
+[data-style="elegant"] .neon-focus:focus-within { box-shadow: 0 0 0 3px rgb(238 235 228 / 0.08); }
+[data-style="elegant"] .text-gradient { background: none; color: var(--nx-text); }
+[data-style="elegant"] .nx-glow-text { text-shadow: none; }
+.nx-serif { font-family: var(--font-serif); font-weight: 400; letter-spacing: -0.01em; }
+.nx-water { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.nx-water-shade { position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(120% 75% at 50% 42%, transparent 45%, rgb(5 7 10 / .45) 100%), linear-gradient(180deg, rgb(5 7 10 / .25), transparent 25%, transparent 75%, rgb(5 7 10 / .7)); }
+/* The one frosted element on the water: the search pill. */
+.nx-pill { border-radius: 9999px; border: 1px solid rgb(255 255 255 / 0.14);
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.09), rgb(255 255 255 / 0.04));
+  -webkit-backdrop-filter: blur(16px) saturate(120%); backdrop-filter: blur(16px) saturate(120%);
+  box-shadow: 0 10px 40px -12px rgb(0 0 0 / .6), inset 0 1px 0 rgb(255 255 255 / 0.08); }
+.nx-quiet { border: 1px solid rgb(255 255 255 / 0.10); background: rgb(14 18 23 / 0.55); }
+[data-fx="low"] .nx-pill, [data-fx="off"] .nx-pill { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgb(20 25 32 / .85); }
 
 /* Effects quality: "low" drops blur/glow, "off" also removes animations. */
 [data-fx="low"] .glass, [data-fx="off"] .glass { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--nx-surface); }

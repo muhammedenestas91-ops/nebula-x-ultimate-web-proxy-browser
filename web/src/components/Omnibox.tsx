@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUpRight, Bookmark, Clipboard, Clock, Globe, Layers, Search, Star } from "lucide-react";
+import { ArrowUp, ArrowUpRight, Bookmark, Clipboard, Clock, Globe, Layers, Search, Star } from "lucide-react";
 import { navigate, openTab, activate, removeHistory } from "../lib/actions.ts";
 import { parseInput, rankSuggestions, displayUrl, inlineCompletion, type SuggestionSource } from "../lib/omnibox.ts";
 import { getProvider, SEARCH_PROVIDERS } from "../lib/search.ts";
@@ -9,7 +9,7 @@ import { tr } from "../lib/i18n.ts";
 
 interface Row { key: string; icon: React.ReactNode; title: string; sub?: string; action(newTab: boolean): void; removable?: string }
 
-export function Omnibox({ tab, variant = "bar", autoFocusKey }: { tab: Tab; variant?: "bar" | "hero" | "mobile"; autoFocusKey?: number }) {
+export function Omnibox({ tab, variant = "bar", autoFocusKey, skin }: { tab: Tab; variant?: "bar" | "hero" | "mobile"; autoFocusKey?: number; skin?: "pill" }) {
   const input = useRef<HTMLInputElement>(null);
   const blurTimer = useRef<number | undefined>(undefined);
   const [value, setValue] = useState("");
@@ -103,10 +103,11 @@ export function Omnibox({ tab, variant = "bar", autoFocusKey }: { tab: Tab; vari
   ];
 
   const hero = variant === "hero";
+  const pill = hero && skin === "pill";
   return (
     <div className={cx("relative min-w-0 flex-1", hero && "w-full")}>
-      <div className={cx("neon-focus flex items-center gap-2 border border-line bg-surface-2/80 transition", hero ? "h-14 rounded-2xl px-4 text-base shadow-[0_0_40px_-18px_var(--nx-primary)]" : "h-9 rounded-xl px-3 text-sm")}>
-        {hero ? <Search size={18} className="text-muted" /> : null}
+      <div className={cx("flex items-center gap-2 transition", pill ? "nx-pill h-16 pl-6 pr-2 text-[17px]" : cx("neon-focus border border-line bg-surface-2/80", hero ? "h-14 rounded-2xl px-4 text-base shadow-[0_0_40px_-18px_var(--nx-primary)]" : "h-9 rounded-xl px-3 text-sm"))}>
+        {hero && !pill ? <Search size={18} className="text-muted" /> : null}
         <div className="relative min-w-0 flex-1">
           <input
             ref={input}
@@ -130,7 +131,11 @@ export function Omnibox({ tab, variant = "bar", autoFocusKey }: { tab: Tab; vari
             <span aria-hidden className="pointer-events-none absolute inset-0 truncate whitespace-pre text-muted/50">{value}<span className="bg-primary/25 text-muted">{completion.slice(value.length)}</span></span>
           )}
         </div>
-        {hero && (
+        {pill && (
+          <button type="button" data-testid="omnibox-go" onClick={() => value.trim() ? go(value) : input.current?.focus()} title={tr("Go")} aria-label={tr("Go")}
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/15 text-fg transition hover:bg-white/25"><ArrowUp size={19} /></button>
+        )}
+        {hero && !pill && (
           <button type="button" onClick={() => void pasteAnd()} title={tr("Paste and go")} aria-label={tr("Paste and go")} className="rounded-lg p-1.5 text-muted hover:bg-white/10 hover:text-fg"><Clipboard size={16} /></button>
         )}
       </div>

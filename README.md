@@ -74,6 +74,10 @@ Local fixture site, direct vs. through the Fast proxy. The proxy server runs as 
 * Targets: proxy p95 added latency < 150 ms ✅ (local 1.8–15.7 ms) · success ≥ 99% ✅ (100%) · static page < 2 s ✅.
 * Proxied HTML throughput is CPU-bound: about 600 req/s per core for 2 KB pages (parse5 rewriting is the hot spot in the profile). For more throughput, run several instances behind NGINX.
 
+**Download size (built, measured):** the build writes brotli and gzip copies of the UI and the Compatibility engine (`scripts/precompress.mjs`) and the server sends those with no per-request compression: UI JS 515 KB → 143 KB, Scramjet 1006 KB → 76 KB + 156 KB wasm, Epoxy 1718 KB → 603 KB (brotli).
+
+**New Tab rendering (headless Chromium, 4× CPU throttling, 4 s idle):** before the 2026-12-20 effects rewrite the page repainted 711 times (paint 648 ms, raster 4071 ms) because gradients animated `background-position` under `backdrop-filter` panels; now every loop animates only `transform`/`opacity`: 0 repaints, main-thread time 2166 → 1147 ms, 60 fps. The "elegant" style's water shader draws at half resolution, ≤ 30 fps, pauses when hidden and stops by itself on devices that keep missing frames.
+
 These numbers are from this machine and network. Re-measure in your own environment with `npm run test:perf`.
 
 ---
@@ -111,7 +115,7 @@ NEBULA X does **not** solve, hide or bypass CAPTCHAs, and it does not spoof brow
 * **SSRF / DNS rebinding:** names are resolved on the server and the request is blocked if any resolved address is private, loopback, link-local, CGNAT, multicast or another special range (including IPv4-mapped, NAT64 and 6to4). The connection is **pinned** to the validated IP. Local names (`localhost`, `*.local`, `*.internal`, `*.lan`), credentialed URLs, ambiguous numeric hosts and ports outside the allowlist are rejected. Applies to Fast, the WebSocket bridge, Wisp and Remote (GuardProxy).
 * **TLS:** certificates are always validated (`rejectUnauthorized: true`). Failures are reported as a distinct `tls` error.
 * **Isolation:** a separate cookie jar per session and per context. Upstream `Set-Cookie` never reaches your browser. User-specific content is never put in the shared cache (requests with Authorization, responses with Set-Cookie, HTML and non-public responses are excluded).
-* **Limits:** rate limiting per session and per IP, a concurrency limit per session (with a tested permit-leak guard), WebSocket limits, request-body / CSS / cache / download size limits, and Remote context and page limits.
+* **Limits:** rate limiting per session and per client IP (behind `TRUST_PROXY` the client is the right-most `X-Forwarded-For` entry, the one the trusted proxy added, so visitors no longer share the proxy's address and forged entries are ignored), a concurrency limit per session (with a tested permit-leak guard), WebSocket limits, request-body / CSS / cache / download size limits, and Remote context and page limits.
 * **Authentication:** `NEBULA_ACCESS_PASSWORD` (HMAC session cookie, rate-limited login), a CSRF header requirement on all mutating API calls, Secure/HttpOnly/SameSite cookies.
 * **Origin isolation:** with `NEBULA_CONTENT_ORIGIN`, proxied pages run on a separate origin from the UI. **Recommended in production.**
 

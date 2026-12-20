@@ -3,6 +3,7 @@ import { useRef, useSyncExternalStore } from "react";
 export type ProxyMode = "auto" | "fast" | "compat" | "remote";
 export type EffectiveMode = "fast" | "compat" | "remote";
 export type EngineChoice = "auto" | "chromium" | "firefox" | "webkit";
+export type UIStyle = "futuristic" | "elegant";
 export type ThemeId = "nebula" | "cyber" | "amoled" | "crimson" | "midnight";
 export type SidebarSection = "home" | "search" | "tabs" | "bookmarks" | "history" | "downloads" | "privacy" | "performance" | "settings";
 
@@ -59,6 +60,8 @@ export interface PermissionRequest { id: string; tabId: string; host: string; pe
 export interface Settings {
   language: "tr" | "en";
   theme: ThemeId;
+  /** "Change" button: the neon futuristic look or the calm night-sea look. */
+  style: UIStyle;
   fx: "high" | "low" | "off";
   searchEngine: string;
   homepage: string;           // "newtab" or a URL
@@ -117,7 +120,7 @@ export interface State {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  language: "tr", theme: "nebula", fx: "high", searchEngine: "google", homepage: "newtab", defaultMode: "auto", defaultEngine: "auto",
+  language: "tr", theme: "nebula", style: "futuristic", fx: "high", searchEngine: "google", homepage: "newtab", defaultMode: "auto", defaultEngine: "auto",
   saveHistory: true, restoreTabs: true, lowPower: false, memorySaver: true, suspendAfterMin: 20, askDownloadLocation: false,
   httpsWarning: true, autoLearning: true, showClock: true,
 };

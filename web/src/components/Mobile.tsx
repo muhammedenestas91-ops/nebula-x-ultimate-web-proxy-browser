@@ -80,7 +80,7 @@ export function MobileTabs() {
           initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 40 }} transition={{ duration: 0.18 }}
         >
           <div className="flex items-center justify-between p-3">
-            <span className="font-display text-sm font-semibold tracking-widest"><span className="text-gradient">{tabs.length}</span> {tr("TABS")}</span>
+            <span className="text-sm font-semibold tracking-widest"><span className="text-gradient">{tabs.length}</span> {tr("TABS")}</span>
             <div className="flex gap-2">
               <button className="rounded-lg border border-line px-3 py-1.5 text-sm" onClick={() => { void openTab({ incognito: true }); close(); }}><EyeOff size={14} className="inline" /> {tr("Incognito")}</button>
               <button className="bg-gradient-brand rounded-lg px-3 py-1.5 text-sm font-medium text-white" onClick={close}>{tr("Done")}</button>

@@ -1,5 +1,7 @@
 import { createRoot } from "react-dom/client";
 import { App } from "./App.tsx";
+import "@fontsource-variable/orbitron/wght.css";
+import "@fontsource/instrument-serif/index.css";
 import "./index.css";
 
 // StrictMode is intentionally not used: its double-mounted effects would open and

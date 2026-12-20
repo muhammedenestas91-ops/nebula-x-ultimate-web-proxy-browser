@@ -63,6 +63,16 @@ export function SettingsPanel() {
           <Toggle checked={s.showClock} onChange={(v) => set({ showClock: v })} label={tr("Show clock on New Tab")} />
         </>}
         {cat === "Appearance" && <>
+          <div role="radiogroup" aria-label={tr("Style")} className="grid grid-cols-2 gap-2">
+            {(["futuristic", "elegant"] as const).map((st) => (
+              <button key={st} type="button" role="radio" aria-checked={s.style === st} data-testid={`style-${st}`} onClick={() => set({ style: st })}
+                className={cx("rounded-xl border p-3 text-left text-xs", s.style === st ? "neon-border border-primary/60 bg-primary/10" : "border-line hover:bg-white/5")}>
+                <span className={cx("mb-1 block text-base text-fg", st === "elegant" ? "nx-serif text-lg" : "font-display tracking-widest")}>{st === "elegant" ? tr("Elegant") : tr("Futuristic")}</span>
+                <span className="text-muted">{st === "elegant" ? tr("Calm night sea, serif type") : tr("Neon grid, glow and motion")}</span>
+              </button>
+            ))}
+          </div>
+          {s.style === "elegant" && <p className="text-xs text-muted">{tr("Colour themes apply to the Futuristic style.")}</p>}
           <div className="grid grid-cols-2 gap-2">
             {THEMES.map((t) => (
               <button key={t.id} onClick={() => set({ theme: t.id })} className={cx("rounded-xl border p-2 text-left text-xs", s.theme === t.id ? "neon-border" : "border-line hover:bg-white/5")}>

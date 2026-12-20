@@ -20,6 +20,7 @@ export function App() {
   const [phase, setPhase] = useState<Phase>("loading");
   const [bootError, setBootError] = useState<string | null>(null);
   const theme = useStore((s) => s.settings.theme);
+  const uiStyle = useStore((s) => s.settings.style);
   // Every component reads strings through tr(); re-rendering App on a language change updates them all.
   const language = useStore((s) => s.settings.language);
   const fx = useStore((s) => (s.settings.lowPower ? "off" : s.settings.fx));
@@ -46,7 +47,8 @@ export function App() {
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     document.documentElement.dataset.fx = fx;
-  }, [theme, fx]);
+    document.documentElement.dataset.style = uiStyle;
+  }, [theme, fx, uiStyle]);
 
   useEffect(() => {
     document.documentElement.lang = language;
