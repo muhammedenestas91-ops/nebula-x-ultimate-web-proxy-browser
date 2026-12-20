@@ -132,7 +132,9 @@ export async function createApp(config: AppConfig, opts: { dbFile?: string; webR
     if (!hostAllowed(req.raw, isContentPath(p))) return reply.code(421).send({ error: "misdirected" });
     reply.header("x-content-type-options", "nosniff");
     reply.header("referrer-policy", "same-origin");
-    if (p.startsWith("/api/") && p !== "/api/login" && p !== "/api/bootstrap" && !authOk(req.raw)) return reply.code(401).send({ error: "auth_required" });
+    // /api/health stays public so load balancers (Render, Cloud Run, Docker) can probe it; it reveals only version + uptime.
+    const path = p.split("?", 1)[0];
+    if (path.startsWith("/api/") && path !== "/api/login" && path !== "/api/bootstrap" && path !== "/api/health" && !authOk(req.raw)) return reply.code(401).send({ error: "auth_required" });
     if (p.startsWith("/api/") && req.method !== "GET" && req.method !== "HEAD") {
       // CSRF: state-changing API calls must come from our UI (custom header => preflighted cross-origin).
       if (req.headers["x-nebula-client"] !== "1") return reply.code(403).send({ error: "csrf" });

@@ -226,6 +226,19 @@ test("SSRF protection with production settings", async () => {
   } finally { await strict.close(); }
 });
 
+test("with an access password, /api/health stays public and other APIs require login", async () => {
+  const locked = await createApp({ ...config, accessPassword: "pw-for-test" }, { logger: false, dbFile: ":memory:" });
+  const port = await locked.listen(0, "127.0.0.1");
+  try {
+    const b = `http://127.0.0.1:${port}`;
+    const h = await fetch(`${b}/api/health`);
+    assert.equal(h.status, 200);
+    assert.equal((await h.json()).ok, true);
+    assert.equal((await fetch(`${b}/api/health?probe=1`)).status, 200);
+    assert.equal((await fetch(`${b}/api/metrics`)).status, 401);
+  } finally { await locked.close(); }
+});
+
 test("circuit breaker stops hammering a failing origin", async () => {
   const deadOrigin = `${base}/fp/${cap}/http/127.0.0.1:2`;
   const statuses: string[] = [];
