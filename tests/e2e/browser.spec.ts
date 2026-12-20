@@ -146,6 +146,17 @@ test.describe("Fast proxy browsing", () => {
     await expect(page.getByTestId("banner-challenge")).toContainText("Complete it yourself in the page");
   });
 
+  test("a page that escapes to NEBULA X's own address never shows a second browser UI inside the tab", async ({ page }) => {
+    await openApp(page);
+    await page.getByLabel("Mode").selectOption("fast");
+    await go(page, `${FIX}/escape`, "omnibox-hero");
+    await expect(frame(page).locator("#landing")).toHaveText("landed");
+    await expect(page.getByTestId("omnibox")).toHaveValue(/127\.0\.0\.1:4655\/landing\?via=escape/);
+    await go(page, `${FIX}/escape-root`);
+    await expect(frame(page).locator("#h")).toHaveText("Hello Fixture");
+    await expect(frame(page).locator("#root")).toHaveCount(0); // no nested NEBULA X app
+  });
+
   test("blocked / failed targets show a classified error", async ({ page }) => {
     await openApp(page);
     await go(page, "http://127.0.0.1:1/", "omnibox-hero"); // port not allowed

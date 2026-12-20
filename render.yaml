@@ -9,9 +9,9 @@ services:
     # or larger and set NEBULA_REMOTE_ENABLED=true.
     plan: free
     healthCheckPath: /api/health
+    # No access password by default: anyone with the URL can use this proxy. To require one, add
+    # NEBULA_ACCESS_PASSWORD in the Render dashboard → Environment (a login then lasts 30 days).
     envVars:
-      - key: NEBULA_ACCESS_PASSWORD   # generated; see it in the Render dashboard → Environment
-        generateValue: true
       - key: NEBULA_SECRET
         generateValue: true
       - key: TRUST_PROXY

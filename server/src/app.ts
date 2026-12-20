@@ -99,7 +99,9 @@ export async function createApp(config: AppConfig, opts: { dbFile?: string; webR
     }
     // Referer fallback: root-relative URLs produced at runtime (e.g. "/search?q=")
     // that escaped rewriting are sent back into the proxy of the page that requested them.
-    if (!isKnownAppPath(url) && req.headers.referer) {
+    // The app shell itself ("/") is included when a frame asks for it: a proxied page never means NEBULA X.
+    const frameWantsShell = (url === "/" || url === "/index.html") && req.headers["sec-fetch-dest"] === "iframe";
+    if ((!isKnownAppPath(url) || frameWantsShell) && req.headers.referer) {
       try {
         const ref = new URL(req.headers.referer);
         const parsed = parseProxyPath(ref.pathname + ref.search);

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Minimize } from "lucide-react";
 import { api } from "./lib/api.ts";
-import { activate } from "./lib/actions.ts";
+import { activate, navigate } from "./lib/actions.ts";
 import { onRemotePopup } from "./lib/remote.ts";
 import { installGlobalShortcuts } from "./lib/shortcuts.ts";
 import { activeTab, getState, newTab, patchUI, setState, subscribe, updateTab, useStore } from "./lib/store.ts";
@@ -53,6 +53,17 @@ export function App() {
     const onFs = () => patchUI({ fullscreen: !!document.fullscreenElement });
     document.addEventListener("fullscreenchange", onFs);
 
+    // A tab's frame that landed on NEBULA X's own address (see main.tsx) is sent back to its site.
+    const onEscaped = (e: MessageEvent) => {
+      if (e.origin !== location.origin || e.data?.__nx !== "escaped" || typeof e.data.path !== "string") return;
+      const frame = [...document.querySelectorAll<HTMLIFrameElement>('iframe[data-testid^="frame-"]')].find((f) => f.contentWindow === e.source);
+      const id = frame?.dataset.testid?.slice("frame-".length);
+      const t = getState().tabs.find((x) => x.id === id);
+      if (!t?.url || !/^https?:/.test(t.url)) return;
+      navigate(t.id, new URL(e.data.path, new URL(t.url).origin).href);
+    };
+    window.addEventListener("message", onEscaped);
+
     // Pages in the Remote Browser that open a popup / target=_blank get a real tab.
     const offPopup = onRemotePopup((m, cap) => {
       const s = getState();
@@ -85,7 +96,7 @@ export function App() {
       if (cur !== prev) { const left = prev; prev = cur; updateTab(left, { lastActive: Date.now() }); }
     });
 
-    return () => { offKeys(); document.removeEventListener("fullscreenchange", onFs); offPopup(); window.clearInterval(sweep); unsub(); };
+    return () => { offKeys(); document.removeEventListener("fullscreenchange", onFs); window.removeEventListener("message", onEscaped); offPopup(); window.clearInterval(sweep); unsub(); };
   }, [phase]);
 
   if (phase === "loading") {

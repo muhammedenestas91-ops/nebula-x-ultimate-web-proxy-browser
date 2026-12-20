@@ -2,7 +2,7 @@
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/muhammedenestas91-ops/nebula-x-ultimate-web-proxy-browser)
 
-One-click hosting: the button creates the service from `render.yaml` (free plan, Fast + Compatibility modes). The access password is generated; find it under the service's **Environment** tab (`NEBULA_ACCESS_PASSWORD`).
+One-click hosting: the button creates the service from `render.yaml` (free plan, Fast + Compatibility modes). It starts **without** an access password, so anyone with the URL can use it; to require one, add `NEBULA_ACCESS_PASSWORD` under the service's **Environment** tab.
 
 A high-performance web proxy browser. It gives every site three real engines plus an automatic mode:
 

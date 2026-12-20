@@ -128,6 +128,13 @@ document.getElementById('jscookie').textContent='jscookie:'+(document.cookie.ind
       case "/sorry/index":
         res.writeHead(429, { "content-type": "text/html" });
         return res.end("<!doctype html><title>Sorry</title><div id='captcha-form'>unusual traffic from your computer network</div>");
+      case "/escape":
+        // Navigates the frame to a root-relative address the proxy never saw, with no Referer.
+        return html(`<!doctype html><meta name="referrer" content="no-referrer"><title>Escape</title><script>setTimeout(() => { location.href = "/landing?via=escape"; }, 50);</script>`);
+      case "/escape-root":
+        return html(`<!doctype html><title>Escape root</title><script>setTimeout(() => { location.href = "/"; }, 50);</script>`);
+      case "/landing":
+        return html(`<!doctype html><title>Landing</title><h1 id="landing">landed</h1>`);
       case "/spa":
         return html(`<!doctype html><title>SPA</title><div id="root">spa</div><script>
 history.pushState({}, '', '/spa/route-2'); document.getElementById('root').textContent='route:'+location.pathname.split('/').pop();</script>`);
