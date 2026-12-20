@@ -292,7 +292,6 @@ function ElegantNewTab({ tab }: { tab: Tab }) {
     <div className="relative h-full overflow-hidden bg-[#06080c]" data-testid="newtab" data-style="elegant">
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_80%_at_45%_60%,#122030,#06080c_70%)]">
         <Water still={still} paused={covered} />
-        <div className="nx-water-shade" />
       </div>
       <div className="absolute left-4 top-3 z-10 select-none sm:left-6 sm:top-4"><span className="nx-serif text-[2rem] italic leading-none text-fg">Nebula</span></div>
       <ChangeButton elegant />

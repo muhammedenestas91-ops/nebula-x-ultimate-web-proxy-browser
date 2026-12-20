@@ -92,7 +92,8 @@ void main(){
 
   // Moon glints: sharp, a little brighter in a wide soft band under the moon (not a narrow stripe).
   float s = max(dot(rf, moon), 0.0);
-  float path = exp(-pow(q.x + 0.06, 2.0) * 1.6);
+  float px = q.x + 0.06;               // (pow() of a negative number is undefined in GLSL: square by hand)
+  float path = exp(-px * px * 1.6);
   // The sharpest glint is limited by distance: far away a glint is smaller than a pixel and would only twinkle.
   float tight = mix(900.0, 260.0, clamp(dist * 0.08, 0.0, 1.0));
   col += vec3(1.0, 0.84, 0.58) * (pow(s, 200.0) * 1.5 + pow(s, tight) * 2.6) * (0.4 + 0.8 * path);
@@ -111,6 +112,15 @@ void main(){
   col = col / (1.0 + col);
   col = pow(col, vec3(0.88));
   // Fixed dither pattern: a pattern that changed every frame would read as grain crawling over the picture.
+  // Shade for legibility of the text above (darker at the edges, the top and the bottom). Drawn here and not as
+  // a CSS layer over the canvas: phones paint such layers in tiles, and a tile that lags behind the moving
+  // canvas showed as a hard line across the water.
+  float top = 1.0 - uv.y;
+  vec2 e2 = vec2((uv.x - 0.5) / 1.2, (top - 0.42) / 0.75);
+  vec3 shade = vec3(0.020, 0.027, 0.039);
+  col = mix(col, shade, 0.45 * clamp((length(e2) - 0.45) / 0.55, 0.0, 1.0));
+  col = mix(col, shade, 0.25 * clamp(1.0 - top / 0.25, 0.0, 1.0));
+  col = mix(col, shade, 0.70 * clamp((top - 0.75) / 0.25, 0.0, 1.0));
   col += (hash(gl_FragCoord.xy) - 0.5) / 255.0;
   gl_FragColor = vec4(col, 1.0);
 }`;

@@ -145,8 +145,6 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; overs
 [data-style="elegant"] .nx-glow-text { text-shadow: none; }
 .nx-serif { font-family: var(--font-serif); font-weight: 400; letter-spacing: -0.01em; }
 .nx-water { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.nx-water-shade { position: absolute; inset: 0; pointer-events: none;
-  background: radial-gradient(120% 75% at 50% 42%, transparent 45%, rgb(5 7 10 / .45) 100%), linear-gradient(180deg, rgb(5 7 10 / .25), transparent 25%, transparent 75%, rgb(5 7 10 / .7)); }
 /* The one frosted element on the water: the search pill. */
 .nx-pill { border-radius: 9999px; border: 1px solid rgb(255 255 255 / 0.14);
   background: linear-gradient(180deg, rgb(255 255 255 / 0.09), rgb(255 255 255 / 0.04));
