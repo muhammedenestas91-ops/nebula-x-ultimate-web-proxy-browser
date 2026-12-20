@@ -4,106 +4,119 @@ import { useEffect, useRef } from "react";
  * Night-sea backdrop for the "elegant" style: a WebGL fragment shader (procedural open water seen from a low
  * camera, lit by a low moon, with sky reflection, fresnel and fine glints). Original code, no video or image.
  *
+ * Motion that never visibly restarts: every moving term (wave phases, the drift of the noise that bends the
+ * waves, the motes) completes a whole number of cycles in LOOP seconds, so time is passed to the GPU modulo
+ * LOOP with no seam. The numbers on the GPU therefore stay small and precise on phones too; the camera does
+ * not travel, so coordinates do not grow either.
+ *
  * Cost control:
- *  - drawn at a resolution scale that adapts: it starts near the screen's CSS resolution and steps down while
- *    frames arrive late; if even the lowest scale cannot keep up, the last frame stays as a still picture;
- *  - at most 30 frames a second, nothing while the tab is hidden or the canvas is off screen;
- *  - detail fades with distance (no shimmering, and fewer wasted octaves far away);
+ *  - up to 60 frames a second (also on 90/120 Hz screens), nothing while the tab is hidden or off screen;
+ *  - resolution adapts: it starts near the screen's CSS resolution and steps down while the frame rate stays
+ *    under ~45 fps; if even the lowest step cannot keep up, the last frame stays as a still picture;
+ *  - the drawing buffer is resized only for real size changes (not for a phone's address bar sliding), so
+ *    the picture never flashes or jumps;
+ *  - detail fades with distance (no shimmering, fewer wasted octaves far away);
  *  - reduced motion, effects "off" or no hardware GPU (software rasterizer): one still frame.
  * Without WebGL the canvas stays transparent and the CSS gradient behind it shows.
  */
 
-const VERT = `attribute vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }`;
+export const LOOP = 600; // seconds
 
-const FRAG = `
+export const VERT = `attribute vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }`;
+
+export const FRAG = `
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
 precision mediump float;
 #endif
 uniform vec2 r;      // drawing-buffer size in pixels
-uniform float t;     // seconds
+uniform float t;     // seconds, 0..LOOP
 uniform float k;     // drawing-buffer pixels per CSS pixel
+const float W = 6.28318530718 / ${LOOP}.0;   // one cycle per loop
 
 float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float noise(vec2 p){
   vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
 }
+// A point that circles slowly and returns to its start once per loop (m whole turns).
+vec2 orbit(float m, float radius, float ph){ float a = W * t * m + ph; return radius * vec2(cos(a), sin(a)); }
 
-// One train of waves: a warped sine raised to a power, which gives narrow crests and wide troughs.
-float train(vec2 p, vec2 dir, float freq, float speed, float sharp){
-  float x = dot(p, dir) * freq + t * speed + 1.7 * noise(p * freq * 0.35);
-  return pow(0.5 + 0.5 * sin(x), sharp);
-}
-
-// Water height. 'lod' (0..1) removes the finest trains where a pixel covers a large area of water.
-float sea(vec2 p, float lod){
-  float h = 0.0, amp = 0.5, f = 0.55;
-  vec2 d = normalize(vec2(0.35, 1.0));
-  const mat2 turn = mat2(0.80, -0.60, 0.60, 0.80);
+// Water height at p, p+(e,0) and p+(0,e) in one pass (x, y, z), for the surface normal. Each wave train is
+// bent by drifting noise so its crests are never straight or regular; the bend is computed once at p and
+// shared by the three samples, which keeps the cost per pixel low. n = whole cycles per loop (the speed), so
+// the motion loops without a seam. 'lod' (0..1) removes the finest trains where one pixel covers a lot of water.
+vec3 sea3(vec2 p, float e, float lod){
+  vec3 h = vec3(0.0);
+  float amp = 0.5, f = 0.5;
+  vec2 d = normalize(vec2(0.25, 1.0));
+  const mat2 turn = mat2(0.74, -0.67, 0.67, 0.74);
   for (int i = 0; i < 6; i++) {
-    float fade = clamp(lod * 6.0 - float(i), 0.0, 1.0);
-    h += amp * fade * train(p, d, f, 0.55 + 0.32 * float(i), 1.4 + 0.45 * float(i));
-    d = turn * d; f *= 1.9; amp *= 0.5;
+    float fi = float(i);
+    float fade = clamp(lod * 6.0 - fi, 0.0, 1.0);
+    if (fade <= 0.0) break;
+    vec2 warp = vec2(noise(p * f * 0.23 + orbit(1.0, 4.0, fi * 1.7)), noise(p.yx * f * 0.19 + orbit(2.0, 3.0, fi * 2.3))) - 0.5;
+    float x0 = dot(p + warp * (2.2 / f), d) * f + t * W * (34.0 + 17.0 * fi);
+    vec3 x = x0 + vec3(0.0, d.x * e * f, d.y * e * f);
+    // speeds grow gently with frequency, like real water; sharpness stays low for a calm sea
+    h += amp * fade * pow(0.5 + 0.5 * sin(x), vec3(1.25 + 0.3 * fi));
+    d = turn * d; f *= 1.83; amp *= 0.52;
   }
-  return h;
+  // a little broad swell so large areas rise and fall instead of the pattern looking printed on
+  return h + 0.18 * noise(p * 0.18 + orbit(1.0, 6.0, 0.0));
 }
 
 vec3 sky(vec3 dir, vec3 moon){
   float up = clamp(dir.y, 0.0, 1.0);
   vec3 c = mix(vec3(0.060, 0.085, 0.115), vec3(0.012, 0.018, 0.030), pow(up, 0.45));
   float m = max(dot(dir, moon), 0.0);
-  c += vec3(1.00, 0.86, 0.62) * (pow(m, 900.0) * 6.0 + pow(m, 40.0) * 0.18 + pow(m, 6.0) * 0.05);
+  c += vec3(1.00, 0.86, 0.62) * (pow(m, 900.0) * 5.0 + pow(m, 40.0) * 0.16 + pow(m, 6.0) * 0.05);
   return c;
 }
 
 void main(){
   vec2 q = (gl_FragCoord.xy - 0.5 * r) / r.y;
-  // Camera a little above the water, looking slightly down; the horizon sits just above the top edge.
-  vec3 ro = vec3(0.0, 1.35, t * 0.35);
+  // Fixed camera a little above the water, looking slightly down; the horizon sits just above the top edge.
+  vec3 ro = vec3(0.0, 1.35, 0.0);
   vec3 rd = normalize(vec3(q.x, q.y - 0.62, 1.25));
   vec3 moon = normalize(vec3(-0.06, 0.16, 1.0));
 
   float dist = ro.y / max(-rd.y, 0.02);
   vec2 p = ro.xz + rd.xz * dist;
-  // Level of detail from how much water one pixel covers.
   float lod = clamp(1.25 - dist * 0.045 / (k + 0.35), 0.15, 1.0);
 
   float e = 0.012 + dist * 0.0025;
-  float h0 = sea(p, lod), hx = sea(p + vec2(e, 0.0), lod), hz = sea(p + vec2(0.0, e), lod);
-  vec3 n = normalize(vec3(h0 - hx, e * 2.2, h0 - hz));
-  // Far away the surface reads as smoother: lean normals toward up with distance.
+  vec3 hs = sea3(p, e, lod);
+  float h0 = hs.x, hx = hs.y, hz = hs.z;
+  vec3 n = normalize(vec3(h0 - hx, e * 2.6, h0 - hz));
   n = normalize(mix(n, vec3(0.0, 1.0, 0.0), clamp(dist * 0.02, 0.0, 0.55)));
 
   vec3 rf = reflect(rd, n);
   float fres = 0.02 + 0.98 * pow(1.0 - max(dot(n, -rd), 0.0), 5.0);
-  vec3 deep = vec3(0.010, 0.026, 0.036) + vec3(0.020, 0.045, 0.055) * smoothstep(0.15, 0.75, h0);
+  vec3 deep = vec3(0.010, 0.026, 0.036) + vec3(0.018, 0.040, 0.050) * smoothstep(0.15, 0.75, h0);
   vec3 col = mix(deep, sky(rf, moon), clamp(fres, 0.0, 1.0));
 
-  // Moon glints: sharp, and brightest along the moon's path on the water.
   float s = max(dot(rf, moon), 0.0);
   float path = exp(-pow(q.x + 0.06 + q.y * 0.05, 2.0) * 5.0);
-  col += vec3(1.0, 0.84, 0.58) * (pow(s, 220.0) * 1.6 + pow(s, 1800.0) * 5.0) * (0.25 + 0.95 * path);
-  // Soft sheen so nearby waves keep their shape where the moon is not reflected.
+  col += vec3(1.0, 0.84, 0.58) * (pow(s, 240.0) * 1.3 + pow(s, 1800.0) * 4.0) * (0.25 + 0.95 * path);
   col += vec3(0.30, 0.36, 0.42) * pow(s, 10.0) * 0.06 + vec3(0.05, 0.07, 0.09) * smoothstep(0.3, 0.9, h0) * (1.0 - fres);
 
-  // A few slow motes in the air, sized in CSS pixels so they stay crisp at any resolution.
-  vec2 g = gl_FragCoord.xy / (k * 70.0) + vec2(t * 0.05, t * 0.02);
+  // A few slow motes in the air, sized in CSS pixels; they float on wide circles that close once per loop.
+  vec2 g = gl_FragCoord.xy / (k * 70.0) + orbit(3.0, 2.5, 0.0);
   vec2 cell = floor(g); float rnd = hash(cell);
   float dm = length(fract(g) - 0.5 - (vec2(hash(cell + 3.1), hash(cell + 7.7)) - 0.5) * 0.6) * 70.0;
-  col += step(0.965, rnd) * smoothstep(1.6, 0.4, dm) * (0.35 + 0.35 * sin(t * 1.3 + rnd * 50.0)) * vec3(0.9, 0.92, 1.0);
+  col += step(0.965, rnd) * smoothstep(1.6, 0.4, dm) * (0.3 + 0.3 * sin(W * t * 120.0 + rnd * 50.0)) * vec3(0.9, 0.92, 1.0);
 
-  // Gentle vignette, tone map, gamma, and dither (dark gradients band without it).
   vec2 uv = gl_FragCoord.xy / r;
   col *= 0.78 + 0.22 * smoothstep(0.95, 0.25, length(uv - vec2(0.5, 0.55)));
   col = col / (1.0 + col);
   col = pow(col, vec3(0.88));
-  col += (hash(gl_FragCoord.xy + fract(t)) - 0.5) / 255.0;
+  col += (hash(gl_FragCoord.xy + fract(t * 7.0)) - 0.5) / 255.0;
   gl_FragColor = vec4(col, 1.0);
 }`;
 
-const SCALES = [1, 0.8, 0.62, 0.48, 0.36];
+const SCALES = [1, 0.82, 0.66, 0.52, 0.4];
 
 export function Water({ still = false }: { still?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -111,7 +124,7 @@ export function Water({ still = false }: { still?: boolean }) {
   useEffect(() => {
     const canvas = ref.current;
     if (!canvas) return;
-    const gl = canvas.getContext("webgl", { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: "low-power", preserveDrawingBuffer: false });
+    const gl = canvas.getContext("webgl", { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: "high-performance", preserveDrawingBuffer: false, desynchronized: true } as WebGLContextAttributes);
     if (!gl) return;
     const compile = (type: number, src: string) => {
       const s = gl.createShader(type)!;
@@ -136,19 +149,24 @@ export function Water({ still = false }: { still?: boolean }) {
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     const uR = gl.getUniformLocation(prog, "r"), uT = gl.getUniformLocation(prog, "t"), uK = gl.getUniformLocation(prog, "k");
 
-    // Resolution: up to 1.25 buffer pixels per CSS pixel (sharp on phones too), at most 1600 px wide.
-    let level = 0;
+    // Resolution: up to 1.25 buffer pixels per CSS pixel, at most 1600 px wide, times the adaptive step.
+    let level = 0, sizedLevel = -1;
     const size = () => {
       const w = canvas.clientWidth || 1, hgt = canvas.clientHeight || 1;
-      const base = Math.min(window.devicePixelRatio || 1, 1.25) * SCALES[level];
-      const kk = Math.min(base, 1600 / w);
+      const kk = Math.min(Math.min(window.devicePixelRatio || 1, 1.25) * SCALES[level], 1600 / w);
       const W = Math.max(1, Math.round(w * kk)), H = Math.max(1, Math.round(hgt * kk));
-      if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; gl.viewport(0, 0, W, H); }
-      gl.uniform2f(uR, W, H);
-      gl.uniform1f(uK, kk);
+      // Resize only for a new quality step or a real change (>12%): a phone's address bar sliding in and out
+      // changes the height a little, and resizing the buffer for that would flash the picture.
+      const off = Math.abs(W - canvas.width) / canvas.width > 0.12 || Math.abs(H - canvas.height) / canvas.height > 0.12;
+      if (sizedLevel !== level || off) {
+        sizedLevel = level;
+        canvas.width = W; canvas.height = H; gl.viewport(0, 0, W, H);
+        gl.uniform2f(uR, W, H);
+        gl.uniform1f(uK, W / w);
+      }
     };
-    const t0 = performance.now() - 30000; // start mid-motion
-    const draw = (now: number) => { size(); gl.uniform1f(uT, (now - t0) / 1000); gl.drawArrays(gl.TRIANGLES, 0, 3); };
+    const t0 = performance.now() - 137_000; // start mid-motion
+    const draw = (now: number) => { size(); gl.uniform1f(uT, (((now - t0) / 1000) % LOOP)); gl.drawArrays(gl.TRIANGLES, 0, 3); };
 
     // Without a real GPU (software rasterizer) the shader would run on the CPU every frame: draw one still frame.
     const info = gl.getExtension("WEBGL_debug_renderer_info");
@@ -162,24 +180,28 @@ export function Water({ still = false }: { still?: boolean }) {
       return () => { ro.disconnect(); gl.getExtension("WEBGL_lose_context")?.loseContext(); };
     }
 
-    // Adaptive quality: when frames keep arriving late, lower the resolution one step; past the last step,
-    // keep the last frame and stop.
-    let raf = 0, last = 0, onScreen = true, late = 0, stopped = false;
+    // Up to 60 fps. Every 40 frames the average frame time is checked: under ~45 fps the resolution drops one
+    // step; past the last step the animation stops on its last frame.
+    let raf = 0, last = 0, onScreen = true, stopped = false, frames = 0, spent = 0;
     const loop = (now: number) => {
       raf = 0;
       if (stopped || document.hidden || !onScreen) return;
-      if (now - last >= 33) {
-        if (last && now - last > 70) late++; else late = Math.max(0, late - 1);
-        if (late > 8) {
-          late = 0;
-          if (level < SCALES.length - 1) level++;
-          else { stopped = true; return; }
+      if (!last || now - last >= 15) {
+        if (last) {
+          spent += Math.min(now - last, 250); frames++;
+          if (frames >= 40) {
+            if (spent / frames > 22) {
+              if (level < SCALES.length - 1) level++;
+              else { stopped = true; return; }
+            }
+            frames = 0; spent = 0;
+          }
         }
         last = now; draw(now);
       }
       raf = requestAnimationFrame(loop);
     };
-    const kick = () => { last = 0; if (!raf && !stopped && !document.hidden && onScreen) raf = requestAnimationFrame(loop); };
+    const kick = () => { last = 0; frames = 0; spent = 0; if (!raf && !stopped && !document.hidden && onScreen) raf = requestAnimationFrame(loop); };
     const io = new IntersectionObserver(([e]) => { onScreen = e.isIntersecting; kick(); });
     io.observe(canvas);
     document.addEventListener("visibilitychange", kick);
