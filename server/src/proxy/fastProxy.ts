@@ -12,7 +12,7 @@ import { encodeProxyUrl, parseProxyPath, proxyPrefix, rewriteUrl, FP } from "./c
 import { createHtmlRewriter } from "./rewriteHtml.js";
 import { rewriteCss } from "./rewriteCss.js";
 import { classifyResponse, type Classification } from "./classify.js";
-import { errorPage } from "./errorPage.js";
+import { errorPage, pageLang } from "./errorPage.js";
 
 /** Request headers never forwarded upstream (hop-by-hop, managed, or identifying). */
 const DROP_REQ = new Set([
@@ -147,7 +147,7 @@ export async function handleFastProxy(core: Hypercore, req: IncomingMessage, res
     const headers: Record<string, string> = { "x-nebula-error": e.kind, "cache-control": "no-store" };
     if (isNavigation) {
       res.writeHead(e.status, { ...headers, "content-type": "text/html; charset=utf-8" });
-      res.end(errorPage(e.kind, e.message, target?.href ?? null));
+      res.end(errorPage(e.kind, e.message, target?.href ?? null, pageLang(req.headers)));
     } else {
       res.writeHead(e.status, { ...headers, "content-type": "text/plain; charset=utf-8" });
       res.end(`NEBULA X: ${e.kind}: ${e.message}`);

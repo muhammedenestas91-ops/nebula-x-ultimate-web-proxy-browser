@@ -5,6 +5,7 @@ import { startDownload } from "../../lib/downloads.ts";
 import { getState, patchUI, updateTab, type Tab } from "../../lib/store.ts";
 import { handlePermissionRequest } from "../../lib/permissions.ts";
 import { dispatchShortcut } from "../../lib/shortcuts.ts";
+import { tr } from "../../lib/i18n.ts";
 
 const SANDBOX = "allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads allow-pointer-lock allow-presentation allow-orientation-lock allow-storage-access-by-user-activation";
 export const FRAME_ALLOW = "fullscreen; clipboard-read; clipboard-write; geolocation; camera; microphone; autoplay; encrypted-media; picture-in-picture; display-capture; web-share";
@@ -31,8 +32,8 @@ function escalateForChallenge(t: Tab, url: string | null | undefined) {
   if (!retry) return;
   setPreferred(retry, "compat");
   updateTab(t.id, { autoEscalated: true });
-  navigate(t.id, retry, { mode: "compat", keepHistory: false, reason: "human verification can only be completed in Compatibility mode; switched automatically" });
-  updateTab(t.id, (x) => ({ status: { ...x.status, notice: "AUTO: the site asked for human verification, so this page was reopened in Compatibility mode, where you can complete the check yourself." } }));
+  navigate(t.id, retry, { mode: "compat", keepHistory: false, reason: tr("human verification can only be completed in Compatibility mode; switched automatically") });
+  updateTab(t.id, (x) => ({ status: { ...x.status, notice: tr("AUTO: the site asked for human verification, so this page was reopened in Compatibility mode, where you can complete the check yourself.") } }));
 }
 
 export function FastView({ tab, visible }: { tab: Tab; visible: boolean }) {
@@ -103,8 +104,8 @@ export function FastView({ tab, visible }: { tab: Tab; visible: boolean }) {
             if (next) {
               recordOutcome(t.url, "fast", false, null, t.incognito);
               updateTab(t.id, { autoEscalated: true });
-              navigate(t.id, t.url, { mode: next, keepHistory: true, reason: `Fast mode measured ${d.errors} script errors${d.framework ? ` on a ${d.framework} app` : ""}; switched automatically` });
-              updateTab(t.id, (x) => ({ status: { ...x.status, notice: `AUTO: switched to ${next === "compat" ? "Compatibility" : "Remote Browser"} mode because the page did not work in Fast mode.` } }));
+              navigate(t.id, t.url, { mode: next, keepHistory: true, reason: d.framework ? tr("Fast mode measured {n} script errors on a {fw} app; switched automatically", { n: d.errors, fw: d.framework }) : tr("Fast mode measured {n} script errors; switched automatically", { n: d.errors }) });
+              updateTab(t.id, (x) => ({ status: { ...x.status, notice: next === "compat" ? tr("AUTO: switched to Compatibility mode because the page did not work in Fast mode.") : tr("AUTO: switched to Remote Browser mode because the page did not work in Fast mode.") } }));
             }
           }
           break;

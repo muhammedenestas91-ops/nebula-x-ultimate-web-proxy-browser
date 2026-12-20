@@ -4,6 +4,9 @@ import { api, type Metrics } from "../../lib/api.ts";
 import { remoteClient } from "../../lib/remote.ts";
 import { activeTab, useStore } from "../../lib/store.ts";
 import { formatBytes, formatMs } from "../ui/primitives.tsx";
+import { tr } from "../../lib/i18n.ts";
+
+const MODE_EN: Record<string, string> = { fast: "Fast Proxy", compat: "Compatibility", remote: "Remote Browser" };
 
 const pct = (v: number | null | undefined) => (v == null ? "—" : `${(v * 100).toFixed(1)}%`);
 
@@ -59,71 +62,71 @@ export function PerformancePanel() {
       {err && <p className="rounded-lg border border-red-500/40 bg-red-500/10 p-2 text-xs">Metrics unavailable: {err}</p>}
 
       <section>
-        <h3 className="mb-2 flex items-center gap-2 font-semibold"><Globe size={15} /> This tab</h3>
+        <h3 className="mb-2 flex items-center gap-2 font-semibold"><Globe size={15} /> {tr("This tab")}</h3>
         <div className="grid grid-cols-2 gap-2">
-          <Stat label="Mode" value={tab.effectiveMode ?? "—"} sub={tab.modeReason || undefined} />
-          <Stat label="Load (measured)" value={formatMs(tab.timing?.measuredLoadMs)} sub="from navigation to load event" />
-          <Stat label="TTFB" value={formatMs(tab.timing?.ttfb)} sub="reported by the page" />
+          <Stat label={tr("Mode")} value={tab.effectiveMode ? tr(MODE_EN[tab.effectiveMode]) : "—"} sub={tab.modeReason || undefined} />
+          <Stat label={tr("Load (measured)")} value={formatMs(tab.timing?.measuredLoadMs)} sub={tr("from navigation to load event")} />
+          <Stat label="TTFB" value={formatMs(tab.timing?.ttfb)} sub={tr("reported by the page")} />
           <Stat label="DOMContentLoaded" value={formatMs(tab.timing?.dcl)} />
-          {tab.effectiveMode === "remote" && <Stat label="Remote RTT" value={formatMs(remoteRtt)} sub="WebSocket ping" />}
-          {mem != null && <Stat label="UI JS heap" value={formatBytes(mem)} sub="this browser tab" />}
+          {tab.effectiveMode === "remote" && <Stat label={tr("Remote RTT")} value={formatMs(remoteRtt)} sub="WebSocket ping" />}
+          {mem != null && <Stat label={tr("UI JS heap")} value={formatBytes(mem)} sub={tr("this browser tab")} />}
         </div>
       </section>
 
       <section>
-        <h3 className="mb-2 flex items-center gap-2 font-semibold"><Activity size={15} /> Proxy (last {p ? Math.round(p.windowMs / 1000) : "…"} s, all users)</h3>
+        <h3 className="mb-2 flex items-center gap-2 font-semibold"><Activity size={15} /> {tr("Proxy (last {s} s, all users)", { s: p ? Math.round(p.windowMs / 1000) : "…" })}</h3>
         <div className="grid grid-cols-3 gap-2">
-          <Stat label="Requests" value={p ? String(p.requests) : "—"} />
-          <Stat label="Success" value={pct(p?.successRate)} />
-          <Stat label="Throughput" value={p ? `${formatBytes(p.throughputBps)}/s` : "—"} />
+          <Stat label={tr("Requests")} value={p ? String(p.requests) : "—"} />
+          <Stat label={tr("Success")} value={pct(p?.successRate)} />
+          <Stat label={tr("Throughput")} value={p ? `${formatBytes(p.throughputBps)}/s` : "—"} />
           <Stat label="TTFB p50" value={formatMs(p?.ttfb.p50)} />
           <Stat label="TTFB p95" value={formatMs(p?.ttfb.p95)} />
           <Stat label="TTFB p99" value={formatMs(p?.ttfb.p99)} />
-          <Stat label="Total p50" value={formatMs(p?.total.p50)} />
-          <Stat label="Total p95" value={formatMs(p?.total.p95)} />
-          <Stat label="Total p99" value={formatMs(p?.total.p99)} />
+          <Stat label={tr("Total p50")} value={formatMs(p?.total.p50)} />
+          <Stat label={tr("Total p95")} value={formatMs(p?.total.p95)} />
+          <Stat label={tr("Total p99")} value={formatMs(p?.total.p99)} />
         </div>
-        <div className="mt-2 rounded-xl border border-line p-2"><div className="text-[11px] text-muted">TTFB p95 trend</div><Spark values={series.current.p95} /></div>
+        <div className="mt-2 rounded-xl border border-line p-2"><div className="text-[11px] text-muted">{tr("TTFB p95 trend")}</div><Spark values={series.current.p95} /></div>
         {p && Object.keys(p.errorsByKind).length > 0 && (
-          <div className="mt-2 text-xs text-muted">Errors: {Object.entries(p.errorsByKind).map(([k, v]) => `${k} ${v}`).join(" · ")}</div>
+          <div className="mt-2 text-xs text-muted">{tr("Errors")}: {Object.entries(p.errorsByKind).map(([k, v]) => `${k} ${v}`).join(" · ")}</div>
         )}
         {p && Object.keys(p.classifications).length > 0 && (
-          <div className="mt-1 text-xs text-muted">Responses: {Object.entries(p.classifications).map(([k, v]) => `${k} ${v}`).join(" · ")}</div>
+          <div className="mt-1 text-xs text-muted">{tr("Responses")}: {Object.entries(p.classifications).map(([k, v]) => `${k} ${v}`).join(" · ")}</div>
         )}
       </section>
 
       <section>
-        <h3 className="mb-2 flex items-center gap-2 font-semibold"><Cpu size={15} /> Server process</h3>
+        <h3 className="mb-2 flex items-center gap-2 font-semibold"><Cpu size={15} /> {tr("Server process")}</h3>
         <div className="grid grid-cols-2 gap-2">
           <Stat label="CPU" value={p ? `${p.process.cpuPercent.toFixed(1)}%` : "—"} />
-          <Stat label="RSS" value={formatBytes(p?.process.rssBytes)} sub={p ? `heap ${formatBytes(p.process.heapUsedBytes)}` : undefined} />
-          <Stat label="Event loop p99" value={formatMs(p?.process.eventLoopDelayP99Ms)} />
-          <Stat label="Upstream in flight" value={m ? String(m.upstreamInFlight) : "—"} />
+          <Stat label="RSS" value={formatBytes(p?.process.rssBytes)} sub={p ? `${tr("heap")} ${formatBytes(p.process.heapUsedBytes)}` : undefined} />
+          <Stat label={tr("Event loop p99")} value={formatMs(p?.process.eventLoopDelayP99Ms)} />
+          <Stat label={tr("Upstream in flight")} value={m ? String(m.upstreamInFlight) : "—"} />
         </div>
-        <div className="mt-2 rounded-xl border border-line p-2"><div className="flex items-center gap-1 text-[11px] text-muted"><MemoryStick size={11} /> RSS trend</div><Spark values={series.current.rss} /></div>
+        <div className="mt-2 rounded-xl border border-line p-2"><div className="flex items-center gap-1 text-[11px] text-muted"><MemoryStick size={11} /> {tr("RSS trend")}</div><Spark values={series.current.rss} /></div>
       </section>
 
       <section>
-        <h3 className="mb-2 flex items-center gap-2 font-semibold"><Database size={15} /> Caches</h3>
+        <h3 className="mb-2 flex items-center gap-2 font-semibold"><Database size={15} /> {tr("Caches")}</h3>
         <div className="grid grid-cols-2 gap-2">
-          <Stat label="Static cache" value={m ? `${m.cache.entries} items` : "—"} sub={m ? `${formatBytes(m.cache.bytes)} · hit ${pct(m.cache.hitRatio)}` : undefined} />
-          <Stat label="DNS cache" value={m ? `${m.dns.entries} hosts` : "—"} sub={m ? `${m.dns.hits} hits / ${m.dns.misses} misses` : undefined} />
+          <Stat label={tr("Static cache")} value={m ? tr("{n} items", { n: m.cache.entries }) : "—"} sub={m ? `${formatBytes(m.cache.bytes)} · ${tr("hit")} ${pct(m.cache.hitRatio)}` : undefined} />
+          <Stat label={tr("DNS cache")} value={m ? tr("{n} hosts", { n: m.dns.entries }) : "—"} sub={m ? tr("{h} hits / {m} misses", { h: m.dns.hits, m: m.dns.misses }) : undefined} />
         </div>
-        <p className="mt-1 text-[11px] text-muted">Only public static files (no cookies, no auth, no Set-Cookie) are shared-cached. HTML and personalised responses never are.</p>
+        <p className="mt-1 text-[11px] text-muted">{tr("Only public static files (no cookies, no auth, no Set-Cookie) are shared-cached. HTML and personalised responses never are.")}</p>
       </section>
 
       <section>
-        <h3 className="mb-2 flex items-center gap-2 font-semibold"><Server size={15} /> Connections</h3>
+        <h3 className="mb-2 flex items-center gap-2 font-semibold"><Server size={15} /> {tr("Connections")}</h3>
         {m?.egress.map((e) => (
           <div key={e.id} className={`mb-1 rounded-lg border p-2 text-xs ${e.id === m.assignedEgress ? "neon-border" : "border-line"}`}>
-            <div className="flex justify-between"><b>{e.label}</b><span className={e.healthy ? "text-emerald-300" : "text-red-300"}>{e.healthy ? "healthy" : "unhealthy"}</span></div>
+            <div className="flex justify-between"><b>{e.label}</b><span className={e.healthy ? "text-emerald-300" : "text-red-300"}>{e.healthy ? tr("healthy") : tr("unhealthy")}</span></div>
             <div className="text-muted">
-              samples {e.stats.n} · success {pct(e.stats.successRate)} · avg TTFB {formatMs(e.stats.avgTtfb)} · p95 {formatMs(e.stats.p95Ttfb)} · timeouts {pct(e.stats.timeoutRate)} · sessions {e.sessions}
-              {e.id === m.assignedEgress && " · your session"}
+              {tr("samples")} {e.stats.n} · {tr("success")} {pct(e.stats.successRate)} · {tr("avg TTFB")} {formatMs(e.stats.avgTtfb)} · p95 {formatMs(e.stats.p95Ttfb)} · {tr("timeouts")} {pct(e.stats.timeoutRate)} · {tr("sessions")} {e.sessions}
+              {e.id === m.assignedEgress && ` · ${tr("your session")}`}
             </div>
           </div>
         ))}
-        {m && <p className="mt-1 text-xs text-muted">Circuits open: {m.circuitsOpen} · Remote: {m.remote.browsers.join(", ") || "no browser running"}, {m.remote.pages} page(s) · WebSockets open: {p?.totals.wsOpen ?? 0}</p>}
+        {m && <p className="mt-1 text-xs text-muted">{tr("Circuits open")}: {m.circuitsOpen} · {tr("Remote")}: {m.remote.browsers.join(", ") || tr("no browser running")}, {tr("{n} page(s)", { n: m.remote.pages })} · {tr("WebSockets open")}: {p?.totals.wsOpen ?? 0}</p>}
       </section>
     </div>
   );

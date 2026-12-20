@@ -199,3 +199,21 @@ test.describe("Other engines", () => {
     await expect(f.locator("#fetch")).toHaveText("fetch:true");
   });
 });
+
+test.describe("Language", () => {
+  test("Turkish is the default and English can be chosen in Settings", async ({ page }) => {
+    await page.goto("/"); // no language preset: a first visit
+    await expect(page.getByTestId("newtab")).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("lang", "tr");
+    await expect(page.getByTestId("tab").first()).toContainText("Yeni Sekme");
+    await page.getByTestId("sidebar-settings").click();
+    await page.getByLabel("Dil").selectOption("en");
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await expect(page.getByTestId("tab").first()).toContainText("New Tab");
+    await expect(page.getByLabel("Language")).toHaveValue("en");
+    // The server renders its own error page in the chosen language too.
+    await page.getByLabel("Language").selectOption("tr");
+    await go(page, "http://nope.invalid/", "omnibox");
+    await expect(frame(page).getByRole("button", { name: "Tekrar dene" })).toBeVisible();
+  });
+});

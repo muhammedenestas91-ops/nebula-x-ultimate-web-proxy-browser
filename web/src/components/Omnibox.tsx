@@ -5,6 +5,7 @@ import { parseInput, rankSuggestions, displayUrl, inlineCompletion, type Suggest
 import { getProvider, SEARCH_PROVIDERS } from "../lib/search.ts";
 import { getState, useStore, patchSettings, toast, type Tab } from "../lib/store.ts";
 import { ContextMenu, cx, type MenuItem } from "./ui/primitives.tsx";
+import { tr } from "../lib/i18n.ts";
 
 interface Row { key: string; icon: React.ReactNode; title: string; sub?: string; action(newTab: boolean): void; removable?: string }
 
@@ -49,17 +50,17 @@ export function Omnibox({ tab, variant = "bar", autoFocusKey }: { tab: Tab; vari
     ];
     const ranked = rankSuggestions(value, sources, 7);
     const out: Row[] = [];
-    if (parsed?.kind === "url") out.push({ key: "go", icon: <Globe size={15} />, title: displayUrl(parsed.url), sub: "Go to address", action: (n) => go(parsed.url, n) });
+    if (parsed?.kind === "url") out.push({ key: "go", icon: <Globe size={15} />, title: displayUrl(parsed.url), sub: tr("Go to address"), action: (n) => go(parsed.url, n) });
     if (parsed) {
       const q = parsed.kind === "search" ? parsed.query : value.trim();
       const p = parsed.kind === "search" ? getProvider(parsed.provider) : engine;
-      out.push({ key: "search", icon: <Search size={15} />, title: q, sub: `Search with ${p.name}`, action: (n) => go(parsed.kind === "search" ? parsed.url : p.searchUrl(q), n) });
+      out.push({ key: "search", icon: <Search size={15} />, title: q, sub: tr("Search with {name}", { name: p.name }), action: (n) => go(parsed.kind === "search" ? parsed.url : p.searchUrl(q), n) });
     }
     for (const r of ranked) {
       out.push({
         key: `${r.kind}:${r.tabId ?? r.url}`,
         icon: r.kind === "tab" ? <Layers size={15} /> : r.kind === "bookmark" ? <Star size={15} /> : r.kind === "tile" ? <Bookmark size={15} /> : <Clock size={15} />,
-        title: r.title || displayUrl(r.url), sub: r.kind === "tab" ? "Switch to tab" : displayUrl(r.url),
+        title: r.title || displayUrl(r.url), sub: r.kind === "tab" ? tr("Switch to tab") : displayUrl(r.url),
         action: (n) => (r.kind === "tab" && !n ? (activate(r.tabId!), setFocused(false)) : go(r.url, n)),
         removable: r.kind === "history" ? r.url : undefined,
       });
@@ -78,7 +79,7 @@ export function Omnibox({ tab, variant = "bar", autoFocusKey }: { tab: Tab; vari
     try {
       const text = await navigator.clipboard.readText();
       if (text.trim()) go(text);
-    } catch { toast("Clipboard access was denied by the browser", "warn"); }
+    } catch { toast(tr("Clipboard access was denied by the browser"), "warn"); }
   };
 
   const onKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -95,10 +96,10 @@ export function Omnibox({ tab, variant = "bar", autoFocusKey }: { tab: Tab; vari
   };
 
   const menuItems: MenuItem[] = [
-    { label: "Paste and go / search", icon: <Clipboard size={14} />, onClick: () => void pasteAnd() },
-    { label: "Copy address", disabled: !tab.url, onClick: () => tab.url && void navigator.clipboard.writeText(tab.url).then(() => toast("Address copied")) },
+    { label: tr("Paste and go / search"), icon: <Clipboard size={14} />, onClick: () => void pasteAnd() },
+    { label: tr("Copy address"), disabled: !tab.url, onClick: () => tab.url && void navigator.clipboard.writeText(tab.url).then(() => toast(tr("Address copied"))) },
     { separator: true, label: "" },
-    ...SEARCH_PROVIDERS.map((p) => ({ label: `Search with ${p.name}`, checked: p.id === engineId, onClick: () => patchSettings({ searchEngine: p.id }) })),
+    ...SEARCH_PROVIDERS.map((p) => ({ label: tr("Search with {name}", { name: p.name }), checked: p.id === engineId, onClick: () => patchSettings({ searchEngine: p.id }) })),
   ];
 
   const hero = variant === "hero";
@@ -116,7 +117,7 @@ export function Omnibox({ tab, variant = "bar", autoFocusKey }: { tab: Tab; vari
             autoCorrect="off"
             enterKeyHint="go"
             inputMode="url"
-            placeholder={hero ? `Search ${engine.name} or type a URL` : `Search ${engine.name} or enter address`}
+            placeholder={hero ? tr("Search {name} or type a URL", { name: engine.name }) : tr("Search {name} or enter address", { name: engine.name })}
             onChange={(e) => setValue(e.target.value)}
             onFocus={(e) => { window.clearTimeout(blurTimer.current); setFocused(true); if (!hero) e.currentTarget.select(); }}
             // delayed so a click on a suggestion row still lands; cancelled if focus returns
@@ -130,7 +131,7 @@ export function Omnibox({ tab, variant = "bar", autoFocusKey }: { tab: Tab; vari
           )}
         </div>
         {hero && (
-          <button type="button" onClick={() => void pasteAnd()} title="Paste and go" aria-label="Paste and go" className="rounded-lg p-1.5 text-muted hover:bg-white/10 hover:text-fg"><Clipboard size={16} /></button>
+          <button type="button" onClick={() => void pasteAnd()} title={tr("Paste and go")} aria-label={tr("Paste and go")} className="rounded-lg p-1.5 text-muted hover:bg-white/10 hover:text-fg"><Clipboard size={16} /></button>
         )}
       </div>
       {rows.length > 0 && (
@@ -151,8 +152,8 @@ export function Omnibox({ tab, variant = "bar", autoFocusKey }: { tab: Tab; vari
             </li>
           ))}
           <li className="flex items-center justify-between px-3 py-1.5 text-[11px] text-muted">
-            <span>↑↓ navigate · Enter open · Alt+Enter new tab · Shift+Del remove · Tab complete</span>
-            <button type="button" className="hover:text-fg" onMouseDown={(e) => { e.preventDefault(); void pasteAnd(); }}>Paste &amp; go</button>
+            <span>{tr("↑↓ navigate · Enter open · Alt+Enter new tab · Shift+Del remove · Tab complete")}</span>
+            <button type="button" className="hover:text-fg" onMouseDown={(e) => { e.preventDefault(); void pasteAnd(); }}>{tr("Paste & go")}</button>
           </li>
         </ul>
       )}

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { motion } from "motion/react";
 import { Check, Cpu, EyeOff, Palette, Pencil, Plus, Settings2, ShieldAlert, Sparkles, X, Zap } from "lucide-react";
 import { Omnibox } from "../Omnibox.tsx";
+import { locale, tr } from "../../lib/i18n.ts";
 import { addTile, navigate, openTab, removeTile } from "../../lib/actions.ts";
 import { SEARCH_PROVIDERS, type SearchProvider } from "../../lib/search.ts";
 import { displayUrl } from "../../lib/omnibox.ts";
@@ -24,8 +25,8 @@ function Clock() {
   useEffect(() => { const t = window.setInterval(() => setNow(new Date()), 1000); return () => window.clearInterval(t); }, []);
   return (
     <div className="text-center">
-      <div className="nx-glow-text font-display text-4xl font-semibold tabular-nums tracking-wider text-fg sm:text-6xl">{now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</div>
-      <div className="mt-1 text-xs uppercase tracking-[0.25em] text-muted sm:text-sm">{now.toLocaleDateString([], { weekday: "long", year: "numeric", month: "long", day: "numeric" })}</div>
+      <div className="nx-glow-text font-display text-4xl font-semibold tabular-nums tracking-wider text-fg sm:text-6xl">{now.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })}</div>
+      <div className="mt-1 text-xs uppercase tracking-[0.25em] text-muted sm:text-sm">{now.toLocaleDateString(locale(), { weekday: "long", year: "numeric", month: "long", day: "numeric" })}</div>
     </div>
   );
 }
@@ -45,7 +46,7 @@ function Emblem() {
 function EngineChip({ p, active, onPick }: { p: SearchProvider; active: boolean; onPick(): void }) {
   return (
     <button
-      type="button" role="radio" aria-checked={active} data-testid={`engine-${p.id}`} onClick={onPick} title={`Search with ${p.name}`}
+      type="button" role="radio" aria-checked={active} data-testid={`engine-${p.id}`} onClick={onPick} title={tr("Search with {name}", { name: p.name })}
       className={cx("nx-chip flex shrink-0 items-center gap-2 rounded-full border py-1.5 pl-1.5 pr-3.5 text-xs font-medium", active ? "text-fg" : "border-line bg-surface-2/70 text-muted hover:text-fg")}
       style={active ? { borderColor: p.color, background: `color-mix(in srgb, ${p.color} 20%, transparent)`, boxShadow: `0 0 18px -4px ${p.color}, inset 0 0 12px -6px ${p.color}` } : undefined}
     >
@@ -81,34 +82,34 @@ export function NewTab({ tab }: { tab: Tab }) {
         <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }} className="flex flex-col items-center gap-3">
           <Emblem />
           <h1 className="font-display text-3xl font-bold tracking-[0.22em] sm:text-4xl"><span className="text-gradient">NEBULA X</span></h1>
-          <p className="flex items-center gap-2 text-[10px] uppercase tracking-[0.4em] text-muted sm:text-xs"><span className="h-px w-6 bg-gradient-to-r from-transparent to-secondary" />Hypercore Edition<span className="h-px w-6 bg-gradient-to-l from-transparent to-secondary" /></p>
+          <p className="flex items-center gap-2 text-[10px] uppercase tracking-[0.4em] text-muted sm:text-xs"><span className="h-px w-6 bg-gradient-to-r from-transparent to-secondary" />{tr("Hypercore Edition")}<span className="h-px w-6 bg-gradient-to-l from-transparent to-secondary" /></p>
         </motion.div>
 
         {tab.incognito && (
           <div className="flex max-w-xl items-start gap-3 rounded-xl border border-accent/30 bg-accent/10 p-3 text-sm text-fg">
             <EyeOff size={18} className="mt-0.5 shrink-0 text-accent" />
             <div>
-              <b>Incognito tab.</b> History, tabs and downloads are not saved, and this tab gets its own temporary cookie jar that is deleted when the last incognito tab closes.
-              <span className="mt-1 block text-muted">Incognito is <b>not anonymity</b>: websites still see this server's IP address, your account logins still identify you, and the server operator's network can observe traffic.</span>
+              <b>{tr("Incognito tab.")}</b> {tr("History, tabs and downloads are not saved, and this tab gets its own temporary cookie jar that is deleted when the last incognito tab closes.")}
+              <span className="mt-1 block text-muted">{tr("Incognito is not anonymity: websites still see this server's IP address, your account logins still identify you, and the server operator's network can observe traffic.")}</span>
             </div>
           </div>
         )}
 
         <div className="w-full max-w-2xl">
           <div className="nx-frame"><div className="bg-surface"><Omnibox tab={tab} variant="hero" autoFocusKey={focusKey} /></div></div>
-          <div role="radiogroup" aria-label="Search engine" className="no-scrollbar -mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:-mx-20 sm:flex-wrap sm:justify-center sm:overflow-visible sm:px-0">
+          <div role="radiogroup" aria-label={tr("Search engine")} className="no-scrollbar -mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:-mx-20 sm:flex-wrap sm:justify-center sm:overflow-visible sm:px-0">
             {SEARCH_PROVIDERS.map((p) => <EngineChip key={p.id} p={p} active={settings.searchEngine === p.id} onPick={() => patchSettings({ searchEngine: p.id })} />)}
           </div>
           <div className="glass neon-border mt-3 flex flex-wrap items-center justify-center gap-x-5 gap-y-3 rounded-2xl px-4 py-3 text-xs text-muted">
             <label className="flex items-center gap-2">
-              <Cpu size={14} className="text-secondary" /><span className="uppercase tracking-widest">Mode</span>
-              <Select label="Default proxy mode" value={tab.mode} onChange={(v) => { patchSettings({ defaultMode: v }); updateTab(tab.id, { mode: v }); }} options={MODE_OPTIONS} />
+              <Cpu size={14} className="text-secondary" /><span className="uppercase tracking-widest">{tr("Mode")}</span>
+              <Select label={tr("Default proxy mode")} value={tab.mode} onChange={(v) => { patchSettings({ defaultMode: v }); updateTab(tab.id, { mode: v }); }} options={MODE_OPTIONS.map((o) => ({ ...o, label: tr(o.label) }))} />
             </label>
             <div className="flex items-center gap-2">
-              <Palette size={14} className="text-accent" /><span className="uppercase tracking-widest">Theme</span>
+              <Palette size={14} className="text-accent" /><span className="uppercase tracking-widest">{tr("Theme")}</span>
               <div className="flex gap-1.5">
                 {THEMES.map((t) => (
-                  <button key={t.id} type="button" title={t.name} aria-label={`Theme ${t.name}`} onClick={() => patchSettings({ theme: t.id })}
+                  <button key={t.id} type="button" title={tr(t.name)} aria-label={tr("Theme {name}", { name: tr(t.name) })} onClick={() => patchSettings({ theme: t.id })}
                     className={cx("nx-chip h-7 w-7 rounded-full border-2", settings.theme === t.id ? "border-white shadow-[0_0_14px_-2px_var(--nx-primary)]" : "border-transparent opacity-60 hover:opacity-100")}
                     style={{ background: `linear-gradient(135deg, ${t.swatch.join(",")})` }} />
                 ))}
@@ -119,10 +120,10 @@ export function NewTab({ tab }: { tab: Tab }) {
 
         <section className="w-full">
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-xs font-semibold uppercase tracking-widest text-muted">Quick access</h2>
+            <h2 className="text-xs font-semibold uppercase tracking-widest text-muted">{tr("Quick access")}</h2>
             <div className="flex gap-1">
-              <Button onClick={() => setAdding(true)} className="text-xs"><Plus size={13} /> Add</Button>
-              <Button onClick={() => setEditing((e) => !e)} className={cx("text-xs", editing && "bg-primary/25")}><Pencil size={13} /> {editing ? "Done" : "Edit"}</Button>
+              <Button onClick={() => setAdding(true)} className="text-xs"><Plus size={13} /> {tr("Add")}</Button>
+              <Button onClick={() => setEditing((e) => !e)} className={cx("text-xs", editing && "bg-primary/25")}><Pencil size={13} /> {editing ? tr("Done") : tr("Edit")}</Button>
             </div>
           </div>
           <div className="grid grid-cols-3 gap-3 sm:grid-cols-6">
@@ -133,7 +134,7 @@ export function NewTab({ tab }: { tab: Tab }) {
                   <span className="grid h-11 w-11 place-items-center rounded-xl bg-white/90 shadow-[0_0_18px_-6px_var(--nx-primary)] ring-1 ring-white/10 transition group-hover:ring-2 group-hover:ring-primary/70"><Favicon src={`${new URL(t.url).origin}/favicon.ico`} size={24} fallback={{ label: t.title || t.url }} /></span>
                   <span className="w-full truncate text-center text-xs text-fg">{t.title}</span>
                 </button>
-                {editing && <button type="button" aria-label={`Remove ${t.title}`} onClick={() => removeTile(t.id)} className="absolute -right-1.5 -top-1.5 grid h-6 w-6 place-items-center rounded-full bg-accent text-white shadow"><X size={13} /></button>}
+                {editing && <button type="button" aria-label={tr("Remove {title}", { title: t.title })} onClick={() => removeTile(t.id)} className="absolute -right-1.5 -top-1.5 grid h-6 w-6 place-items-center rounded-full bg-accent text-white shadow"><X size={13} /></button>}
               </motion.div>
             ))}
           </div>
@@ -141,18 +142,18 @@ export function NewTab({ tab }: { tab: Tab }) {
 
         <div className="grid w-full gap-4 sm:grid-cols-2">
           <section className="glass neon-border rounded-2xl p-4">
-            <h2 className="mb-2 text-xs font-semibold uppercase tracking-widest text-muted">Bookmarks</h2>
-            {bookmarks.length === 0 && <p className="text-sm text-muted">No bookmarks yet. Press <b>Ctrl+D</b> on any page.</p>}
+            <h2 className="mb-2 text-xs font-semibold uppercase tracking-widest text-muted">{tr("Bookmarks")}</h2>
+            {bookmarks.length === 0 && <p className="text-sm text-muted">{tr("No bookmarks yet. Press Ctrl+D on any page.")}</p>}
             <ul className="space-y-0.5">
               {bookmarks.slice(0, 8).map((b) => (
                 <li key={b.id}><button type="button" onClick={() => navigate(tab.id, b.url)} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-white/5"><Favicon src={b.favicon} /><span className="truncate">{b.title}</span></button></li>
               ))}
             </ul>
-            {bookmarks.length > 8 && <button className="mt-1 text-xs text-secondary" onClick={() => patchUI({ sidebar: "bookmarks" })}>All bookmarks →</button>}
+            {bookmarks.length > 8 && <button className="mt-1 text-xs text-secondary" onClick={() => patchUI({ sidebar: "bookmarks" })}>{tr("All bookmarks →")}</button>}
           </section>
           <section className="glass neon-border rounded-2xl p-4">
-            <h2 className="mb-2 text-xs font-semibold uppercase tracking-widest text-muted">Recently visited</h2>
-            {recent.length === 0 && <p className="text-sm text-muted">{tab.incognito ? "Not shown in incognito." : "Nothing yet."}</p>}
+            <h2 className="mb-2 text-xs font-semibold uppercase tracking-widest text-muted">{tr("Recently visited")}</h2>
+            {recent.length === 0 && <p className="text-sm text-muted">{tab.incognito ? tr("Not shown in incognito.") : tr("Nothing yet.")}</p>}
             <ul className="space-y-0.5">
               {recent.map((h) => (
                 <li key={h.url}><button type="button" onClick={() => navigate(tab.id, h.url)} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-white/5"><Favicon src={h.favicon} /><span className="min-w-0 flex-1 truncate">{h.title || displayUrl(h.url)}</span><span className="shrink-0 text-[11px] text-muted">{timeAgo(h.lastVisit)}</span></button></li>
@@ -162,21 +163,21 @@ export function NewTab({ tab }: { tab: Tab }) {
         </div>
 
         <div className="flex flex-wrap justify-center gap-2">
-          <Button onClick={() => void openTab({ incognito: true })}><EyeOff size={14} /> New incognito tab</Button>
-          <Button onClick={() => patchUI({ sidebar: "settings" })}><Settings2 size={14} /> Settings</Button>
-          <Button onClick={() => patchUI({ sidebar: "performance" })}><Zap size={14} /> Performance</Button>
-          <Button onClick={() => patchUI({ sidebar: "privacy" })}><ShieldAlert size={14} /> Privacy center</Button>
+          <Button onClick={() => void openTab({ incognito: true })}><EyeOff size={14} /> {tr("New incognito tab")}</Button>
+          <Button onClick={() => patchUI({ sidebar: "settings" })}><Settings2 size={14} /> {tr("Settings")}</Button>
+          <Button onClick={() => patchUI({ sidebar: "performance" })}><Zap size={14} /> {tr("Performance")}</Button>
+          <Button onClick={() => patchUI({ sidebar: "privacy" })}><ShieldAlert size={14} /> {tr("Privacy center")}</Button>
         </div>
-        <p className="flex items-center gap-1.5 text-center text-[11px] text-muted"><Sparkles size={12} className="shrink-0" /> Address bar suggestions come only from your local history, bookmarks and tabs — no queries are sent while you type.</p>
+        <p className="flex items-center gap-1.5 text-center text-[11px] text-muted"><Sparkles size={12} className="shrink-0" /> {tr("Address bar suggestions come only from your local history, bookmarks and tabs — no queries are sent while you type.")}</p>
       </div>
       </div>
 
       {adding && (
-        <Modal title="Add quick access tile" onClose={() => setAdding(false)}>
+        <Modal title={tr("Add quick access tile")} onClose={() => setAdding(false)}>
           <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); addTile(form.title, form.url); setForm({ title: "", url: "" }); setAdding(false); }}>
-            <input autoFocus placeholder="Name (optional)" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className="w-full rounded-lg border border-line bg-surface-2 px-3 py-2 text-sm outline-none focus:border-primary" />
+            <input autoFocus placeholder={tr("Name (optional)")} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className="w-full rounded-lg border border-line bg-surface-2 px-3 py-2 text-sm outline-none focus:border-primary" />
             <input placeholder="example.com" value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} className="w-full rounded-lg border border-line bg-surface-2 px-3 py-2 text-sm outline-none focus:border-primary" />
-            <div className="flex justify-end gap-2"><Button onClick={() => setAdding(false)}>Cancel</Button><Button variant="primary" type="submit">Add tile</Button></div>
+            <div className="flex justify-end gap-2"><Button onClick={() => setAdding(false)}>{tr("Cancel")}</Button><Button variant="primary" type="submit">{tr("Add tile")}</Button></div>
           </form>
         </Modal>
       )}

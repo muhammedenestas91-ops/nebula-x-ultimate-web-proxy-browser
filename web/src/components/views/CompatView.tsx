@@ -7,6 +7,7 @@ import { clearFind, findInWindow } from "../../lib/find.ts";
 import { dispatchShortcut } from "../../lib/shortcuts.ts";
 import { patchUI, updateTab, type Tab } from "../../lib/store.ts";
 import { FRAME_ALLOW } from "./FastView.tsx";
+import { tr } from "../../lib/i18n.ts";
 
 const LOAD_TIMEOUT_MS = 30_000;
 
@@ -25,8 +26,8 @@ export function CompatView({ tab, visible }: { tab: Tab; visible: boolean }) {
     const next = t.mode === "auto" && !t.autoEscalated ? escalation("compat", t.incognito) : null;
     if (next && t.url) {
       updateTab(t.id, { autoEscalated: true });
-      navigate(t.id, t.url, { mode: next, keepHistory: true, reason: `Compatibility mode failed (${message}); switched automatically` });
-      updateTab(t.id, (x) => ({ status: { ...x.status, notice: "AUTO: switched to Remote Browser because Compatibility mode could not load the page." } }));
+      navigate(t.id, t.url, { mode: next, keepHistory: true, reason: tr("Compatibility mode failed ({msg}); switched automatically", { msg: message }) });
+      updateTab(t.id, (x) => ({ status: { ...x.status, notice: tr("AUTO: switched to Remote Browser because Compatibility mode could not load the page.") } }));
     } else {
       updateTab(t.id, (x) => ({ status: { ...x.status, loading: false, error: { kind: "compat", message } } }));
     }
@@ -42,7 +43,7 @@ export function CompatView({ tab, visible }: { tab: Tab; visible: boolean }) {
         setPhase("ready");
         if (tabRef.current.url) frame.go(tabRef.current.url);
       })
-      .catch((e) => { if (!alive) return; setPhase("error"); setErr(String(e?.message ?? e)); escalateOrFail(String(e?.message ?? e)); });
+      .catch((e) => { if (!alive) return; setPhase("error"); setErr(tr(String(e?.message ?? e))); escalateOrFail(String(e?.message ?? e)); });
     return () => { alive = false; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -56,7 +57,7 @@ export function CompatView({ tab, visible }: { tab: Tab; visible: boolean }) {
   // Load watchdog: a measured failure, not a guess.
   useEffect(() => {
     if (!tab.status.loading || phase !== "ready") return;
-    const t = window.setTimeout(() => { if (tabRef.current.status.loading) escalateOrFail(`no response after ${LOAD_TIMEOUT_MS / 1000}s`); }, LOAD_TIMEOUT_MS);
+    const t = window.setTimeout(() => { if (tabRef.current.status.loading) escalateOrFail(tr("no response after {s}s", { s: LOAD_TIMEOUT_MS / 1000 })); }, LOAD_TIMEOUT_MS);
     return () => window.clearTimeout(t);
   }, [tab.status.loading, tab.navNonce, phase]); // eslint-disable-line react-hooks/exhaustive-deps
 

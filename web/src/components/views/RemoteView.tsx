@@ -5,6 +5,7 @@ import { remoteClient } from "../../lib/remote.ts";
 import { registerRemoteDownload, startDownload } from "../../lib/downloads.ts";
 import { dispatchShortcut } from "../../lib/shortcuts.ts";
 import { getState, patchUI, setState, updateTab, type Tab } from "../../lib/store.ts";
+import { tr } from "../../lib/i18n.ts";
 
 export function RemoteView({ tab, visible }: { tab: Tab; visible: boolean }) {
   const wrap = useRef<HTMLDivElement>(null);
@@ -78,7 +79,7 @@ export function RemoteView({ tab, visible }: { tab: Tab; visible: boolean }) {
         }
       }
       if (m.t === "disconnected") { setConnected(false); hadDisconnect.current = true; }
-      if (m.t === "crashed") updateTab(tab.id, (x) => ({ status: { ...x.status, error: { kind: "remote", message: "The remote browser process restarted. Reload the page." } } }));
+      if (m.t === "crashed") updateTab(tab.id, (x) => ({ status: { ...x.status, error: { kind: "remote", message: tr("The remote browser process restarted. Reload the page.") } } }));
     });
     send({ t: "open", url: tab.url, engine: tab.engine, w: size.current.w, h: size.current.h, dpr: devicePixelRatio });
     const fpsTimer = window.setInterval(() => { setFps(frameCount.current); setFrames((f) => f + frameCount.current); frameCount.current = 0; }, 1000);

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Butt
 import { createPortal } from "react-dom";
 import { Globe, X } from "lucide-react";
 import { getState } from "../../lib/store.ts";
+import { locale, tr } from "../../lib/i18n.ts";
 
 /** Favicons are fetched through the proxy (never directly from the site). */
 function proxiedIcon(src: string, incognito?: boolean): string | null {
@@ -150,7 +151,7 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
       <div role="dialog" aria-modal="true" aria-label={title} className={cx("glass neon-border w-full rounded-2xl p-5 shadow-2xl", wide ? "max-w-2xl" : "max-w-md")}>
         <div className="mb-4 flex items-center justify-between">
           <h2 className="font-display text-base font-semibold tracking-wide">{title}</h2>
-          <IconButton label="Close" onClick={onClose}><X size={16} /></IconButton>
+          <IconButton label={tr("Close")} onClick={onClose}><X size={16} /></IconButton>
         </div>
         {children}
       </div>
@@ -177,14 +178,14 @@ export function formatMs(n: number | null | undefined): string {
 }
 export function formatDuration(sec: number | null | undefined): string {
   if (sec == null || !Number.isFinite(sec)) return "—";
-  if (sec < 60) return `${Math.round(sec)}s`;
-  if (sec < 3600) return `${Math.floor(sec / 60)}m ${Math.round(sec % 60)}s`;
-  return `${Math.floor(sec / 3600)}h ${Math.floor((sec % 3600) / 60)}m`;
+  if (sec < 60) return tr("{s}s", { s: Math.round(sec) });
+  if (sec < 3600) return tr("{m}m {s}s", { m: Math.floor(sec / 60), s: Math.round(sec % 60) });
+  return tr("{h}h {m}m", { h: Math.floor(sec / 3600), m: Math.floor((sec % 3600) / 60) });
 }
 export function timeAgo(ts: number): string {
   const s = (Date.now() - ts) / 1000;
-  if (s < 60) return "just now";
-  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
-  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
-  return new Date(ts).toLocaleDateString();
+  if (s < 60) return tr("just now");
+  if (s < 3600) return tr("{n} min ago", { n: Math.floor(s / 60) });
+  if (s < 86400) return tr("{n} h ago", { n: Math.floor(s / 3600) });
+  return new Date(ts).toLocaleDateString(locale());
 }

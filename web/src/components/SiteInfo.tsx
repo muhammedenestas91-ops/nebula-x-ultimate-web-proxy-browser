@@ -7,8 +7,9 @@ import { setPermission } from "../lib/permissions.ts";
 import { toast, useStore, type Tab } from "../lib/store.ts";
 import { Button, formatMs } from "./ui/primitives.tsx";
 import { MODE_LABEL } from "./Toolbar.tsx";
+import { tr } from "../lib/i18n.ts";
 
-const PERM_LABEL: Record<string, string> = { geolocation: "Location", camera: "Camera", microphone: "Microphone", "display-capture": "Screen capture", notifications: "Notifications" };
+export const PERM_LABEL: Record<string, string> = { geolocation: "Location", camera: "Camera", microphone: "Microphone", "display-capture": "Screen capture", notifications: "Notifications" };
 
 export function SiteInfo({ tab, onClose }: { tab: Tab; onClose(): void }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -35,7 +36,7 @@ export function SiteInfo({ tab, onClose }: { tab: Tab; onClose(): void }) {
     if (!cap) return;
     await api.clearCookies(cap, host.replace(/^www\./, ""));
     setCookies(0);
-    toast(`Cookies for ${host} cleared`);
+    toast(tr("Cookies for {host} cleared", { host }));
   };
 
   return (
@@ -46,32 +47,32 @@ export function SiteInfo({ tab, onClose }: { tab: Tab; onClose(): void }) {
       </div>
       <p className="mb-3 text-xs text-muted">
         {secure
-          ? "The connection between the NEBULA X server and this site is encrypted (TLS, certificate validated by the server)."
-          : "This site uses plain HTTP. Data between the server and the site is not encrypted — don't enter passwords or payment data."}
+          ? tr("The connection between the NEBULA X server and this site is encrypted (TLS, certificate validated by the server).")
+          : tr("This site uses plain HTTP. Data between the server and the site is not encrypted — don't enter passwords or payment data.")}
       </p>
       <div className="space-y-1.5 text-xs">
-        <Row label="Proxy mode" value={`${MODE_LABEL[tab.effectiveMode ?? "auto"]}${tab.mode === "auto" ? " (auto)" : ""}`} />
-        {tab.modeReason && <Row label="Why" value={tab.modeReason} />}
-        {tab.effectiveMode === "remote" && <Row label="Remote engine" value={tab.remoteEngine ?? tab.engine} />}
-        {tab.timing?.measuredLoadMs != null && <Row label="Load (measured)" value={formatMs(tab.timing.measuredLoadMs)} />}
+        <Row label={tr("Proxy mode")} value={`${MODE_LABEL[tab.effectiveMode ?? "auto"]}${tab.mode === "auto" ? ` (${tr("auto")})` : ""}`} />
+        {tab.modeReason && <Row label={tr("Why")} value={tab.modeReason} />}
+        {tab.effectiveMode === "remote" && <Row label={tr("Remote engine")} value={tab.remoteEngine ?? tab.engine} />}
+        {tab.timing?.measuredLoadMs != null && <Row label={tr("Load (measured)")} value={formatMs(tab.timing.measuredLoadMs)} />}
         {tab.timing?.ttfb != null && <Row label="TTFB" value={formatMs(tab.timing.ttfb)} />}
-        <Row label="Egress" value={egress.length ? egress.map((e) => e.label).join(", ") : "—"} icon={<Server size={12} />} />
-        {tab.incognito && <Row label="Context" value="Incognito (memory-only cookies)" icon={<EyeOff size={12} />} />}
-        <Row label="Cookies" value={cookies == null ? "…" : String(cookies)} icon={<Cookie size={12} />} />
+        <Row label={tr("Egress")} value={egress.length ? egress.map((e) => e.label).join(", ") : "—"} icon={<Server size={12} />} />
+        {tab.incognito && <Row label={tr("Context")} value={tr("Incognito (memory-only cookies)")} icon={<EyeOff size={12} />} />}
+        <Row label={tr("Cookies")} value={cookies == null ? "…" : String(cookies)} icon={<Cookie size={12} />} />
       </div>
       {Object.keys(perms).length > 0 && (
         <div className="mt-3 border-t border-line pt-3">
-          <div className="mb-1 text-xs font-semibold text-muted">Permissions</div>
+          <div className="mb-1 text-xs font-semibold text-muted">{tr("Permissions")}</div>
           {Object.entries(perms).map(([p, d]) => (
             <div key={p} className="flex items-center justify-between py-0.5 text-xs">
-              <span>{PERM_LABEL[p] ?? p}: <b className={d === "allow" ? "text-emerald-300" : "text-red-300"}>{d}</b></span>
-              <button className="text-secondary hover:underline" onClick={() => setPermission(host, p, null)}>Reset</button>
+              <span>{PERM_LABEL[p] ? tr(PERM_LABEL[p]) : p}: <b className={d === "allow" ? "text-emerald-300" : "text-red-300"}>{d === "allow" ? tr("allowed") : tr("blocked")}</b></span>
+              <button className="text-secondary hover:underline" onClick={() => setPermission(host, p, null)}>{tr("Reset")}</button>
             </div>
           ))}
         </div>
       )}
       <div className="mt-3 flex gap-2">
-        <Button variant="outline" onClick={() => void clearSite()} disabled={!cap}><Trash2 size={13} /> Clear site cookies</Button>
+        <Button variant="outline" onClick={() => void clearSite()} disabled={!cap}><Trash2 size={13} /> {tr("Clear site cookies")}</Button>
       </div>
     </div>
   );

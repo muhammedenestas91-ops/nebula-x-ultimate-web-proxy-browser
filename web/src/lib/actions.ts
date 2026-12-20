@@ -5,6 +5,7 @@ import {
   getState, setState, updateTab, patchUI, newTab, uid, toast, activeTab, GROUP_COLORS,
   type Tab, type EffectiveMode, type ProxyMode, type EngineChoice, type HistoryEntry,
 } from "./store.ts";
+import { tr } from "./i18n.ts";
 
 // ---------------- view command bus ----------------
 export interface ViewHandle {
@@ -38,7 +39,7 @@ async function ensureIncognitoCap() {
 
 export async function openTab(opts: { url?: string | null; incognito?: boolean; background?: boolean; mode?: ProxyMode; engine?: EngineChoice; afterId?: string } = {}) {
   if (opts.incognito) {
-    try { await ensureIncognitoCap(); } catch { toast("Could not create an incognito context on the server", "error"); return null; }
+    try { await ensureIncognitoCap(); } catch { toast(tr("Could not create an incognito context on the server"), "error"); return null; }
   }
   const s = getState();
   const tab = newTab({ incognito: !!opts.incognito, mode: opts.mode ?? s.settings.defaultMode, engine: opts.engine ?? s.settings.defaultEngine, title: opts.incognito ? "Incognito Tab" : "New Tab" }, s.settings);
@@ -103,7 +104,7 @@ export function closeTabsToRight(id: string) {
 export function reopenClosed() {
   const s = getState();
   const [last, ...rest] = s.closed;
-  if (!last) { toast("No recently closed tabs"); return; }
+  if (!last) { toast(tr("No recently closed tabs")); return; }
   setState((st) => ({ ...st, closed: rest }));
   void openTab({ mode: last.mode, engine: last.engine }).then((id) => {
     if (!id) return;
@@ -178,7 +179,7 @@ export function navigate(tabId: string, input: string, opts: { mode?: EffectiveM
   const parsed = parseInput(input, s.settings.searchEngine);
   if (!parsed) return;
   const url = parsed.url;
-  const { mode, reason } = opts.mode ? { mode: opts.mode, reason: opts.reason ?? "switched" } : resolveMode(tab.mode, url, tab.incognito);
+  const { mode, reason } = opts.mode ? { mode: opts.mode, reason: opts.reason ?? tr("switched") } : resolveMode(tab.mode, url, tab.incognito);
   updateTab(tabId, (t) => {
     const entries = opts.keepHistory && t.history.entries[t.history.index] === url ? t.history.entries : [...t.history.entries.slice(0, t.history.index + 1), url];
     return {
@@ -233,7 +234,7 @@ export function setTabEngine(tabId: string, engine: EngineChoice) {
   const t = getState().tabs.find((x) => x.id === tabId);
   if (!t) return;
   updateTab(tabId, { engine });
-  if (t.url && t.effectiveMode === "remote") navigate(tabId, t.url, { keepHistory: true, mode: "remote", reason: `engine changed to ${engine}` });
+  if (t.url && t.effectiveMode === "remote") navigate(tabId, t.url, { keepHistory: true, mode: "remote", reason: tr("engine changed to {engine}", { engine }) });
 }
 
 /** Called by views when the page reports where it actually is. */
@@ -287,10 +288,10 @@ export function toggleBookmark(tab: Tab) {
   if (!tab.url) return;
   if (isBookmarked(tab.url)) {
     setState((s) => ({ ...s, bookmarks: s.bookmarks.filter((b) => b.url !== tab.url) }));
-    toast("Bookmark removed");
+    toast(tr("Bookmark removed"));
   } else {
     setState((s) => ({ ...s, bookmarks: [{ id: uid("bm"), url: tab.url!, title: tab.title, favicon: tab.favicon, folder: "Bookmarks", createdAt: Date.now() }, ...s.bookmarks] }));
-    toast("Bookmarked");
+    toast(tr("Bookmarked"));
   }
 }
 export function removeBookmark(id: string) { setState((s) => ({ ...s, bookmarks: s.bookmarks.filter((b) => b.id !== id) })); }
@@ -300,7 +301,7 @@ export function updateBookmark(id: string, patch: { title?: string; url?: string
 
 export function addTile(title: string, url: string) {
   const p = parseInput(url, "google");
-  if (!p || p.kind !== "url") { toast("Enter a valid web address", "warn"); return; }
+  if (!p || p.kind !== "url") { toast(tr("Enter a valid web address"), "warn"); return; }
   setState((s) => ({ ...s, tiles: [...s.tiles, { id: uid("tile"), title: title || hostOf(p.url), url: p.url }].slice(0, 24) }));
 }
 export function removeTile(id: string) { setState((s) => ({ ...s, tiles: s.tiles.filter((t) => t.id !== id) })); }

@@ -57,6 +57,7 @@ export type PermDecision = "allow" | "block";
 export interface PermissionRequest { id: string; tabId: string; host: string; perm: string; source: MessageEventSource | null }
 
 export interface Settings {
+  language: "tr" | "en";
   theme: ThemeId;
   fx: "high" | "low" | "off";
   searchEngine: string;
@@ -116,7 +117,7 @@ export interface State {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  theme: "nebula", fx: "high", searchEngine: "google", homepage: "newtab", defaultMode: "auto", defaultEngine: "auto",
+  language: "tr", theme: "nebula", fx: "high", searchEngine: "google", homepage: "newtab", defaultMode: "auto", defaultEngine: "auto",
   saveHistory: true, restoreTabs: true, lowPower: false, memorySaver: true, suspendAfterMin: 20, askDownloadLocation: false,
   httpsWarning: true, autoLearning: true, showClock: true,
 };

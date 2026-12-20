@@ -1,5 +1,6 @@
 import { getState, setState, type EffectiveMode, type HostProfile, type ModeStats } from "./store.ts";
 import { hostOf } from "./omnibox.ts";
+import { tr } from "./i18n.ts";
 
 /** Is the Compatibility engine usable in this browser at all? */
 export const compatSupported = () => typeof navigator !== "undefined" && "serviceWorker" in navigator && window.isSecureContext;
@@ -30,20 +31,20 @@ export function modeAvailable(mode: EffectiveMode, incognito: boolean): boolean 
 export function decideAuto(url: string, incognito: boolean): { mode: EffectiveMode; reason: string } {
   const host = hostOf(url);
   const prof = getState().settings.autoLearning ? profileFor(host) : undefined;
-  if (prof?.preferred && modeAvailable(prof.preferred, incognito)) return { mode: prof.preferred, reason: `learned from your previous visits to ${host}` };
+  if (prof?.preferred && modeAvailable(prof.preferred, incognito)) return { mode: prof.preferred, reason: tr("learned from your previous visits to {host}", { host }) };
   const hints = getState().boot?.autoHints;
-  if (matchesHint(host, hints?.remote) && modeAvailable("remote", incognito)) return { mode: "remote", reason: `${host} needs a full browser engine` };
-  if (matchesHint(host, hints?.compat) && modeAvailable("compat", incognito)) return { mode: "compat", reason: `${host} is a JavaScript-heavy app` };
-  return { mode: "fast", reason: "lightest engine first" };
+  if (matchesHint(host, hints?.remote) && modeAvailable("remote", incognito)) return { mode: "remote", reason: tr("{host} needs a full browser engine", { host }) };
+  if (matchesHint(host, hints?.compat) && modeAvailable("compat", incognito)) return { mode: "compat", reason: tr("{host} is a JavaScript-heavy app", { host }) };
+  return { mode: "fast", reason: tr("lightest engine first") };
 }
 
 export function resolveMode(mode: "auto" | EffectiveMode, url: string, incognito: boolean): { mode: EffectiveMode; reason: string } {
   if (mode === "auto") return decideAuto(url, incognito);
   if (!modeAvailable(mode, incognito)) {
-    const why = mode === "compat" ? (incognito ? "Compatibility mode keeps cookies in this browser's storage and is disabled for incognito tabs" : "Compatibility mode needs service workers (HTTPS or localhost)") : "Remote browser is not available on this server";
-    return { mode: "fast", reason: `${why}; using Fast mode` };
+    const why = mode === "compat" ? (incognito ? tr("Compatibility mode keeps cookies in this browser's storage and is disabled for incognito tabs") : tr("Compatibility mode needs service workers (HTTPS or localhost)")) : tr("Remote browser is not available on this server");
+    return { mode: "fast", reason: tr("{why}; using Fast mode", { why }) };
   }
-  return { mode, reason: "selected manually" };
+  return { mode, reason: tr("selected manually") };
 }
 
 const bump = (st: ModeStats | undefined, ok: boolean, loadMs: number | null): ModeStats => {

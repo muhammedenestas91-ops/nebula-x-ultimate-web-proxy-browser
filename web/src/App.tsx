@@ -12,6 +12,7 @@ import { StatusBanner } from "./components/StatusBanner.tsx";
 import { TabSearch, TabStrip } from "./components/TabStrip.tsx";
 import { Toolbar } from "./components/Toolbar.tsx";
 import { Viewport } from "./components/Viewport.tsx";
+import { tr } from "./lib/i18n.ts";
 
 type Phase = "loading" | "login" | "ready" | "offline";
 
@@ -19,6 +20,8 @@ export function App() {
   const [phase, setPhase] = useState<Phase>("loading");
   const [bootError, setBootError] = useState<string | null>(null);
   const theme = useStore((s) => s.settings.theme);
+  // Every component reads strings through tr(); re-rendering App on a language change updates them all.
+  const language = useStore((s) => s.settings.language);
   const fx = useStore((s) => (s.settings.lowPower ? "off" : s.settings.fx));
   const tab = useStore((s) => activeTab(s));
   const tabSearch = useStore((s) => s.ui.tabSearchOpen);
@@ -45,6 +48,12 @@ export function App() {
     document.documentElement.dataset.fx = fx;
   }, [theme, fx]);
 
+  useEffect(() => {
+    document.documentElement.lang = language;
+    // Lets the server render its own pages (e.g. a failed page inside a tab) in the same language.
+    document.cookie = `nx_lang=${language}; path=/; max-age=31536000; SameSite=Lax`;
+  }, [language]);
+
   useEffect(() => { document.title = tab.url ? `${tab.title} — NEBULA X` : "NEBULA X"; }, [tab.title, tab.url]);
 
   useEffect(() => {
@@ -69,7 +78,7 @@ export function App() {
       const s = getState();
       if (s.tabs.some((t) => t.id === m.tab)) return;
       const incognito = cap === s.incognitoCap;
-      const t = newTab({ id: m.tab, url: m.url, title: m.url, incognito, mode: "remote", effectiveMode: "remote", modeReason: "opened by a remote page", status: { loading: true }, history: { entries: [m.url], index: 0 } }, s.settings);
+      const t = newTab({ id: m.tab, url: m.url, title: m.url, incognito, mode: "remote", effectiveMode: "remote", modeReason: tr("opened by a remote page"), status: { loading: true }, history: { entries: [m.url], index: 0 } }, s.settings);
       setState((st) => {
         const tabs = st.tabs.slice();
         tabs.splice(tabs.findIndex((x) => x.id === st.activeId) + 1, 0, t);
@@ -111,16 +120,14 @@ export function App() {
         <div className="glass neon-border max-w-md rounded-2xl p-6">
           <h1 className="text-gradient mb-2 text-2xl font-black">NEBULA X</h1>
           {staticHost
-            ? <p className="mb-3 text-sm text-muted">The NEBULA X server is not running at this address.</p>
-            : <p className="mb-3 text-sm text-muted">The NEBULA X server could not be reached ({bootError}).</p>}
+            ? <p className="mb-3 text-sm text-muted">{tr("The NEBULA X server is not running at this address.")}</p>
+            : <p className="mb-3 text-sm text-muted">{tr("The NEBULA X server could not be reached ({err}).", { err: String(bootError) })}</p>}
           {staticHost && (
             <p className="mb-4 text-left text-xs text-muted" data-testid="static-host-notice">
-              This address only serves the interface files (static hosting such as Netlify, GitHub Pages or Vercel static).
-              The proxy engine is a long-running Node.js server with WebSockets and a server-side browser, which static hosts cannot run.
-              Deploy the full project to a server that runs Docker or Node.js (Google Cloud Run, Render, Railway, Fly.io or a VPS) and open that address instead.
+              {tr("This address only serves the interface files (static hosting such as Netlify, GitHub Pages or Vercel static). The proxy engine is a long-running Node.js server with WebSockets and a server-side browser, which static hosts cannot run. Deploy the full project to a server that runs Docker or Node.js (Google Cloud Run, Render, Railway, Fly.io or a VPS) and open that address instead.")}
             </p>
           )}
-          <button className="rounded-xl bg-primary px-4 py-2 text-sm font-medium" onClick={() => { setPhase("loading"); void boot(); }}>Retry</button>
+          <button className="rounded-xl bg-primary px-4 py-2 text-sm font-medium" onClick={() => { setPhase("loading"); void boot(); }}>{tr("Retry")}</button>
         </div>
       </div>
     );
@@ -141,7 +148,7 @@ export function App() {
         {!fullscreen && mobile && <MobileBar tab={tab} />}
       </main>
       {fullscreen && (
-        <button onClick={() => void document.exitFullscreen()} className="glass fixed right-3 top-3 z-50 rounded-xl p-2 opacity-0 transition hover:opacity-100" aria-label="Exit full screen">
+        <button onClick={() => void document.exitFullscreen()} className="glass fixed right-3 top-3 z-50 rounded-xl p-2 opacity-0 transition hover:opacity-100" aria-label={tr("Exit full screen")}>
           <Minimize size={16} />
         </button>
       )}
