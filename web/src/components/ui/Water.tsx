@@ -93,7 +93,9 @@ void main(){
   // Moon glints: sharp, a little brighter in a wide soft band under the moon (not a narrow stripe).
   float s = max(dot(rf, moon), 0.0);
   float path = exp(-pow(q.x + 0.06, 2.0) * 1.6);
-  col += vec3(1.0, 0.84, 0.58) * (pow(s, 220.0) * 1.6 + pow(s, 1800.0) * 5.0) * (0.4 + 0.8 * path);
+  // The sharpest glint is limited by distance: far away a glint is smaller than a pixel and would only twinkle.
+  float tight = mix(900.0, 260.0, clamp(dist * 0.08, 0.0, 1.0));
+  col += vec3(1.0, 0.84, 0.58) * (pow(s, 200.0) * 1.5 + pow(s, tight) * 2.6) * (0.4 + 0.8 * path);
   // Soft sheen so nearby waves keep their shape where the moon is not reflected.
   col += vec3(0.30, 0.36, 0.42) * pow(s, 10.0) * 0.06 + vec3(0.05, 0.07, 0.09) * smoothstep(0.3, 0.9, h0) * (1.0 - fres);
 
@@ -108,7 +110,8 @@ void main(){
   col *= 0.78 + 0.22 * smoothstep(0.95, 0.25, length(uv - vec2(0.5, 0.55)));
   col = col / (1.0 + col);
   col = pow(col, vec3(0.88));
-  col += (hash(gl_FragCoord.xy + fract(t)) - 0.5) / 255.0;
+  // Fixed dither pattern: a pattern that changed every frame would read as grain crawling over the picture.
+  col += (hash(gl_FragCoord.xy) - 0.5) / 255.0;
   gl_FragColor = vec4(col, 1.0);
 }`;
 
@@ -120,7 +123,7 @@ export function Water({ still = false }: { still?: boolean }) {
   useEffect(() => {
     const canvas = ref.current;
     if (!canvas) return;
-    const gl = canvas.getContext("webgl", { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: "high-performance", preserveDrawingBuffer: false, desynchronized: true } as WebGLContextAttributes);
+    const gl = canvas.getContext("webgl", { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: "high-performance", preserveDrawingBuffer: false });
     if (!gl) return;
     const compile = (type: number, src: string) => {
       const s = gl.createShader(type)!;
