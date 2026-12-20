@@ -1,6 +1,6 @@
 import { AlertTriangle, Info, RotateCw, ShieldAlert, X } from "lucide-react";
 import { navigate, reload, setTabMode } from "../lib/actions.ts";
-import { escalation, setPreferred } from "../lib/auto.ts";
+import { challengeRetryUrl, escalation, modeAvailable, setPreferred } from "../lib/auto.ts";
 import { alternativeProviders, getProvider, queryFromSearchUrl } from "../lib/search.ts";
 import { patchSettings, toast, updateTab, useStore, type Tab } from "../lib/store.ts";
 import { Button } from "./ui/primitives.tsx";
@@ -28,6 +28,7 @@ export function StatusBanner({ tab }: { tab: Tab }) {
   const httpsWarning = useStore((s) => s.settings.httpsWarning);
   const egressCount = useStore((s) => s.boot?.egress?.length ?? 0);
   const remoteAvailable = useStore((s) => s.boot?.features?.remote ?? false);
+  const compatAvailable = useStore(() => modeAvailable("compat", tab.incognito));
   const defaultSearch = useStore((s) => s.settings.searchEngine);
   const dismiss = (patch: Partial<Tab["status"]>) => updateTab(tab.id, (t) => ({ status: { ...t.status, ...patch } }));
   const st = tab.status;
@@ -60,9 +61,9 @@ export function StatusBanner({ tab }: { tab: Tab }) {
         <span>
           <b>{search ? getProvider(search.provider).name : "This site"} is asking for {kind}.</b>{" "}
           {st.cls === "captcha" || st.challenge
-            ? tab.effectiveMode === "remote"
+            ? tab.effectiveMode !== "fast"
               ? "Complete it yourself in the page — NEBULA X does not solve, hide or bypass these checks. "
-              : `NEBULA X does not solve, hide or bypass these checks. In ${tab.effectiveMode === "compat" ? "Compatibility" : "Fast"} mode the check usually cannot even be completed, because widgets such as reCAPTCHA only run on the site's real address${remoteAvailable ? " — open the page in Remote Browser to complete it there" : ", and Remote Browser is not enabled on this server"}. `
+              : `NEBULA X does not solve, hide or bypass these checks. In Fast mode the check usually cannot be completed, because widgets such as reCAPTCHA refuse to run on the proxy's address${compatAvailable ? " — open the page in Compatibility mode to complete it there" : remoteAvailable ? " — open the page in Remote Browser to complete it there" : ""}. `
             : st.cls !== "forbidden" && "NEBULA X does not solve, hide or bypass these checks. "}
           This usually happens because all users of this server share {egressCount > 1 ? "a few" : "one"} datacenter IP address{egressCount > 1 ? "es" : ""}, which search engines rate-limit; it is not a connection failure.
           Your cookies are kept, so after you pass the check the site normally stops asking for a while.
@@ -86,6 +87,15 @@ export function StatusBanner({ tab }: { tab: Tab }) {
             >
               Make {suggested.name} my default search engine
             </Button>
+          </div>
+        )}
+        {tab.effectiveMode === "fast" && compatAvailable && st.cls !== "rate_limited" && tab.url && (
+          <div>
+            <Button variant="outline" data-testid="challenge-open-compat" onClick={() => {
+              const retry = challengeRetryUrl(tab.url!) ?? tab.url!;
+              setPreferred(retry, "compat");
+              navigate(tab.id, retry, { mode: "compat", reason: "to complete the human verification" });
+            }}>Open in Compatibility mode (complete the check there)</Button>
           </div>
         )}
         {tab.effectiveMode !== "remote" && remoteAvailable && st.cls !== "rate_limited" && (

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { capFor, fastProxyUrl, registerView, onPageNav, onPageLoaded, openTab, navigate } from "../../lib/actions.ts";
-import { escalation, looksBroken, recordOutcome } from "../../lib/auto.ts";
+import { challengeRetryUrl, escalation, looksBroken, modeAvailable, recordOutcome, setPreferred } from "../../lib/auto.ts";
 import { startDownload } from "../../lib/downloads.ts";
 import { getState, patchUI, updateTab, type Tab } from "../../lib/store.ts";
 import { handlePermissionRequest } from "../../lib/permissions.ts";
@@ -18,6 +18,21 @@ function decodeFast(href: string, cap: string): string | null {
     if (!m) return null;
     return new URL(`${m[1]}://${m[2]}${m[3].startsWith("/") ? m[3] : "/" + m[3]}`).href;
   } catch { return null; }
+}
+
+/**
+ * AUTOMATIC mode: a human-verification page can't be completed in Fast mode (reCAPTCHA refuses to
+ * run on the proxy's own address), so reopen the page once in the Compatibility engine, where the
+ * user completes the check themselves. Nothing is solved or hidden.
+ */
+function escalateForChallenge(t: Tab, url: string | null | undefined) {
+  if (t.mode !== "auto" || t.autoEscalated || !url || !modeAvailable("compat", t.incognito)) return;
+  const retry = challengeRetryUrl(url);
+  if (!retry) return;
+  setPreferred(retry, "compat");
+  updateTab(t.id, { autoEscalated: true });
+  navigate(t.id, retry, { mode: "compat", keepHistory: false, reason: "human verification can only be completed in Compatibility mode; switched automatically" });
+  updateTab(t.id, (x) => ({ status: { ...x.status, notice: "AUTO: the site asked for human verification, so this page was reopened in Compatibility mode, where you can complete the check yourself." } }));
 }
 
 export function FastView({ tab, visible }: { tab: Tab; visible: boolean }) {
@@ -72,6 +87,7 @@ export function FastView({ tab, visible }: { tab: Tab; visible: boolean }) {
         case "nav":
           onPageNav(t.id, { url: d.url, title: d.title, favicon: d.favicon });
           updateTab(t.id, (x) => ({ status: { ...x.status, cls: d.cls, challenge: x.status.challenge || d.cls === "captcha" } }));
+          if (d.cls === "captcha") escalateForChallenge(t, d.url);
           if (t.zoom !== 1) post({ __nxcmd: "zoom", factor: t.zoom });
           break;
         case "loading":
@@ -81,7 +97,7 @@ export function FastView({ tab, visible }: { tab: Tab; visible: boolean }) {
           onPageLoaded(t.id, true, { ttfb: d.ttfb, dcl: d.dcl, load: d.load });
           break;
         case "signals": {
-          if (d.challenge) updateTab(t.id, (x) => ({ status: { ...x.status, challenge: true } }));
+          if (d.challenge) { updateTab(t.id, (x) => ({ status: { ...x.status, challenge: true } })); escalateForChallenge(t, t.url); }
           if (t.mode === "auto" && !t.autoEscalated && !d.challenge && t.url && looksBroken(d)) {
             const next = escalation("fast", t.incognito);
             if (next) {

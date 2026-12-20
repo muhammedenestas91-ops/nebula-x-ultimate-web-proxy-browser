@@ -56,3 +56,19 @@ export function queryFromSearchUrl(url: string): { provider: string; query: stri
   } catch { /* ignore */ }
   return null;
 }
+
+/**
+ * After a human-verification page in Fast mode, the URL to retry in the Compatibility engine,
+ * where the user can complete the check themselves (Google's /sorry page carries the original
+ * request in `continue`). Returns null when no retry applies.
+ */
+export function challengeRetryUrl(url: string): string | null {
+  try {
+    const u = new URL(url);
+    if (/(^|\.)google\.[a-z.]+$/.test(u.hostname) && u.pathname.startsWith("/sorry")) {
+      const cont = u.searchParams.get("continue");
+      if (cont && /^https?:\/\//.test(cont)) return cont;
+    }
+    return url;
+  } catch { return null; }
+}

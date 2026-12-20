@@ -138,6 +138,14 @@ test.describe("Fast proxy browsing", () => {
     await expect(page.getByTestId("banner-challenge")).toContainText(/does not solve, hide or bypass|rate limit/);
   });
 
+  test("AUTO reopens a verification page in Compatibility mode so the user can complete it", async ({ page }) => {
+    await openApp(page);
+    await go(page, `${FIX}/challenge`, "omnibox-hero");
+    const f = page.frameLocator('[data-mode="compat"]');
+    await expect(f.locator("#captcha-form")).toBeAttached({ timeout: 30_000 }); // the real check, unchanged
+    await expect(page.getByTestId("banner-challenge")).toContainText("Complete it yourself in the page");
+  });
+
   test("blocked / failed targets show a classified error", async ({ page }) => {
     await openApp(page);
     await go(page, "http://127.0.0.1:1/", "omnibox-hero"); // port not allowed

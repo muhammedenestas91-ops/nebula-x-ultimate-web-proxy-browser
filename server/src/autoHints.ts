@@ -11,6 +11,9 @@ export const AUTO_HINTS: { compat: string[]; remote: string[] } = {
     "chatgpt.com", "figma.com", "web.whatsapp.com", "docs.google.com", "mail.google.com", "drive.google.com",
     "maps.google.com", "github.com", "linkedin.com", "tiktok.com", "twitch.tv", "netflix.com", "notion.so",
     "outlook.live.com", "app.slack.com", "pinterest.com", "medium.com",
+    // Google search: when Google asks a shared server address for human verification, the reCAPTCHA
+    // widget only runs where the page sees its real origin, i.e. in the Compatibility engine.
+    "google.com",
   ],
   remote: [],
 };

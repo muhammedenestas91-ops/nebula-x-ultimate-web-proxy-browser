@@ -86,3 +86,6 @@ export function looksBroken(sig: { errors: number; framework: string | null; tex
   if (sig.framework && sig.textLength < 80) return true;
   return false;
 }
+
+
+export { challengeRetryUrl } from "./search.ts";

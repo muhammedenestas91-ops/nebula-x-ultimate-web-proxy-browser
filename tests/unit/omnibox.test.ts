@@ -61,3 +61,12 @@ test("displayUrl keeps non-https schemes so the address bar round-trips", () => 
   assert.equal((parseInput(displayUrl("http://example.com/a"), "google") as any).url, "http://example.com/a");
   assert.equal(displayUrl("https://www.example.com/x"), "example.com/x");
 });
+
+test("challenge retry URL: Google /sorry goes back to the original search, other pages retry as-is", async () => {
+  const { challengeRetryUrl } = await import("../../web/src/lib/search.ts");
+  const orig = "https://www.google.com/search?q=ze&sca_esv=1";
+  assert.equal(challengeRetryUrl(`https://www.google.com/sorry/index?continue=${encodeURIComponent(orig)}&q=abc`), orig);
+  assert.equal(challengeRetryUrl("https://www.google.com/sorry/index?continue=javascript:alert(1)"), "https://www.google.com/sorry/index?continue=javascript:alert(1)");
+  assert.equal(challengeRetryUrl("https://example.com/login"), "https://example.com/login");
+  assert.equal(challengeRetryUrl("not a url"), null);
+});
