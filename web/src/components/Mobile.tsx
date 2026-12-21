@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useDragControls } from "motion/react";
 import { ArrowLeft, ArrowRight, Copy, EyeOff, Menu, Plus, RotateCw, Search, Share2, Star, X } from "lucide-react";
 import { activate, closeTab, goBack, goForward, openTab, reload, stop, toggleBookmark } from "../lib/actions.ts";
 import { patchUI, toast, useStore, type Tab } from "../lib/store.ts";
@@ -8,6 +8,7 @@ import { SECTIONS, SidebarPanel } from "./Sidebar.tsx";
 import { MODE_COLOR } from "./TabStrip.tsx";
 import { modeMenuItems } from "./Toolbar.tsx";
 import { ContextMenu, Favicon, cx } from "./ui/primitives.tsx";
+import { Logo } from "./ui/Logo.tsx";
 import { tabTitle, tr } from "../lib/i18n.ts";
 import { TAB_GRID, hasPreview, tabGridLayout } from "../lib/tabGrid.ts";
 
@@ -203,44 +204,87 @@ function PageActions() {
   const tab = useStore((s) => s.tabs.find((t) => t.id === s.activeId));
   if (!tab?.url) return null;
   const url = tab.url;
+  const copy = () => void navigator.clipboard.writeText(url).then(() => toast(tr("Address copied")), () => toast(tr("Could not copy the address"), "error"));
   const share = async () => {
     if (navigator.share) {
       try { await navigator.share({ title: tab.title, url }); } catch { /* cancelled */ }
-    } else {
-      await navigator.clipboard.writeText(url).then(() => toast(tr("Address copied")), () => toast(tr("Could not copy the address"), "error"));
-    }
+    } else copy();
   };
-  const act = "flex flex-1 flex-col items-center gap-1 rounded-xl px-2 py-2 text-[11px] text-muted active:bg-white/10";
+  const act = "flex flex-1 items-center justify-center gap-2 rounded-2xl border border-white/[0.07] bg-white/[0.04] px-2 py-2.5 text-xs text-fg active:scale-[0.97] active:bg-white/10 transition";
   return (
-    <div className="flex gap-1 border-b border-line px-3 pb-2 pt-1" data-testid="page-actions">
-      <button className={act} onClick={() => void share()}><Share2 size={18} className="text-fg" />{tr("Share")}</button>
-      <button className={act} onClick={() => void navigator.clipboard.writeText(url).then(() => toast(tr("Address copied")), () => toast(tr("Could not copy the address"), "error"))}><Copy size={18} className="text-fg" />{tr("Copy address")}</button>
-      <button className={act} onClick={() => patchUI({ sidebar: null, findOpen: true })}><Search size={18} className="text-fg" />{tr("Find in page")}</button>
+    <div className="flex gap-2" data-testid="page-actions">
+      <button className={act} onClick={() => void share()}><Share2 size={16} className="text-secondary" />{tr("Share")}</button>
+      <button className={act} onClick={copy}><Copy size={16} className="text-secondary" />{tr("Copy")}</button>
+      <button className={act} onClick={() => patchUI({ sidebar: null, findOpen: true })}><Search size={16} className="text-secondary" />{tr("Find")}</button>
     </div>
   );
 }
 
-/** Bottom sheet that hosts the sidebar sections on small screens (bottom navigation). */
+/** Every section at a glance (no sideways scrolling, nothing cut off). */
+function SectionGrid({ current }: { current: string }) {
+  return (
+    <nav className="grid grid-cols-4 gap-2" aria-label={tr("Sections")}>
+      {SECTIONS.filter((s) => s.id !== "home").map((s) => (
+        <button key={s.id} onClick={() => patchUI({ sidebar: s.id })}
+          className={cx("group flex flex-col items-center gap-1.5 rounded-2xl px-1 py-2.5 text-[11px] leading-tight transition active:scale-[0.96]",
+            current === s.id ? "bg-primary/15 text-fg" : "text-fg/80 active:bg-white/[0.06]")}>
+          <span className={cx("grid h-11 w-11 place-items-center rounded-2xl border transition",
+            current === s.id ? "border-primary/50 bg-primary/20 text-fg" : "border-white/[0.07] bg-gradient-to-b from-white/[0.07] to-white/[0.02] text-fg/90")}>{s.icon}</span>
+          <span className="w-full truncate text-center">{tr(s.label)}</span>
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+/** Bottom sheet that hosts the sidebar sections on small screens. Drag the top bar down to close it. */
 export function MobileSheet() {
   const section = useStore((s) => s.ui.sidebar);
+  const drag = useDragControls();
+  const close = () => patchUI({ sidebar: null });
+  const home = section === "home";
+  const info = SECTIONS.find((s) => s.id === section);
   return (
     <AnimatePresence>
       {section && (
-        <motion.div className="fixed inset-0 z-50 flex flex-col justify-end bg-black/50 md:hidden" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => patchUI({ sidebar: null })}>
+        <motion.div className="fixed inset-0 z-50 flex flex-col justify-end bg-black/60 md:hidden" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={close}>
           <motion.div
-            className="safe-bottom flex max-h-[88vh] flex-col rounded-t-3xl border-t border-line bg-surface" data-testid="mobile-sheet"
-            initial={{ y: 60 }} animate={{ y: 0 }} exit={{ y: 60 }} transition={{ duration: 0.18 }} onClick={(e) => e.stopPropagation()}
+            className={cx("safe-bottom relative flex max-h-[90vh] flex-col overflow-hidden rounded-t-[1.75rem] border-t border-white/10 bg-surface shadow-[0_-18px_50px_-20px_var(--nx-primary)]", !home && "h-[82vh]")}
+            data-testid="mobile-sheet"
+            initial={{ y: "40%" }} animate={{ y: 0 }} exit={{ y: "100%" }} transition={{ type: "spring", damping: 32, stiffness: 380 }}
+            drag="y" dragControls={drag} dragListener={false} dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0, bottom: 0.6 }}
+            onDragEnd={(_, i) => { if (i.offset.y > 90 || i.velocity.y > 600) close(); }}
+            onClick={(e) => e.stopPropagation()}
           >
-            <div className="mx-auto mt-2 h-1.5 w-10 rounded-full bg-white/20" />
-            <PageActions />
-            <div className="min-h-0 flex-1 overflow-y-auto p-3"><SidebarPanel section={section} /></div>
-            <nav className="no-scrollbar flex gap-1 overflow-x-auto border-t border-line p-2" aria-label={tr("Sections")}>
-              {SECTIONS.map((s) => (
-                <button key={s.id} onClick={() => patchUI({ sidebar: s.id })} className={cx("flex min-w-16 flex-col items-center gap-0.5 rounded-xl px-2 py-1.5 text-[11px]", section === s.id ? "bg-primary/20 text-fg" : "text-muted")}>
-                  {s.icon}{tr(s.label)}
-                </button>
-              ))}
-            </nav>
+            <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary/70 to-transparent" />
+            <div className="shrink-0 touch-none select-none px-4 pb-2 pt-2" onPointerDown={(e) => drag.start(e)}>
+              <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-white/25" />
+              <div className="flex h-10 items-center gap-2">
+                {home ? (
+                  <>
+                    <Logo tile size={30} />
+                    <span className="font-display text-sm font-semibold tracking-[0.25em] text-fg">NEBULA X</span>
+                  </>
+                ) : (
+                  <>
+                    <button aria-label={tr("Back")} onClick={() => patchUI({ sidebar: "home" })} className="-ml-1 grid h-9 w-9 place-items-center rounded-full text-fg active:bg-white/10"><ArrowLeft size={19} /></button>
+                    <span className="text-primary">{info?.icon}</span>
+                    <h2 className="text-base font-semibold text-fg">{tr(info?.label ?? "")}</h2>
+                  </>
+                )}
+                <button aria-label={tr("Close")} onClick={close} className="ml-auto grid h-9 w-9 place-items-center rounded-full bg-white/[0.06] text-muted active:bg-white/15"><X size={17} /></button>
+              </div>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
+              {home ? (
+                <div className="space-y-4">
+                  <PageActions />
+                  <SectionGrid current={section} />
+                  <div className="h-px bg-white/[0.06]" />
+                  <SidebarPanel section="home" />
+                </div>
+              ) : <SidebarPanel section={section} />}
+            </div>
           </motion.div>
         </motion.div>
       )}

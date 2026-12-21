@@ -28,6 +28,8 @@ export const TR: Record<string, string> = {
   "Automatic": "Otomatik",
   "avg TTFB": "ort. TTFB",
   "Back": "Geri",
+  "Copy": "Kopyala",
+  "Find": "Bul",
   "Back (Alt+Left)": "Geri (Alt+Sol)",
   "Between your device and NEBULA X, security depends on how the server is deployed": "Cihazınız ile NEBULA X arasındaki güvenlik, sunucunun nasıl kurulduğuna bağlıdır",
   "Block": "Engelle",
