@@ -64,6 +64,8 @@ export interface Settings {
   style: UIStyle;
   /** Set once the user picks a style themselves; until then the default (elegant) applies. */
   styleChosen?: boolean;
+  /** Set once a theme is picked by hand; until then the default (Crimson Red) applies. */
+  themeChosen?: boolean;
   fx: "high" | "low" | "off";
   searchEngine: string;
   homepage: string;           // "newtab" or a URL
@@ -122,7 +124,7 @@ export interface State {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  language: "tr", theme: "nebula", style: "elegant", fx: "high", searchEngine: "google", homepage: "newtab", defaultMode: "auto", defaultEngine: "auto",
+  language: "tr", theme: "crimson", style: "elegant", fx: "high", searchEngine: "google", homepage: "newtab", defaultMode: "auto", defaultEngine: "auto",
   saveHistory: true, restoreTabs: true, lowPower: false, memorySaver: true, suspendAfterMin: 20, askDownloadLocation: false,
   httpsWarning: true, autoLearning: true, showClock: true,
 };
@@ -163,6 +165,7 @@ function initialState(): State {
   const settings = { ...DEFAULT_SETTINGS, ...load<Partial<Settings>>(KEYS.settings, {}) };
   // Earlier versions saved "futuristic" as a default, not as a choice: show the elegant default until one is made.
   if (!settings.styleChosen) settings.style = DEFAULT_SETTINGS.style;
+  if (!settings.themeChosen) settings.theme = DEFAULT_SETTINGS.theme;
   let tabs: Tab[] = [];
   if (settings.restoreTabs) {
     const saved = load<Array<Pick<Tab, "url" | "title" | "favicon" | "mode" | "engine" | "pinned" | "groupId" | "history" | "zoom">>>(KEYS.session, []);

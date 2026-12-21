@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Nebula } from "../ui/Nebula.tsx";
 import { Logo } from "../ui/Logo.tsx";
 import { flushSync } from "react-dom";
 import { motion } from "motion/react";
@@ -58,7 +59,10 @@ function QuietClock() {
 /** The "Change" button: switches between the futuristic and the elegant style, with a cross-fade where supported. */
 export function toggleStyle() {
   const next = getState().settings.style === "elegant" ? "futuristic" : "elegant";
-  const apply = () => flushSync(() => patchSettings({ style: next, styleChosen: true }));
+    // Until a theme is picked by hand, the futuristic style opens in Crimson Red.
+  const s = getState().settings;
+  const theme = next === "futuristic" && !s.themeChosen ? { theme: "crimson" as const } : {};
+  const apply = () => flushSync(() => patchSettings({ style: next, styleChosen: true, ...theme }));
   const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
   if (doc.startViewTransition && getState().settings.fx !== "off" && !matchMedia("(prefers-reduced-motion: reduce)").matches) doc.startViewTransition(apply);
   else apply();
@@ -226,15 +230,13 @@ export function NewTab({ tab }: { tab: Tab }) {
 function FuturisticNewTab({ tab }: { tab: Tab }) {
   const settings = useStore((s) => s.settings);
   const focusKey = useStore((s) => s.ui.omniboxFocus);
+  const still = settings.lowPower || settings.fx === "off";
+  const sheet = useStore((s) => !!s.ui.sidebar);
+  const covered = sheet && typeof window !== "undefined" && window.innerWidth < 768;
   return (
     <div className="starfield relative h-full overflow-hidden" data-testid="newtab" data-style="futuristic">
       <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="nx-grid" />
-        <div className="nx-horizon" />
-        <div className="nx-aurora -left-32 -top-32 h-[28rem] w-[28rem]" style={{ ["--glow" as string]: "var(--nx-primary)" }} />
-        <div className="nx-aurora -right-32 top-1/4 h-96 w-96" style={{ ["--glow" as string]: "var(--nx-secondary)", animationDelay: "-6s" }} />
-        <div className="nx-aurora bottom-[-4rem] left-1/4 h-80 w-80" style={{ ["--glow" as string]: "var(--nx-accent)", animationDelay: "-11s", opacity: 0.3 }} />
-        <div className="nx-sweep" />
+        <Nebula theme={settings.theme} still={still} paused={covered} />
       </div>
       <ChangeButton elegant={false} />
       <div className="absolute inset-0 overflow-y-auto">
@@ -257,7 +259,7 @@ function FuturisticNewTab({ tab }: { tab: Tab }) {
               <Palette size={14} className="text-accent" /><span className="uppercase tracking-widest">{tr("Theme")}</span>
               <div className="flex gap-1.5">
                 {THEMES.map((t) => (
-                  <button key={t.id} type="button" title={tr(t.name)} aria-label={tr("Theme {name}", { name: tr(t.name) })} onClick={() => patchSettings({ theme: t.id })}
+                  <button key={t.id} type="button" title={tr(t.name)} aria-label={tr("Theme {name}", { name: tr(t.name) })} onClick={() => patchSettings({ theme: t.id, themeChosen: true })}
                     className={cx("nx-chip h-7 w-7 rounded-full border-2", settings.theme === t.id ? "border-white shadow-[0_0_14px_-2px_var(--nx-primary)]" : "border-transparent opacity-60 hover:opacity-100")}
                     style={{ background: `linear-gradient(135deg, ${t.swatch.join(",")})` }} />
                 ))}

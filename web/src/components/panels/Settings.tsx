@@ -109,7 +109,7 @@ export function SettingsPanel() {
           {s.style === "elegant" && <p className="text-xs text-muted">{tr("Colour themes apply to the Futuristic style.")}</p>}
           <div className="grid grid-cols-2 gap-2">
             {THEMES.map((t) => (
-              <button key={t.id} onClick={() => set({ theme: t.id })} className={cx("rounded-xl border p-2 text-left text-xs", s.theme === t.id ? "neon-border" : "border-line hover:bg-white/5")}>
+              <button key={t.id} onClick={() => set({ theme: t.id, themeChosen: true })} className={cx("rounded-xl border p-2 text-left text-xs", s.theme === t.id ? "neon-border" : "border-line hover:bg-white/5")}>
                 <span className="mb-1 flex gap-1">{t.swatch.map((c) => <span key={c} className="h-4 w-4 rounded-full" style={{ background: c }} />)}</span>{tr(t.name)}
               </button>
             ))}
