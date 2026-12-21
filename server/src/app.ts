@@ -192,6 +192,8 @@ export async function createApp(config: AppConfig, opts: { dbFile?: string; webR
     const authed = authOk(req.raw);
     const base = { version: VERSION, authRequired: !authed, contentOrigin: config.contentOrigin || null };
     if (!authed) return base;
+    // A new session is a database row: creating them is rate-limited per client like the other API calls.
+    if (!/(?:^|;\s*)nx_sid=/.test(req.headers.cookie ?? "") && !apiLimiter(req, reply)) return;
     const sid = sessionFor(req.raw, reply.raw);
     return {
       ...base,

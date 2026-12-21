@@ -8,7 +8,7 @@ import { classifyNetworkError } from "../security/errors.js";
 import { fetchSite, sameSiteContext } from "../session/sameSite.js";
 import { parseProxyPath } from "./codec.js";
 
-const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 * 1024, perMessageDeflate: false });
+const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 * 1024, perMessageDeflate: false });
 const perCap = new Map<string, number>();
 
 /**
@@ -98,9 +98,11 @@ export function handleWsUpgrade(core: Hypercore, req: IncomingMessage, socket: D
     upstream.onerror = () => {
       if (client.readyState === client.OPEN) client.close(1011, "upstream error");
     };
+    let queuedBytes = 0;
     client.on("message", (data: Buffer, isBinary: boolean) => {
       if (open) upstream.send(isBinary ? data : data.toString());
-      else if (queue.length < 256) queue.push({ data, binary: isBinary });
+      // Messages sent before the site's socket opens wait here: at most 256 of them and 4 MB in all.
+      else if (queue.length < 256 && queuedBytes + data.length <= 4 * 1024 * 1024) { queuedBytes += data.length; queue.push({ data, binary: isBinary }); }
     });
     client.on("close", (code, reason) => {
       cleanup();

@@ -391,13 +391,19 @@
   for (const ev of ["play", "playing", "pause", "ended", "volumechange", "emptied"]) {
     document.addEventListener(ev, (e) => {
       const t = e.target;
-      if (ev === "play" && tabMuted && t && "muted" in t) t.muted = true;
+      if (ev === "play" && tabMuted && t && "muted" in t) muteEl(t);
       reportAudio();
     }, true);
   }
+  // Elements muted by the tab's mute button: unmuting restores only these, not videos the page muted itself.
+  const mutedByTab = new WeakSet();
+  function muteEl(m) { if (!m.muted) { m.muted = true; mutedByTab.add(m); } }
   function setMuted(on) {
     tabMuted = on;
-    for (const m of document.querySelectorAll("video, audio")) m.muted = on;
+    for (const m of document.querySelectorAll("video, audio")) {
+      if (on) muteEl(m);
+      else if (mutedByTab.has(m)) { m.muted = false; mutedByTab.delete(m); }
+    }
     reportAudio();
   }
 
