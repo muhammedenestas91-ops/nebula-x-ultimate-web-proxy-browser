@@ -36,6 +36,8 @@ export interface Tab {
   navNonce: number;
   navKind: "push" | "history" | "reload";
   zoom: number;
+  /** Reading mode is showing in this tab (Fast mode). */
+  reader?: boolean;
   timing: PageTiming | null;
   lastActive: number;
   suspended: boolean;
@@ -87,6 +89,8 @@ export interface Settings {
   adblock: boolean;
   /** Sites where the blocker is off. */
   adblockAllow: string[];
+  /** Sites shown with dark colours (the page's colours inverted, pictures kept). */
+  darkSites: string[];
 }
 
 export interface Bootstrap {
@@ -135,7 +139,7 @@ export interface State {
 export const DEFAULT_SETTINGS: Settings = {
   language: "tr", theme: "crimson", style: "elegant", elegantTint: "moon", fx: "high", searchEngine: "google", homepage: "newtab", defaultMode: "auto", defaultEngine: "auto",
   saveHistory: true, restoreTabs: true, lowPower: false, memorySaver: true, suspendAfterMin: 20, askDownloadLocation: false,
-  httpsWarning: true, autoLearning: true, showClock: true, adblock: true, adblockAllow: [],
+  httpsWarning: true, autoLearning: true, showClock: true, adblock: true, adblockAllow: [], darkSites: [],
 };
 
 export const DEFAULT_TILES: Tile[] = [

@@ -1,3 +1,4 @@
+import { printPage, toggleReader } from "./pagetools.ts";
 import { getState, patchUI, activeTab, updateTab } from "./store.ts";
 import { openTab, closeTab, reopenClosed, reload, goBack, goForward, cycleTab, toggleBookmark, viewFor } from "./actions.ts";
 
@@ -43,6 +44,8 @@ export function dispatchShortcut(k: KeyLike): boolean {
   if (k.alt && key === "arrowleft") { goBack(t.id); return true; }
   if (k.alt && key === "arrowright") { goForward(t.id); return true; }
   if (key === "f11") { toggleFullscreen(); return true; }
+  if (mod && key === "p") { printPage(t); return true; }
+  if (key === "f9") { toggleReader(t); return true; }
   return false;
 }
 

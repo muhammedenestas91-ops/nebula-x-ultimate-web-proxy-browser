@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { capFor, fastProxyUrl, registerView, onPageNav, onPageLoaded, openTab, navigate, recoverExpiredContext } from "../../lib/actions.ts";
 import { challengeRetryUrl, escalation, looksBroken, modeAvailable, recordOutcome, setPreferred } from "../../lib/auto.ts";
 import { startDownload } from "../../lib/downloads.ts";
-import { getState, patchUI, updateTab, type Tab } from "../../lib/store.ts";
+import { getState, patchUI, toast, updateTab, type Tab } from "../../lib/store.ts";
+import { darkFor } from "../../lib/pagetools.ts";
 import { handlePermissionRequest } from "../../lib/permissions.ts";
 import { dispatchShortcut } from "../../lib/shortcuts.ts";
 import { tr } from "../../lib/i18n.ts";
@@ -78,6 +79,9 @@ export function FastView({ tab, visible }: { tab: Tab; visible: boolean }) {
     find: (q, step) => post({ __nxcmd: "find", q, step, id: Date.now() }),
     findClear: () => post({ __nxcmd: "find-clear" }),
     zoom: (f) => post({ __nxcmd: "zoom", factor: f }),
+    print: () => post({ __nxcmd: "print" }),
+    reader: () => post({ __nxcmd: "reader" }),
+    dark: (on) => post({ __nxcmd: "dark", on }),
   }), [tab.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (tab.zoom !== 1 || shimAlive.current) post({ __nxcmd: "zoom", factor: tab.zoom }); }, [tab.zoom]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -95,6 +99,12 @@ export function FastView({ tab, visible }: { tab: Tab; visible: boolean }) {
           updateTab(t.id, (x) => ({ status: { ...x.status, cls: d.cls, challenge: x.status.challenge || d.cls === "captcha" } }));
           if (d.cls === "captcha") escalateForChallenge(t, d.url);
           if (t.zoom !== 1) post({ __nxcmd: "zoom", factor: t.zoom });
+          if (darkFor(d.url)) post({ __nxcmd: "dark", on: true });
+          updateTab(t.id, { reader: false });
+          break;
+        case "reader":
+          updateTab(t.id, { reader: !!d.on });
+          if (d.none) toast(tr("No article text found on this page"));
           break;
         case "loading":
           if (d.state === "start") updateTab(t.id, (x) => ({ status: { ...x.status, loading: true, error: null, challenge: false } }));

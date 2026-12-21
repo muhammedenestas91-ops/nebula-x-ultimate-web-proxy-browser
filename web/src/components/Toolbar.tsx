@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useInstall } from "./Install.tsx";
 import { useInstallable } from "../lib/install.ts";
 import {
-  ArrowLeft, ArrowRight, Bookmark, Cpu, Download, EllipsisVertical, EyeOff, Gauge, History, Home, Lock, LockOpen, Maximize, Minus,
+  BookOpen, MoonStar, Printer, ArrowLeft, ArrowRight, Bookmark, Cpu, Download, EllipsisVertical, EyeOff, Gauge, History, Home, Lock, LockOpen, Maximize, Minus,
   PanelLeft, Plus, RotateCw, Search, Settings, Shield, Star, X, Zap, Layers, MonitorSmartphone, MonitorDown,
 } from "lucide-react";
 import { goBack, goForward, goHome, openTab, reload, setTabEngine, setTabMode, stop, toggleBookmark } from "../lib/actions.ts";
@@ -13,6 +13,7 @@ import { getState, patchUI, useStore, type EngineChoice, type ProxyMode, type Ta
 import { Omnibox } from "./Omnibox.tsx";
 import { SiteInfo } from "./SiteInfo.tsx";
 import { AdblockBadge } from "./panels/Adblock.tsx";
+import { darkFor, pageToolsAvailable, printPage, toggleDarkSite, toggleReader } from "../lib/pagetools.ts";
 import { ContextMenu, IconButton, cx, type MenuItem } from "./ui/primitives.tsx";
 import { MODE_COLOR } from "./TabStrip.tsx";
 import { tr } from "../lib/i18n.ts";
@@ -64,6 +65,9 @@ export function Toolbar({ tab }: { tab: Tab }) {
     { label: tr("Zoom in"), icon: <Plus size={14} />, hint: "Ctrl+=", onClick: () => setZoom(1), disabled: !tab.url },
     { label: tr("Reset zoom"), hint: "Ctrl+0", onClick: () => setZoom("reset"), disabled: tab.zoom === 1 },
     { label: tr("Find in page"), icon: <Search size={14} />, hint: "Ctrl+F", onClick: () => patchUI({ findOpen: true }), disabled: !tab.url },
+    { label: tab.reader ? tr("Close reading mode") : tr("Reading mode"), icon: <BookOpen size={14} />, hint: "F9", onClick: () => toggleReader(tab), disabled: !pageToolsAvailable(tab) },
+    { label: tr("Dark colours on this site"), icon: <MoonStar size={14} />, onClick: () => toggleDarkSite(tab), disabled: !pageToolsAvailable(tab), checked: darkFor(tab.url) },
+    { label: tr("Print…"), icon: <Printer size={14} />, hint: "Ctrl+P", onClick: () => printPage(tab), disabled: !pageToolsAvailable(tab) },
     { label: tr("Full screen"), icon: <Maximize size={14} />, hint: "F11", onClick: toggleFullscreen },
     { separator: true, label: "" },
     { label: tr("History"), icon: <History size={14} />, hint: "Ctrl+H", onClick: () => patchUI({ sidebar: "history" }) },
@@ -107,6 +111,7 @@ export function Toolbar({ tab }: { tab: Tab }) {
       </div>
 
       {tab.zoom !== 1 && <button type="button" onClick={() => setZoom("reset")} className="rounded-md px-1.5 text-xs text-muted hover:text-fg" title={tr("Reset zoom")}>{Math.round(tab.zoom * 100)}%</button>}
+      {tab.url && <IconButton label={tab.reader ? tr("Close reading mode") : tr("Reading mode (F9)")} active={!!tab.reader} data-testid="reader" disabled={!pageToolsAvailable(tab)} onClick={() => toggleReader(tab)}><BookOpen size={15} /></IconButton>}
       <AdblockBadge url={tab.url} onOpen={() => patchUI({ sidebar: sidebar === "privacy" ? null : "privacy" })} />
       <IconButton label={bookmarked ? tr("Remove bookmark (Ctrl+D)") : tr("Bookmark this page (Ctrl+D)")} data-testid="bookmark" disabled={!tab.url} onClick={() => toggleBookmark(tab)}>
         <Star size={15} className={bookmarked ? "fill-amber-300 text-amber-300" : ""} />

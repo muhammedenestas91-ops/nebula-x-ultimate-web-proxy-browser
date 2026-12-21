@@ -196,6 +196,7 @@ test.describe("Fast proxy browsing", () => {
     await expect(f.locator("#ad1")).toBeHidden();
     await expect(f.locator("#ad2")).toBeHidden();
     await expect(f.locator("#content")).toBeVisible();
+    expect(await f.locator("#trk").evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(1); // blank, not the tracker
     await expect(page.getByTestId("adblock-badge")).toHaveAccessibleName(/[2-9] ads and trackers blocked/, { timeout: 8000 });
     await page.getByTestId("adblock-badge").click();
     const sec = page.getByTestId("adblock-section");
@@ -203,6 +204,25 @@ test.describe("Fast proxy browsing", () => {
     await sec.getByRole("switch", { name: "Block ads and trackers" }).click();
     await expect(frame(page).locator("#content")).toHaveAttribute("data-adran", "true");
     await expect(frame(page).locator("#ad1")).toBeVisible();
+    await expect.poll(() => frame(page).locator("#trk").evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(7);
+  });
+
+  test("reading mode shows the article on its own page; dark colours apply per site", async ({ page }) => {
+    await openApp(page);
+    await go(page, `${FIX}/article.html`, "omnibox-hero");
+    await expect(frame(page).locator("article h1")).toBeVisible();
+    await page.getByTestId("reader").click();
+    const reader = frame(page).locator("#__nx_reader");
+    await expect(reader.locator("h1")).toHaveText("The Harbour at Dawn");
+    await expect(reader.locator(".c p")).toHaveCount(5);
+    await expect(reader).not.toContainText("Footer links");
+    await page.getByTestId("reader").click();
+    await expect(reader).toHaveCount(0);
+    await page.getByTestId("main-menu").click();
+    await page.getByText("Dark colours on this site").click();
+    await expect(frame(page).locator("#__nx_dark")).toHaveCount(1);
+    await page.getByTestId("reload").click();
+    await expect(frame(page).locator("#__nx_dark")).toHaveCount(1);
   });
 
   test("games: open from the sidebar, play tic-tac-toe and Reflex Arena, close", async ({ page }) => {

@@ -34,6 +34,8 @@ const DROP_RES = new Set([
 ]);
 
 const RUNTIME_PATH = "/__nx/runtime.js";
+/** 1×1 transparent GIF: what a blocked image gets, so pages show no broken-image icon. */
+const BLANK_GIF = Buffer.from("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", "base64");
 
 const isHtml = (ct: string) => /^\s*(text\/html|application\/xhtml\+xml)/i.test(ct);
 const isCss = (ct: string) => /^\s*text\/css/i.test(ct);
@@ -184,6 +186,7 @@ export async function handleFastProxy(core: Hypercore, req: IncomingMessage, res
     if (blocked) {
       const h: Record<string, string> = { "x-nebula-blocked": "adblock", "cache-control": "no-store" };
       if (abType === "subdocument") { res.writeHead(200, { ...h, "content-type": "text/html; charset=utf-8" }); res.end("<!doctype html><title></title>"); }
+      else if (abType === "image") { res.writeHead(200, { ...h, "content-type": "image/gif" }); res.end(BLANK_GIF); }
       else if (blocked.redirect) { res.writeHead(200, { ...h, "content-type": "text/javascript; charset=utf-8" }); res.end("/* blocked by NEBULA X */"); }
       else { res.writeHead(403, { ...h, "content-type": "text/plain; charset=utf-8" }); res.end(); }
       return;

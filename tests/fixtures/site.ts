@@ -66,6 +66,16 @@ document.getElementById('jscookie').textContent='jscookie:'+(document.cookie.ind
         res.writeHead(200, { "content-type": "application/javascript", "content-encoding": "gzip", "cache-control": "public, max-age=600", "content-length": gz.length });
         return res.end(gz);
       }
+      case "/article.html":
+        return html(`<!doctype html><html><head><title>Harbour story</title></head><body>
+<nav><a href="/">Home</a> <a href="/page2.html">Other</a></nav>
+<article><h1>The Harbour at Dawn</h1>
+<p>The quiet harbour town woke slowly, its fishing boats rocking against the stone quay while gulls argued over the morning catch. The quiet harbour town woke slowly, its fishing boats rocking against the stone quay while gulls argued over the morning catch. The quiet harbour town woke slowly, its fishing boats rocking against the stone quay while gulls argued over the morning catch. </p>
+<p>The quiet harbour town woke slowly, its fishing boats rocking against the stone quay while gulls argued over the morning catch. The quiet harbour town woke slowly, its fishing boats rocking against the stone quay while gulls argued over the morning catch. The quiet harbour town woke slowly, its fishing boats rocking against the stone quay while gulls argued over the morning catch. </p>
+<p>The quiet harbour town woke slowly, its fishing boats rocking against the stone quay while gulls argued over the morning catch. The quiet harbour town woke slowly, its fishing boats rocking against the stone quay while gulls argued over the morning catch. The quiet harbour town woke slowly, its fishing boats rocking against the stone quay while gulls argued over the morning catch. </p>
+<p>The quiet harbour town woke slowly, its fishing boats rocking against the stone quay while gulls argued over the morning catch. The quiet harbour town woke slowly, its fishing boats rocking against the stone quay while gulls argued over the morning catch. The quiet harbour town woke slowly, its fishing boats rocking against the stone quay while gulls argued over the morning catch. </p>
+<p>The quiet harbour town woke slowly, its fishing boats rocking against the stone quay while gulls argued over the morning catch. The quiet harbour town woke slowly, its fishing boats rocking against the stone quay while gulls argued over the morning catch. The quiet harbour town woke slowly, its fishing boats rocking against the stone quay while gulls argued over the morning catch. </p>
+</article><footer>Footer links</footer></body></html>`);
       case "/ads.html":
         return html(`<!doctype html><html><head><title>Ad page</title></head><body>
 <h1 id="ads-title">Ad page</h1>
@@ -79,9 +89,9 @@ document.getElementById('jscookie').textContent='jscookie:'+(document.cookie.ind
       case "/nx-test-ad.js":
         res.writeHead(200, { "content-type": "application/javascript" });
         return res.end("window.NX_AD_RAN = true;");
-      case "/nx-tracker.gif":
-        res.writeHead(200, { "content-type": "image/png" });
-        return res.end(PNG);
+      case "/nx-tracker.gif": // 7 px wide, so a test can tell it from the blocker's 1 px blank
+        res.writeHead(200, { "content-type": "image/svg+xml" });
+        return res.end('<svg xmlns="http://www.w3.org/2000/svg" width="7" height="7"/>');
       case "/api/data":
         res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
         return res.end(JSON.stringify({ ok: true, cookie: cookies }));

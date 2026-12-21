@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { BookOpen, MoonStar, ShieldCheck, ShieldOff } from "lucide-react";
+import { darkFor, pageToolsAvailable, toggleDarkSite, toggleReader } from "../lib/pagetools.ts";
+import { countFor, hostOfUrl, isAllowed, useAdblockInfo } from "../lib/adblock.ts";
 import { AnimatePresence, motion, useDragControls } from "motion/react";
 import { ArrowLeft, ArrowRight, Copy, EyeOff, Menu, Plus, RotateCw, Search, Share2, Star, X } from "lucide-react";
 import { activate, closeTab, goBack, goForward, openTab, reload, stop, toggleBookmark } from "../lib/actions.ts";
@@ -202,8 +205,15 @@ function SwipeCard({ id, width, onClose, style, children }: { id: string; width:
 /** Quick actions for the page in the active tab (phones have no keyboard shortcuts or right-click menu). */
 function PageActions() {
   const tab = useStore((s) => s.tabs.find((t) => t.id === s.activeId));
+  const adEnabled = useStore((s) => s.settings.adblock);
+  useStore((s) => s.settings.darkSites);
+  const adInfo = useAdblockInfo();
   if (!tab?.url) return null;
   const url = tab.url;
+  const tools = pageToolsAvailable(tab);
+  const dark = darkFor(url);
+  const adOff = !adEnabled || isAllowed(hostOfUrl(url));
+  const blocked = countFor(adInfo, url);
   const copy = () => void navigator.clipboard.writeText(url).then(() => toast(tr("Address copied")), () => toast(tr("Could not copy the address"), "error"));
   const share = async () => {
     if (navigator.share) {
@@ -212,10 +222,20 @@ function PageActions() {
   };
   const act = "flex flex-1 items-center justify-center gap-2 rounded-2xl border border-white/[0.07] bg-white/[0.04] px-2 py-2.5 text-xs text-fg active:scale-[0.97] active:bg-white/10 transition";
   return (
-    <div className="flex gap-2" data-testid="page-actions">
+    <div className="space-y-2" data-testid="page-actions">
+      <div className="flex gap-2">
       <button className={act} onClick={() => void share()}><Share2 size={16} className="text-secondary" />{tr("Share")}</button>
       <button className={act} onClick={copy}><Copy size={16} className="text-secondary" />{tr("Copy")}</button>
       <button className={act} onClick={() => patchUI({ sidebar: null, findOpen: true })}><Search size={16} className="text-secondary" />{tr("Find")}</button>
+      </div>
+      <div className="flex gap-2">
+        <button className={act} disabled={!tools} onClick={() => { patchUI({ sidebar: null }); toggleReader(tab); }} data-testid="m-reader"><BookOpen size={16} className="text-secondary" />{tr("Read")}</button>
+        <button className={cx(act, dark && "border-primary/50 bg-primary/15")} disabled={!tools} onClick={() => toggleDarkSite(tab)}><MoonStar size={16} className="text-secondary" />{tr("Dark")}</button>
+        <button className={act} onClick={() => patchUI({ sidebar: "privacy" })} data-testid="m-adblock">
+          {adOff ? <ShieldOff size={16} className="text-muted" /> : <ShieldCheck size={16} className="text-emerald-300" />}
+          {adOff ? tr("Off") : <span className="tabular-nums">{blocked}</span>}
+        </button>
+      </div>
     </div>
   );
 }

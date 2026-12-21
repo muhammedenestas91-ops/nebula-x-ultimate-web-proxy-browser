@@ -325,11 +325,75 @@
   window.addEventListener("keydown", (e) => {
     const mod = e.ctrlKey || e.metaKey;
     const k = e.key.toLowerCase();
-    const browserKey = (mod && ["t", "w", "l", "f", "r", "d", "h", "j", "tab", "=", "+", "-", "0"].includes(k)) || (mod && e.shiftKey && ["t", "n", "a"].includes(k)) || (e.altKey && (k === "arrowleft" || k === "arrowright")) || k === "f5" || k === "f11";
+    const browserKey = (mod && ["t", "w", "l", "f", "r", "d", "h", "j", "p", "tab", "=", "+", "-", "0"].includes(k)) || (mod && e.shiftKey && ["t", "n", "a"].includes(k)) || (e.altKey && (k === "arrowleft" || k === "arrowright")) || k === "f5" || k === "f9" || k === "f11";
     if (!browserKey || !isTabRoot) return;
     e.preventDefault();
     post({ __nx: "shortcut", key: e.key, ctrl: e.ctrlKey, meta: e.metaKey, shift: e.shiftKey, alt: e.altKey });
   }, true);
+
+  // ---------- dark pages: inverts the page's colours and turns pictures and video back ----------
+  function setDark(on) {
+    let st = document.getElementById("__nx_dark");
+    if (!on) { if (st) st.remove(); return; }
+    if (st) return;
+    st = document.createElement("style");
+    st.id = "__nx_dark";
+    st.textContent = "html{filter:invert(1) hue-rotate(180deg)!important;background:#fff!important}" +
+      "img,video,picture,canvas,embed,object,iframe,svg image,[style*='background-image']{filter:invert(1) hue-rotate(180deg)!important}" +
+      "#__nx_reader{filter:invert(1) hue-rotate(180deg)!important}";
+    (document.head || document.documentElement).appendChild(st);
+  }
+
+  // ---------- reading mode: the main text of the page, on a calm page of its own ----------
+  function toggleReader() {
+    const open = document.getElementById("__nx_reader");
+    if (open) { open.remove(); document.documentElement.style.overflow = ""; post({ __nx: "reader", on: false }); return; }
+    let best = null;
+    let bestScore = 0;
+    for (const el of document.querySelectorAll("article, main, [role=main], section, div")) {
+      let score = 0;
+      for (const p of el.querySelectorAll(":scope > p, :scope > div > p, :scope > section > p")) {
+        const n = (p.textContent || "").trim().length;
+        if (n > 40) score += n;
+      }
+      if (el.tagName === "ARTICLE" || el.tagName === "MAIN") score *= 1.25;
+      if (score > bestScore) { bestScore = score; best = el; }
+    }
+    if (!best || bestScore < 400) { post({ __nx: "reader", on: false, none: true }); return; }
+    const body = best.cloneNode(true);
+    body.querySelectorAll("script,style,link,iframe,form,nav,aside,footer,header,button,input,select,textarea,noscript,svg,video,audio,[hidden],[aria-hidden=true],[role=navigation],[role=complementary]").forEach((n) => n.remove());
+    body.querySelectorAll("*").forEach((n) => {
+      for (const a of [...n.attributes]) if (/^on/i.test(a.name) || a.name === "style" || a.name === "class" || a.name === "id") n.removeAttribute(a.name);
+    });
+    body.querySelectorAll("img").forEach((img) => {
+      const src = img.currentSrc || img.src;
+      if (!src || (img.naturalWidth && img.naturalWidth < 80)) img.remove(); else { img.src = src; img.removeAttribute("srcset"); img.loading = "lazy"; }
+    });
+    const h1 = document.querySelector("h1");
+    const title = ((h1 && h1.textContent) || document.title || "").trim();
+    const words = (body.textContent || "").trim().split(/\s+/).length;
+    const root = document.createElement("div");
+    root.id = "__nx_reader";
+    const sh = root.attachShadow({ mode: "open" });
+    sh.innerHTML = "<style>:host{all:initial;position:fixed;inset:0;z-index:2147483647;overflow:auto;background:#f7f3ea;color:#262320;font:19px/1.7 Georgia,'Iowan Old Style','Palatino Linotype',serif}" +
+      ".w{max-width:680px;margin:0 auto;padding:48px 22px 96px}.m{font:13px/1.4 system-ui,sans-serif;color:#8a7f70;margin-bottom:28px}" +
+      "h1{font-size:34px;line-height:1.2;margin:0 0 10px}h2,h3{line-height:1.3}img{max-width:100%;height:auto;border-radius:8px;margin:14px 0}" +
+      "a{color:#8b4a1e}figure{margin:18px 0}figcaption{font-size:14px;color:#7a7064}blockquote{border-left:3px solid #d6c9b4;margin:0;padding-left:18px;color:#4d463e}" +
+      "pre,code{font-size:15px;background:#ece5d6;border-radius:6px}pre{padding:12px;overflow:auto}" +
+      ".x{position:fixed;top:14px;right:14px;font:14px system-ui,sans-serif;background:#262320;color:#f7f3ea;border:0;border-radius:999px;padding:8px 14px;cursor:pointer}" +
+      "@media (max-width:600px){:host{font-size:18px}h1{font-size:27px}}</style>" +
+      "<button class=x></button><div class=w><div class=m></div><h1></h1><div class=c></div></div>";
+    sh.querySelector("h1").textContent = title;
+    sh.querySelector(".m").textContent = location.hostname + " · " + Math.max(1, Math.round(words / 200)) + " min";
+    sh.querySelector(".x").textContent = "✕";
+    sh.querySelector(".x").addEventListener("click", toggleReader);
+    const firstH1 = body.querySelector("h1");
+    if (firstH1 && (firstH1.textContent || "").trim() === title) firstH1.remove();
+    sh.querySelector(".c").appendChild(body);
+    document.documentElement.appendChild(root);
+    document.documentElement.style.overflow = "hidden";
+    post({ __nx: "reader", on: true });
+  }
 
   // ---------- commands from the UI (back/forward/stop/find/zoom) ----------
   let findRanges = [];
@@ -392,6 +456,9 @@
       case "find-clear": clearFind(); break;
       case "zoom": document.documentElement.style.zoom = String(Number(d.factor) || 1); break;
       case "navigate": location.replace(rw(String(d.url))); break;
+      case "print": try { window.print(); } catch { /* blocked */ } break;
+      case "reader": toggleReader(); break;
+      case "dark": setDark(!!d.on); break;
       case "info": reportNav(); break;
       case "perm-response": { const w = permWaiters.get(d.id); if (w) { permWaiters.delete(d.id); w(!!d.allow); } break; }
     }
