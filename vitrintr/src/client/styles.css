@@ -206,7 +206,7 @@ a.chip, button.chip { min-height: var(--tap); cursor: pointer; font: inherit; fo
 .store-card__foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: auto; flex-wrap: wrap; }
 .store-card__actions { display: flex; gap: 6px; position: relative; z-index: 2; }
 .store-card .facts { position: relative; z-index: 1; pointer-events: none; }
-.mono { --brand: var(--red); display: inline-grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 12px; background: var(--brand); color: #fff; font-weight: 800; font-size: 1.15rem; }
+.mono { --brand: #c8102e; display: inline-grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 12px; background: var(--brand); color: var(--on-brand, #fff); font-weight: 800; font-size: 1.15rem; }
 .mono--lg { width: 64px; height: 64px; font-size: 1.6rem; border-radius: 16px; }
 .mono--sm { width: 32px; height: 32px; font-size: .95rem; border-radius: 8px; }
 .kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; margin: 0; font-size: .9rem; }
@@ -243,7 +243,7 @@ ul.kv .kv__v { text-align: right; }
 .external { margin-top: 24px; }
 .extlist { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px; }
 .extlink { display: inline-flex; gap: 6px; align-items: center; }
-.out-host { font-size: .8rem; opacity: .9; font-weight: 400; }
+.out-host { font-size: .8rem; font-weight: 400; }
 .btn--primary .out-host { color: inherit; }
 .instore { margin: 16px 0; max-width: 640px; display: grid; gap: 6px; }
 .instore__row { display: flex; gap: 8px; }
@@ -295,7 +295,7 @@ ul.kv .kv__v { text-align: right; }
 .feedback__q { margin: 0; width: 100%; }
 .feedback .n { font-weight: 700; }
 .feedback__meta { width: 100%; margin: 0; font-size: .8rem; color: var(--muted); }
-.addcalc { font-size: .9rem; }
+.addcalc { font-size: .9rem; display: inline-flex; align-items: center; gap: 8px; min-height: var(--tap); cursor: pointer; }
 .dealfilters { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-bottom: 12px; }
 .dealfilters > * { flex: 1 1 160px; }
 .dealfilters .check { flex: 1 1 160px; }
