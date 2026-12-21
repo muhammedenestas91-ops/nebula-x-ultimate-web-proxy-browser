@@ -216,6 +216,10 @@ test.describe("Fast proxy browsing", () => {
     await expect(reader.locator("h1")).toHaveText("The Harbour at Dawn");
     await expect(reader.locator(".c p")).toHaveCount(5);
     await expect(reader).not.toContainText("Footer links");
+    await reader.getByRole("button", { name: /Larger text|Yazıyı büyüt/ }).click();
+    await expect(reader).toHaveCSS("font-size", "21px");
+    await reader.getByRole("button", { name: /Colours|Renkler/ }).click();
+    await expect(reader).toHaveAttribute("data-t", "light");
     await page.getByTestId("reader").click();
     await expect(reader).toHaveCount(0);
     await page.getByTestId("main-menu").click();

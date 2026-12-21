@@ -371,10 +371,15 @@
     (document.head || document.documentElement).appendChild(st);
   }
 
+  const READER_TEXT = {
+    en: { min: "min read", smaller: "Smaller text", larger: "Larger text", theme: "Colours", listen: "Read aloud", close: "Close reading mode" },
+    tr: { min: "dk okuma", smaller: "Yazıyı küçült", larger: "Yazıyı büyüt", theme: "Renkler", listen: "Sesli oku", close: "Okuma modunu kapat" },
+  };
+
   // ---------- reading mode: the main text of the page, on a calm page of its own ----------
   function toggleReader() {
     const open = document.getElementById("__nx_reader");
-    if (open) { open.remove(); document.documentElement.style.overflow = ""; post({ __nx: "reader", on: false }); return; }
+    if (open) { try { speechSynthesis.cancel(); } catch { /* none */ } open.remove(); document.documentElement.style.overflow = ""; post({ __nx: "reader", on: false }); return; }
     let best = null;
     let bestScore = 0;
     for (const el of document.querySelectorAll("article, main, [role=main], section, div")) {
@@ -402,18 +407,46 @@
     const root = document.createElement("div");
     root.id = "__nx_reader";
     const sh = root.attachShadow({ mode: "open" });
-    sh.innerHTML = "<style>:host{all:initial;position:fixed;inset:0;z-index:2147483647;overflow:auto;background:#f7f3ea;color:#262320;font:19px/1.7 Georgia,'Iowan Old Style','Palatino Linotype',serif}" +
-      ".w{max-width:680px;margin:0 auto;padding:48px 22px 96px}.m{font:13px/1.4 system-ui,sans-serif;color:#8a7f70;margin-bottom:28px}" +
-      "h1{font-size:34px;line-height:1.2;margin:0 0 10px}h2,h3{line-height:1.3}img{max-width:100%;height:auto;border-radius:8px;margin:14px 0}" +
-      "a{color:#8b4a1e}figure{margin:18px 0}figcaption{font-size:14px;color:#7a7064}blockquote{border-left:3px solid #d6c9b4;margin:0;padding-left:18px;color:#4d463e}" +
-      "pre,code{font-size:15px;background:#ece5d6;border-radius:6px}pre{padding:12px;overflow:auto}" +
-      ".x{position:fixed;top:14px;right:14px;font:14px system-ui,sans-serif;background:#262320;color:#f7f3ea;border:0;border-radius:999px;padding:8px 14px;cursor:pointer}" +
-      "@media (max-width:600px){:host{font-size:18px}h1{font-size:27px}}</style>" +
-      "<button class=x></button><div class=w><div class=m></div><h1></h1><div class=c></div></div>";
+    const tr = READER_TEXT[(C.lang || navigator.language || "en").slice(0, 2)] || READER_TEXT.en;
+    sh.innerHTML = "<style>:host{all:initial;position:fixed;inset:0;z-index:2147483647;overflow:auto;--bg:#f7f3ea;--fg:#262320;--mu:#8a7f70;--ln:#d6c9b4;--cd:#ece5d6;--ac:#8b4a1e;background:var(--bg);color:var(--fg);font:var(--fs,19px)/1.7 Georgia,'Iowan Old Style','Palatino Linotype',serif}" +
+      ":host([data-t=light]){--bg:#fff;--fg:#1d1d1f;--mu:#6e6e73;--ln:#d2d2d7;--cd:#f2f2f5;--ac:#0b62c4}" +
+      ":host([data-t=dark]){--bg:#17181b;--fg:#e4e2dd;--mu:#9a968e;--ln:#3a3b40;--cd:#25262a;--ac:#e0a36b}" +
+      ".w{max-width:680px;margin:0 auto;padding:64px 22px 96px}.m{font:13px/1.4 system-ui,sans-serif;color:var(--mu);margin-bottom:28px}" +
+      "h1{font-size:1.8em;line-height:1.2;margin:0 0 10px}h2,h3{line-height:1.3}img{max-width:100%;height:auto;border-radius:8px;margin:14px 0}" +
+      "a{color:var(--ac)}figure{margin:18px 0}figcaption{font-size:.75em;color:var(--mu)}blockquote{border-left:3px solid var(--ln);margin:0;padding-left:18px;color:var(--mu)}" +
+      "pre,code{font-size:.8em;background:var(--cd);border-radius:6px}pre{padding:12px;overflow:auto}" +
+      ".bar{position:fixed;top:12px;right:12px;display:flex;gap:6px;font:13px system-ui,sans-serif}" +
+      ".bar button{background:var(--cd);color:var(--fg);border:1px solid var(--ln);border-radius:999px;min-width:36px;height:34px;padding:0 12px;cursor:pointer}" +
+      ".bar button:hover{border-color:var(--mu)}.bar .x{background:var(--fg);color:var(--bg);border-color:var(--fg)}" +
+      "@media (max-width:600px){.w{padding-top:72px}}</style>" +
+      "<div class=bar><button class=sm></button><button class=lg></button><button class=th></button><button class=sp></button><button class=x></button></div>" +
+      "<div class=w><div class=m></div><h1></h1><div class=c></div></div>";
     sh.querySelector("h1").textContent = title;
-    sh.querySelector(".m").textContent = location.hostname + " · " + Math.max(1, Math.round(words / 200)) + " min";
-    sh.querySelector(".x").textContent = "✕";
-    sh.querySelector(".x").addEventListener("click", toggleReader);
+    sh.querySelector(".m").textContent = location.hostname + " · " + Math.max(1, Math.round(words / 200)) + " " + tr.min;
+    const btn = (cls, text, label, fn) => { const b = sh.querySelector(cls); b.textContent = text; b.title = label; b.setAttribute("aria-label", label); b.addEventListener("click", fn); return b; };
+    let size = Number(localStorage.getItem("__nx_reader_fs")) || 19;
+    let theme = localStorage.getItem("__nx_reader_t") || "sepia";
+    const apply = () => {
+      root.style.setProperty("--fs", size + "px");
+      root.setAttribute("data-t", theme);
+      try { localStorage.setItem("__nx_reader_fs", String(size)); localStorage.setItem("__nx_reader_t", theme); } catch { /* storage blocked */ }
+    };
+    btn(".sm", "A−", tr.smaller, () => { size = Math.max(14, size - 2); apply(); });
+    btn(".lg", "A+", tr.larger, () => { size = Math.min(30, size + 2); apply(); });
+    btn(".th", "◐", tr.theme, () => { theme = theme === "sepia" ? "light" : theme === "light" ? "dark" : "sepia"; apply(); });
+    const sp = btn(".sp", "🔊", tr.listen, () => {
+      const synth = window.speechSynthesis;
+      if (!synth) return;
+      if (synth.speaking) { synth.cancel(); sp.textContent = "🔊"; return; }
+      const u = new SpeechSynthesisUtterance(title + ". " + (body.textContent || "").replace(/\s+/g, " ").trim());
+      u.lang = document.documentElement.lang || navigator.language || "en";
+      u.onend = u.onerror = () => { sp.textContent = "🔊"; };
+      synth.speak(u);
+      sp.textContent = "⏹";
+    });
+    if (!window.speechSynthesis) sp.remove();
+    btn(".x", "✕", tr.close, toggleReader);
+    apply();
     const firstH1 = body.querySelector("h1");
     if (firstH1 && (firstH1.textContent || "").trim() === title) firstH1.remove();
     sh.querySelector(".c").appendChild(body);

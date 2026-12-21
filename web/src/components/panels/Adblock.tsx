@@ -38,7 +38,7 @@ export function AdblockSection() {
         <span className="ml-auto rounded-full border border-line px-2 py-0.5 text-[10px] font-normal text-muted">AdGuard</span>
       </div>
       <p className="mb-2 text-xs text-muted">
-        {tr("Built in and runs on the server with AdGuard's filter lists (Base, Turkish and DNS filter), updated daily. It blocks ad and tracker requests and hides ad slots in Fast mode.")}
+        {tr("Built in and runs on the server with AdGuard's filter lists (Base, Turkish and DNS filter), updated daily. It blocks ad and tracker requests and hides ad slots in Fast mode, and cuts connections to ad servers in Compatibility mode.")}
       </p>
       <Toggle checked={enabled} onChange={setEnabled} label={tr("Block ads and trackers")} />
       {enabled && (

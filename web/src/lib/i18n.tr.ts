@@ -526,7 +526,7 @@ export const TR: Record<string, string> = {
   "Blocking turned back on for {host}": "{host} için engelleme yeniden açıldı",
   "Blocking turned off for {host}": "{host} için engelleme kapatıldı",
   "Ad & tracker blocker": "Reklam ve izleyici engelleyici",
-  "Built in and runs on the server with AdGuard's filter lists (Base, Turkish and DNS filter), updated daily. It blocks ad and tracker requests and hides ad slots in Fast mode.": "Yerleşiktir ve sunucuda AdGuard filtre listeleriyle (Temel, Türkçe ve DNS filtresi) çalışır; listeler her gün güncellenir. Hızlı modda reklam ve izleyici isteklerini engeller, reklam alanlarını gizler.",
+  "Built in and runs on the server with AdGuard's filter lists (Base, Turkish and DNS filter), updated daily. It blocks ad and tracker requests and hides ad slots in Fast mode, and cuts connections to ad servers in Compatibility mode.": "Yerleşiktir ve sunucuda AdGuard filtre listeleriyle (Temel, Türkçe ve DNS filtresi) çalışır; listeler her gün güncellenir. Hızlı modda reklam ve izleyici isteklerini engeller, reklam alanlarını gizler; Uyumluluk modunda reklam sunucularına bağlantıyı keser.",
   "Block ads and trackers": "Reklamları ve izleyicileri engelle",
   "blocked on this site": "bu sitede engellendi",
   "blocked this session": "bu oturumda engellendi",

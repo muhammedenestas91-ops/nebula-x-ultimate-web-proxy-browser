@@ -98,6 +98,7 @@ function runtimeInject(core: Hypercore, cap: string, sid: string, target: URL, c
     cookieEndpoint: `/fc/${cap}`,
     wsEndpoint: `/fw/${cap}`,
     v: core.runtimeVersion,
+    lang: getSessionLang(sid) ?? null,
   };
   const json = JSON.stringify(cfg).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
   return `<script data-nx>self.__NX__=${json}</script><script data-nx src="${RUNTIME_PATH}?v=${core.runtimeVersion}"></script>${core.adblock.injectFor(sid, target.hostname)}`;

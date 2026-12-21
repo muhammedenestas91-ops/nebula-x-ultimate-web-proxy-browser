@@ -96,7 +96,8 @@ export function App() {
   }, [language]);
   // On a separate content origin that cookie is not sent with the tab's requests: tell the server instead.
   useEffect(() => {
-    if (phase === "ready" && getState().boot?.contentOrigin) void api.lang(language).catch(() => { /* English fallback */ });
+    // (also used for the language of the reading mode's buttons)
+    if (phase === "ready") void api.lang(language).catch(() => { /* English fallback */ });
   }, [phase, language]);
 
   // "?open=<address or words>" (Share → NEBULA X on Android, or a link) opens it in a new tab once.
