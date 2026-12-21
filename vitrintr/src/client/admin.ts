@@ -93,13 +93,39 @@ async function overview(el: HTMLElement) {
       card('Olumsuz bildirim / kontrol tarihi geçen kampanya', o.deals.attention, '#kampanyalar/attention', o.deals.attention > 0),
       card('Açık gelen kutusu', o.inbox.open, '#gelen', o.inbox.open > 0),
       card('Şikâyet edilen yorum', o.reviews.reported, '#yorumlar', o.reviews.reported > 0)),
+    dailyChart(o.daily7 ?? []),
     h('h2', {}, 'Son 30 gün (anonim olay sayaçları)'),
     h('p', { class: 'muted small' }, 'Kişisel veri tutulmaz; yalnızca günlük toplam sayılar. Yerel/test ortamındaki sayılar gerçek kullanım değildir.'),
     tbl(['Adım', 'Sayı'], [
       ['Arama', f.search], ['Sonuçsuz arama', o.noResultSearches30d], ['Mağaza görüntüleme', f.store_view], ['Karşılaştırmaya ekleme', f.compare_add],
-      ['Karşılaştırma görüntüleme', f.compare_view], ['Kod kopyalama', f.code_copy], ['Mağazaya gidiş', f.outbound_store], ['Kampanyadan mağazaya gidiş', f.outbound_deal],
+      ['Karşılaştırma görüntüleme', f.compare_view], ['Kod kopyalama', f.code_copy], ['Mağazaya gidiş', f.outbound_store],
     ].map(([a, b]) => h('tr', {}, td(String(a)), td(String(b ?? 0))))),
   );
+}
+
+/** Son 7 gün: yalnızca gerçek olay sayaçları. Hiç kayıt yoksa grafik yerine bunu söyler. */
+function dailyChart(days: { day: string; storeViews: number; outbound: number }[]): HTMLElement {
+  const panel = h('section', { class: 'panel chart', 'aria-labelledby': 'chartTitle' }, h('h2', { id: 'chartTitle', class: 'h3' }, 'Son 7 gün: mağaza görüntüleme ve mağazaya gidiş'));
+  const max = Math.max(0, ...days.flatMap((d) => [d.storeViews, d.outbound]));
+  if (!max) { panel.append(h('p', { class: 'muted' }, 'Son 7 günde kayıtlı olay yok.')); return panel; }
+  const NS = 'http://www.w3.org/2000/svg';
+  const W = 640, H = 240, L0 = 44, R = 16, T = 12, B = 30;
+  const step = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 50000, 100000].find((x) => max / x <= 5) ?? Math.ceil(max / 5);
+  const top = Math.ceil(max / step) * step;
+  const x = (i: number) => L0 + (i * (W - L0 - R)) / Math.max(1, days.length - 1);
+  const y = (v: number) => T + (1 - v / top) * (H - T - B);
+  const el = (tag: string, attrs: Record<string, string | number>, text?: string) => { const n = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v)); if (text != null) n.textContent = text; return n; };
+  const label = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('tr-TR', { day: '2-digit', month: 'short', timeZone: 'UTC' });
+  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Günlük sayılar aşağıdaki tabloda da yer alır' });
+  for (let v = 0; v <= top; v += step) { svg.append(el('line', { x1: L0, x2: W - R, y1: y(v), y2: y(v), class: 'chart__grid' }), el('text', { x: L0 - 8, y: y(v) + 4, 'text-anchor': 'end', class: 'chart__tick' }, String(v))); }
+  days.forEach((d, i) => svg.append(el('text', { x: x(i), y: H - 8, 'text-anchor': i === 0 ? 'start' : i === days.length - 1 ? 'end' : 'middle', class: 'chart__tick' }, label(d.day))));
+  for (const [key, cls] of [['storeViews', 'a'], ['outbound', 'b']] as const) {
+    svg.append(el('polyline', { points: days.map((d, i) => `${x(i)},${y(d[key])}`).join(' '), class: `chart__line chart__line--${cls}` }));
+    days.forEach((d, i) => { const c = el('circle', { cx: x(i), cy: y(d[key]), r: 4, class: `chart__dot chart__dot--${cls}` }); c.append(el('title', {}, `${label(d.day)}: ${d[key]}`)); svg.append(c); });
+  }
+  panel.append(svg as unknown as HTMLElement, h('p', { class: 'chart__legend' }, h('span', { class: 'key key--a' }, 'Mağaza görüntüleme'), h('span', { class: 'key key--b' }, 'Mağazaya gidiş')),
+    h('details', {}, h('summary', {}, 'Tablo olarak göster'), tbl(['Gün', 'Görüntüleme', 'Mağazaya gidiş'], days.map((d) => h('tr', {}, td(label(d.day)), td(String(d.storeViews)), td(String(d.outbound)))))));
+  return panel;
 }
 
 // ---------------- Mağazalar ----------------

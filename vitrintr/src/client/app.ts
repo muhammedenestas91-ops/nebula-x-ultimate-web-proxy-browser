@@ -115,6 +115,7 @@ function initFilters() {
     lastFocus?.focus();
   };
   openBtn?.addEventListener('click', open);
+  if (location.hash === '#filtersPanel' && openBtn?.offsetParent) open();
   closeBtn?.addEventListener('click', close);
   panel.addEventListener('keydown', (e) => {
     if (!panel.classList.contains('is-open')) return;
@@ -137,6 +138,7 @@ function initFilters() {
     const path = location.pathname;
     if (path.startsWith('/kategori/')) f.category = path.split('/')[2];
     f.favoriteIds = favorites.list();
+    f.dealStoreIds = c.deals.map((d) => d.storeId);
     const base = q.q ? searchStores(c.stores, c.categories, q.q).hits.map((x) => x.store) : c.stores;
     const n = filterStores(base, f, serverNowIso()).items.length;
     applyBtn.textContent = `${tr('apply')} (${n})`;
@@ -219,7 +221,15 @@ async function renderGuestFavorites() {
   const ids = favorites.list();
   const stores = ids.map((id) => c?.stores.find((s) => s.id === id)).filter(Boolean) as PublicStore[];
   const empty = $('#favEmpty');
-  root.replaceChildren(...stores.map((s) => miniCard(s)));
+  // Kartlar sunucudaki aynı şablondan gelir; çevrimdışıysa sade kart gösterilir
+  let cards: Element[] = [];
+  if (stores.length) {
+    try {
+      const res = await fetch(`/favoriler?m=${stores.map((s) => s.id).join(',')}`, { credentials: 'same-origin' });
+      if (res.ok) cards = [...new DOMParser().parseFromString(await res.text(), 'text/html').querySelectorAll('#favList .store-card')];
+    } catch { /* çevrimdışı */ }
+  }
+  root.replaceChildren(...(cards.length === stores.length ? cards : stores.map((s) => miniCard(s))));
   if (empty) {
     empty.hidden = stores.length > 0;
     if (!stores.length && !empty.firstElementChild) empty.append(h('div', { class: 'empty' }, h('h2', {}, L === 'tr' ? 'Henüz favori yok' : 'No favourites yet'), h('p', {}, L === 'tr' ? 'Mağaza kartlarındaki kalp düğmesiyle ekleyebilirsiniz.' : 'Use the heart button on store cards.')));
@@ -227,6 +237,8 @@ async function renderGuestFavorites() {
   favorites.paint();
   compare.paint();
 }
+
+const initials = (n: string) => n.replace(/[^\p{L}\p{N} ]/gu, '').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toLocaleUpperCase('tr-TR');
 
 function miniCard(s: PublicStore): HTMLElement {
   const name = h('a', { href: `/magaza/${s.id}`, class: 'stretch' }, s.name);
@@ -322,7 +334,7 @@ function initRecent() {
     const c = await catalog();
     const stores = ids.map((id) => c?.stores.find((s) => s.id === id)).filter(Boolean) as PublicStore[];
     if (!stores.length) { section.hidden = true; return; }
-    $('#recentList')!.replaceChildren(...stores.map((s) => h('li', {}, h('a', { href: `/magaza/${s.id}`, class: 'chip' }, s.name))));
+    $('#recentList')!.replaceChildren(...stores.map((s) => h('li', {}, h('a', { href: `/magaza/${s.id}`, class: 'recentcard' }, h('span', { class: `mono b-${s.id}`, 'aria-hidden': 'true' }, initials(s.name)), h('span', {}, h('strong', {}, s.name), h('small', {}, s.domain.replace(/^www\./, '')))))));
     section.hidden = false;
   };
   $('#recentClear')?.addEventListener('click', () => { store.del('vt_recent'); section.hidden = true; announce(L === 'tr' ? 'Geçmiş temizlendi' : 'History cleared'); });
@@ -691,7 +703,7 @@ function initLegacyHash() {
     [/^ara\/(.+)$/, (m) => `/ara?q=${encodeURIComponent(m[1])}`],
     [/^kategori\/([a-z0-9-]+)$/, (m) => `/kategori/${m[1]}`],
     [/^firsatlar$/, () => '/firsatlar'],
-    [/^categoriesSection$/, () => '/#catTitle'],
+    [/^categoriesSection$/, () => '/#kategoriler'],
   ];
   for (const [re, to] of map) { const m = hash.match(re); if (m) { location.replace(to(m)); return; } }
 }

@@ -19,6 +19,7 @@ export function parseFilters(q: Record<string, string | string[] | undefined>): 
     maxDeliveryDays: [1, 2, 3, 5, 7].includes(teslim) ? teslim : null,
     sameDay: one('ayni-gun') === '1',
     favoritesOnly: one('favori') === '1',
+    dealsOnly: one('firsatli') === '1',
   };
 }
 
@@ -31,6 +32,7 @@ export function filtersToQuery(f: StoreFilters): [string, string][] {
   if (f.freeShipping === 'threshold_max' && f.freeShippingMaxKurus) { out.push(['kargo', 'esik']); out.push(['kargo-esik', String(f.freeShippingMaxKurus / 100)]); }
   if (f.maxDeliveryDays) out.push(['teslimat', String(f.maxDeliveryDays)]);
   if (f.sameDay) out.push(['ayni-gun', '1']);
+  if (f.dealsOnly) out.push(['firsatli', '1']);
   if (f.favoritesOnly) out.push(['favori', '1']);
   return out;
 }

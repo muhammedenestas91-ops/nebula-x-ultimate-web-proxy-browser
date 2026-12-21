@@ -506,6 +506,11 @@ export function adminOverview(db: DB, nowIso: string) {
     },
     inbox: { open: n("SELECT COUNT(*) n FROM submissions WHERE status IN ('new','in_progress')") },
     reviews: { reported: n("SELECT COUNT(DISTINCT review_id) n FROM submissions WHERE kind = 'review_report' AND status IN ('new','in_progress')") },
+    daily7: Array.from({ length: 7 }, (_, i) => {
+      const day = istanbulDate(new Date(addDays(nowIso, i - 6)));
+      const sum = (ev: string) => n('SELECT COALESCE(SUM(count),0) n FROM analytics_daily WHERE day = ? AND event = ?', day, ev);
+      return { day, storeViews: sum('store_view'), outbound: sum('outbound_store') };
+    }),
     funnel30d: Object.fromEntries(funnel.map((f) => [f.event, f.total])),
     noResultSearches30d: n("SELECT COALESCE(SUM(count),0) n FROM analytics_daily WHERE event = 'search_no_result' AND day >= ?", since),
   };

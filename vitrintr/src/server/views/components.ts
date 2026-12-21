@@ -1,8 +1,8 @@
 // Paylaşılan görünüm parçaları (sunucu). Tüm dinamik değerler esc() ile kaçışlanır.
 import { esc } from '../../shared/text.ts';
 import { t, type Lang } from '../../shared/i18n.ts';
-import { icon } from '../../shared/icons.gen.ts';
-import { FACT_LABELS, EXCEPTION_LABELS, factState, formatFactValue, type FactField, type PublicFact } from '../../shared/facts.ts';
+import { icon, type IconName } from '../../shared/icons.gen.ts';
+import { FACT_LABELS, EXCEPTION_LABELS, factState, formatFactValue, paymentLabel, usable, type FactField, type PublicFact } from '../../shared/facts.ts';
 import type { PublicCategory, PublicDeal, PublicStore } from '../../shared/catalog.ts';
 import { copyableCode, endsTodayIstanbul, feedbackSummary } from '../../shared/deals.ts';
 import { formatDate, lastDayFromEndExclusive } from '../../shared/time.ts';
@@ -19,9 +19,9 @@ export function displayHost(url: string): string {
 }
 
 /** Dış bağlantı: yeni sekme, güvenli nitelikler, gideceği alan adı açıkça yazılı. */
-export function outLink(href: string, label: string, lang: Lang, opts: { cls?: string; event?: string; dim?: string } = {}): string {
+export function outLink(href: string, label: string, lang: Lang, opts: { cls?: string; event?: string; dim?: string; hideHost?: boolean; context?: string } = {}): string {
   return `<a class="${opts.cls ?? 'btn btn--primary'}" href="${esc(href)}" target="_blank" rel="noopener noreferrer external"${opts.event ? ` data-event="${esc(opts.event)}" data-dim="${esc(opts.dim ?? '')}"` : ''}>`
-    + `<span>${esc(label)}</span>${icon('external-link')}<span class="out-host">${esc(displayHost(href))}</span><span class="sr-only"> ${esc(t(lang, 'opens_new_tab'))}</span></a>`;
+    + `<span>${esc(label)}</span>${icon('external-link')}${opts.hideHost ? '' : `<span class="out-host">${esc(displayHost(href))}</span>`}<span class="sr-only">${opts.context ? `: ${esc(opts.context)}` : ''} ${esc(t(lang, 'opens_new_tab'))}</span></a>`;
 }
 
 export function stateChip(f: PublicFact | undefined, now: string, lang: Lang): string {
@@ -64,18 +64,31 @@ function cardFact(field: FactField, s: PublicStore, now: string, lang: Lang): st
   return `<li><span class="kv__k">${esc(FACT_LABELS[field][lang])}</span> <span class="kv__v${v ? '' : ' is-unknown'}">${esc(v ?? t(lang, st === 'stale' ? 'stale' : st === 'unverified' ? 'unverified' : 'unknown'))}</span></li>`;
 }
 
+/** Kategori → simge. Kapak görseli yoksa da kart boş görünmez. */
+const CATEGORY_ICONS: Record<string, IconName> = {
+  pazaryerleri: 'shopping-bag', elektronik: 'cpu', moda: 'shirt', 'ev-mobilya': 'sofa', supermarket: 'shopping-cart', kozmetik: 'flower-2',
+  spor: 'dumbbell', 'anne-bebek': 'baby', 'kitap-hobi': 'book-open', 'ayakkabi-canta': 'footprints', 'yapi-bahce': 'hammer', petshop: 'paw-print',
+};
+export const categoryIcon = (id: string | undefined): IconName => (id && CATEGORY_ICONS[id]) || 'store';
+
 export function storeCard(s: PublicStore, cats: PublicCategory[], now: string, lang: Lang, dealCountN = 0): string {
-  const cat = categoryName(cats, s.categories[0], lang);
-  const feat = s.featured === 'sponsored' ? `<span class="chip chip--sponsored">${esc(t(lang, 'featured_sponsored'))}</span>` : s.featured === 'editor_pick' ? `<span class="chip chip--pick">${esc(t(lang, 'featured_editor'))}</span>` : '';
-  return `<article class="store-card" data-store-id="${esc(s.id)}" data-cats="${esc(s.categories.join(' '))}">
-  <div class="store-card__head">${monogram(s)}<div class="store-card__title"><h3><a href="/magaza/${esc(s.id)}" class="stretch">${esc(s.name)}</a></h3><p class="muted">${esc(cat)} · ${esc(displayHost(s.url))}</p></div>${feat}</div>
-  <ul class="kv">${cardFact('shipping', s, now, lang)}${cardFact('returns', s, now, lang)}${cardFact('delivery', s, now, lang)}</ul>
-  <div class="store-card__foot">
-    ${dealCountN ? `<a class="chip chip--deal" href="/magaza/${esc(s.id)}#firsatlar">${icon('ticket-percent')}${dealCountN} ${esc(lang === 'tr' ? 'fırsat' : dealCountN === 1 ? 'deal' : 'deals')}</a>` : '<span></span>'}
-    <div class="store-card__actions">
-      <button type="button" class="iconbtn iconbtn--sm" data-fav="${esc(s.id)}" aria-pressed="false" aria-label="${esc(t(lang, 'add_fav'))}: ${esc(s.name)}">${icon('heart')}</button>
-      <button type="button" class="btn btn--ghost btn--sm" data-compare="${esc(s.id)}" aria-pressed="false">${icon('scale')}<span>${esc(t(lang, 'add_compare'))}</span><span class="sr-only">: ${esc(s.name)}</span></button>
-    </div>
+  const catId = s.categories[0];
+  const cat = categoryName(cats, catId, lang);
+  const feat = s.featured === 'sponsored' ? `<span class="tag tag--sponsored">${esc(t(lang, 'featured_sponsored'))}</span>` : s.featured === 'editor_pick' ? `<span class="tag tag--pick">${icon('star')}${esc(t(lang, 'featured_editor'))}</span>` : '';
+  const pay = usable(s.facts.payment_methods as PublicFact<'payment_methods'> | undefined, now);
+  const avg = s.rating.avg;
+  return `<article class="store-card b-${esc(s.id)}" data-store-id="${esc(s.id)}" data-cats="${esc(s.categories.join(' '))}">
+  <div class="cover cover--${esc(catId ?? 'none')}">
+    <div class="cover__top">${feat}${dealCountN ? `<a class="tag tag--deal" href="/magaza/${esc(s.id)}#firsatlar">${icon('ticket-percent')}${dealCountN} ${esc(lang === 'tr' ? 'fırsat' : dealCountN === 1 ? 'deal' : 'deals')}</a>` : ''}
+      <span class="cover__actions"><button type="button" class="coverbtn" data-compare="${esc(s.id)}" aria-pressed="false" aria-label="${esc(t(lang, 'add_compare'))}: ${esc(s.name)}">${icon('scale')}</button><button type="button" class="coverbtn coverbtn--fav" data-fav="${esc(s.id)}" aria-pressed="false" aria-label="${esc(t(lang, 'add_fav'))}: ${esc(s.name)}">${icon('heart')}</button></span></div>
+    <div class="cover__id">${monogram(s)}<div><h3><a href="/magaza/${esc(s.id)}" class="stretch">${esc(s.name)}</a></h3><p>${esc(cat)}</p></div></div>
+  </div>
+  <div class="store-card__body">
+    <p class="store-card__rating">${avg == null ? `<span class="muted">${esc(t(lang, 'no_reviews'))}</span>` : `${icon('star', 'icon icon--star')}<strong>${avg.toLocaleString(lang === 'tr' ? 'tr-TR' : 'en-GB')}</strong> <span class="muted">(${s.rating.count})</span><span class="sr-only"> / 5</span>`}<span class="muted store-card__host">${esc(displayHost(s.url))}</span></p>
+    <p class="store-card__desc">${esc(s.desc[lang])}</p>
+    <ul class="kv">${cardFact('shipping', s, now, lang)}${cardFact('returns', s, now, lang)}${cardFact('delivery', s, now, lang)}</ul>
+    ${pay ? `<ul class="paytags" aria-label="${esc(t(lang, 'payment'))}">${pay.codes.filter((x) => x !== 'card').map((x) => `<li>${esc(paymentLabel(x, lang))}</li>`).join('')}</ul>` : ''}
+    <div class="store-card__foot"><a class="btn btn--soft btn--sm" href="/magaza/${esc(s.id)}">${lang === 'tr' ? 'İncele' : 'Details'}<span class="sr-only">: ${esc(s.name)}</span></a>${outLink(s.url, t(lang, 'visit_site'), lang, { cls: 'btn btn--primary btn--sm', event: 'outbound_store', dim: s.id, hideHost: true, context: s.name })}</div>
   </div>
 </article>`;
 }
@@ -117,7 +130,7 @@ export function codeBox(d: PublicDeal, lang: Lang): string {
   const code = copyableCode(d);
   if (!code) return `<p class="nocode">${icon('check')}${esc(t(lang, 'no_code_needed'))}</p>`;
   return `<div class="codebox"><code class="codebox__code" translate="no">${esc(code)}</code>
-    <button type="button" class="btn btn--primary btn--sm" data-copy="${esc(code)}" data-deal="${esc(d.id)}">${icon('copy')}<span>${esc(t(lang, 'copy_code'))}</span></button>
+    <button type="button" class="codebox__btn" data-copy="${esc(code)}" data-deal="${esc(d.id)}">${icon('copy')}<span>${esc(t(lang, 'copy_code'))}</span></button>
     <input class="codebox__fallback" type="text" readonly value="${esc(code)}" aria-label="${esc(t(lang, 'kind_code'))}" hidden></div>`;
 }
 
@@ -128,8 +141,8 @@ export function feedbackBlock(d: PublicDeal, lang: Lang): string {
     : `${s.total} ${t(lang, 'feedback_count')}${d.feedback.lastAt ? ` · ${lang === 'tr' ? 'son' : 'last'}: ${formatDate(d.feedback.lastAt, lang)}` : ''}${s.ratio == null ? (lang === 'tr' ? ' · oran için yeterli bildirim yok' : ' · not enough reports for a rate') : ''}`;
   return `<div class="feedback" data-feedback="${esc(d.id)}">
     <span class="feedback__q">${lang === 'tr' ? 'Bu kampanya sizin için çalıştı mı?' : 'Did this work for you?'}</span>
-    <button type="button" class="btn btn--ghost btn--sm" data-vote="1" aria-pressed="false">${icon('check')}${esc(t(lang, 'worked'))} <span class="n">${d.feedback.worked}</span></button>
-    <button type="button" class="btn btn--ghost btn--sm" data-vote="0" aria-pressed="false">${icon('x')}${esc(t(lang, 'not_worked'))} <span class="n">${d.feedback.failed}</span></button>
+    <button type="button" class="votebtn" data-vote="1" aria-pressed="false">${icon('check')}${esc(t(lang, 'worked'))} <span class="n">${d.feedback.worked}</span></button>
+    <button type="button" class="votebtn" data-vote="0" aria-pressed="false">${icon('x')}${esc(t(lang, 'not_worked'))} <span class="n">${d.feedback.failed}</span></button>
     <p class="muted feedback__meta">${esc(sample)}</p></div>`;
 }
 
@@ -139,20 +152,18 @@ export function dealCard(d: PublicDeal, store: PublicStore | undefined, now: str
   if (d.minCartKurus != null) meta.push(`<li><span class="kv__k">${esc(t(lang, 'min_cart'))}</span> <span class="kv__v">${esc(formatKurus(d.minCartKurus, lang))}</span></li>`);
   if (d.maxDiscountKurus != null) meta.push(`<li><span class="kv__k">${esc(t(lang, 'max_discount'))}</span> <span class="kv__v">${esc(formatKurus(d.maxDiscountKurus, lang))}</span></li>`);
   if (d.lastCheckedAt) meta.push(`<li><span class="kv__k">${esc(t(lang, 'last_checked'))}</span> <span class="kv__v">${esc(formatDate(d.lastCheckedAt, lang))}</span></li>`);
-  return `<article class="deal-card" data-deal-id="${esc(d.id)}" data-store="${esc(d.storeId)}" data-ends-at="${esc(d.endsAt ?? '')}" data-review-due="${esc(d.reviewDue ?? '')}" data-kind="${d.kind}">
-  <div class="deal-card__head">${store ? monogram(store) : ''}<div><p class="eyebrow">${esc(dealKindLabel(d, lang))}${store ? ` · <a href="/magaza/${esc(store.id)}">${esc(store.name)}</a>` : ''}</p>
-    <h3><a href="/firsat/${esc(d.slug)}">${esc(d.title[lang])}</a></h3></div>${disc ? `<span class="deal-card__disc">${esc(disc)}</span>` : ''}</div>
+  return `<article class="deal-card b-${esc(d.storeId)}" data-deal-id="${esc(d.id)}" data-store="${esc(d.storeId)}" data-ends-at="${esc(d.endsAt ?? '')}" data-review-due="${esc(d.reviewDue ?? '')}" data-kind="${d.kind}">
+  <div class="deal-card__head">${store ? `${monogram(store)}<a class="deal-card__store" href="/magaza/${esc(store.id)}">${esc(store.name)}</a>` : ''}<span class="deal-card__disc">${esc(disc ?? dealKindLabel(d, lang))}</span></div>
+  <h3><a href="/firsat/${esc(d.slug)}">${esc(d.title[lang])}</a></h3>
   ${d.terms[lang] ? `<p class="deal-card__terms">${esc(d.terms[lang])}</p>` : ''}
   ${conditionChips(d, lang)}
   <ul class="kv kv--row">${meta.join('')}</ul>
-  <div class="deal-card__ends">${endsLabel(d, now, lang)}</div>
-  ${codeBox(d, lang)}
-  <div class="deal-card__actions">
-    <a class="btn btn--ghost btn--sm" href="/firsat/${esc(d.slug)}">${esc(t(lang, 'details'))}</a>
-    ${outLink(d.targetUrl, t(lang, 'go_to_store'), lang, { cls: 'btn btn--secondary btn--sm', event: 'outbound_store', dim: d.storeId })}
+  <div class="deal-card__bottom">
+    ${codeBox(d, lang)}
+    ${feedbackBlock(d, lang)}
     ${opts.calc && d.discountType !== 'other' ? `<label class="addcalc"><input type="checkbox" data-calc="${esc(d.id)}"> ${esc(t(lang, 'cart_calc'))}</label>` : ''}
+    <div class="deal-card__foot"><div class="deal-card__ends">${endsLabel(d, now, lang)}</div>${outLink(d.targetUrl, t(lang, 'go_to_store'), lang, { cls: 'golink', event: 'outbound_store', dim: d.storeId })}</div>
   </div>
-  ${feedbackBlock(d, lang)}
 </article>`;
 }
 

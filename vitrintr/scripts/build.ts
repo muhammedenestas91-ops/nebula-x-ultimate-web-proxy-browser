@@ -40,9 +40,10 @@ manifest['app.css'] = `/assets/${cssName}`;
 
 // 3) Fontlar ve simgeler (yerel; CDN yok)
 mkdirSync(join(PUB, 'fonts'), { recursive: true });
-for (const f of ['inter-latin-wght-normal.woff2', 'inter-latin-ext-wght-normal.woff2']) {
-  cpSync(join(ROOT, 'node_modules/@fontsource-variable/inter/files', f), join(PUB, 'fonts', f));
+for (const [pkg, f] of [['inter', 'inter-latin'], ['inter', 'inter-latin-ext'], ['plus-jakarta-sans', 'plus-jakarta-sans-latin'], ['plus-jakarta-sans', 'plus-jakarta-sans-latin-ext']]) {
+  cpSync(join(ROOT, `node_modules/@fontsource-variable/${pkg}/files`, `${f}-wght-normal.woff2`), join(PUB, 'fonts', `${f}-wght-normal.woff2`));
 }
+cpSync(join(ROOT, 'node_modules/@fontsource-variable/plus-jakarta-sans/LICENSE'), join(PUB, 'fonts', 'LICENSE-PlusJakartaSans.txt'));
 cpSync(join(ROOT, 'node_modules/@fontsource-variable/inter/LICENSE'), join(PUB, 'fonts', 'LICENSE-Inter.txt'));
 cpSync(join(ROOT, 'public'), PUB, { recursive: true });
 writeFileSync(join(PUB, 'asset-manifest.json'), JSON.stringify(manifest, null, 1));
@@ -50,7 +51,7 @@ writeFileSync(join(PUB, 'asset-manifest.json'), JSON.stringify(manifest, null, 1
 // 4) Web uygulaması bildirimi
 writeFileSync(join(PUB, 'manifest.webmanifest'), JSON.stringify({
   name: 'VitrinTR — Türkiye online mağaza rehberi', short_name: 'VitrinTR', id: '/', start_url: '/?kaynak=pwa', scope: '/', display: 'standalone',
-  lang: 'tr', dir: 'ltr', background_color: '#f6f7f9', theme_color: '#C8102E', categories: ['shopping'],
+  lang: 'tr', dir: 'ltr', background_color: '#f6f7f9', theme_color: '#D12F3C', categories: ['shopping'],
   description: 'Mağaza koşullarını karşılaştırın, doğrulanmış kampanyaları görün, mağazanın kendi sitesinde alışveriş yapın.',
   icons: [
     { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
@@ -64,7 +65,7 @@ writeFileSync(join(PUB, 'manifest.webmanifest'), JSON.stringify({
 }, null, 1));
 
 // 5) Service worker: sürümlü ve ad alanlı önbellek; API/hesap/yönetim asla önbelleğe alınmaz.
-const precache = [...readdirSync(ASSETS).filter((f) => !f.startsWith('admin-')).map((f) => `/assets/${f}`), '/fonts/inter-latin-wght-normal.woff2', '/fonts/inter-latin-ext-wght-normal.woff2', '/icons/icon-192.png', '/icons/favicon-32.png', '/manifest.webmanifest'];
+const precache = [...readdirSync(ASSETS).filter((f) => !f.startsWith('admin-')).map((f) => `/assets/${f}`), '/fonts/inter-latin-wght-normal.woff2', '/fonts/inter-latin-ext-wght-normal.woff2', '/fonts/plus-jakarta-sans-latin-wght-normal.woff2', '/fonts/plus-jakarta-sans-latin-ext-wght-normal.woff2', '/icons/icon-192.png', '/icons/favicon-32.png', '/manifest.webmanifest'];
 const version = hash(JSON.stringify(manifest) + readFileSync(join(ROOT, 'package.json'), 'utf8')).slice(0, 10);
 writeFileSync(join(PUB, 'sw.js'), swSource(version, precache));
 

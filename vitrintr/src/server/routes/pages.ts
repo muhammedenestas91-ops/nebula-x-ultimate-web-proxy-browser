@@ -6,7 +6,7 @@ import { icon } from '../../shared/icons.gen.ts';
 import { loadCatalog, storeGoneStatus } from '../repo/catalog.ts';
 import { listFavorites, listStoreReviews } from '../repo/public.ts';
 import { layout, type PageOpts } from '../views/layout.ts';
-import { breadcrumbs, categoryName, codeBox, conditionChips, dealCard, dealKindLabel, discountLabel, emptyState, endsLabel, factDetail, feedbackBlock, monogram, outLink, storeCard } from '../views/components.ts';
+import { breadcrumbs, categoryIcon, categoryName, codeBox, conditionChips, dealCard, dealKindLabel, discountLabel, emptyState, endsLabel, factDetail, feedbackBlock, monogram, outLink, storeCard } from '../views/components.ts';
 import { COMPARE_FIELDS, COMPARE_MAX, compareRows, filterStores, sanitizeCompareIds, searchStores, suggestSpelling, type CatalogPayload, type PublicStore, type StoreFilters } from '../../shared/catalog.ts';
 import { FACT_LABELS, PAYMENT_CODES, factState, formatFactValue, paymentLabel } from '../../shared/facts.ts';
 import { buildSearchUrl, EXTERNAL_SEARCH_ENGINES } from '../../shared/urls.ts';
@@ -29,29 +29,36 @@ export function registerPages(app: FastifyInstance) {
     const c = cat(req);
     const dc = dealsByStore(c);
     const catCounts = new Map(c.categories.map((x) => [x.id, c.stores.filter((s) => s.categories.includes(x.id)).length]));
+    const cats = c.categories.filter((x) => catCounts.get(x.id));
     const deals = c.deals.slice(0, 6);
     const storesById = new Map(c.stores.map((s) => [s.id, s]));
     const body = `
 <section class="hero" aria-labelledby="heroTitle">
-  <h1 id="heroTitle">${L === 'tr' ? 'Hangi mağaza sana uygun? Koşulları kaynağıyla karşılaştır.' : 'Which store suits you? Compare conditions with sources.'}</h1>
+  ${c.stores.length ? `<p class="hero__pill">${icon('sparkles')}${esc(storeCount(L, c.stores.length))} · ${cats.length} ${L === 'tr' ? 'kategori' : 'categories'}</p>` : ''}
+  <h1 id="heroTitle">${L === 'tr' ? 'Aradığın ürünü satan doğru mağazayı bul.' : 'Find the right store for what you want.'}</h1>
+  <p class="hero__lead">${L === 'tr' ? 'Mağazaları kategorilere göre keşfet; kargo, iade ve ödeme koşullarını kaynağıyla karşılaştır, sonra mağazaya git.' : 'Explore stores by category, compare shipping, returns and payment conditions with their sources, then visit the store.'}</p>
   ${searchForm(L, '', 'heroSearch')}
-  <p class="hero__examples"><span class="muted">${esc(t(L, 'search_examples'))}</span> ${['kulaklık', 'spor ayakkabı', 'kitap'].map((q) => `<a href="/ara?q=${encodeURIComponent(q)}">${esc(q)}</a>`).join(' ')}</p>
+  <ul class="hero__examples" aria-label="${esc(t(L, 'search_examples'))}">${['Televizyon', 'Koltuk Takımı', 'Telefon', 'Laptop', 'Spor Ayakkabı', 'Parfüm', 'Kahve Makinesi', 'Kedi Maması'].map((q) => `<li><a class="chip" href="/ara?q=${encodeURIComponent(q)}">${esc(q)}</a></li>`).join('')}</ul>
 </section>
 ${c.stores.length === 0 ? emptyState(L === 'tr' ? 'Henüz yayında mağaza yok' : 'No stores published yet', esc(t(L, 'empty_catalog'))) : ''}
-<section class="section" aria-labelledby="catTitle" ${c.stores.length ? '' : 'hidden'}>
-  <h2 id="catTitle">${esc(t(L, 'categories'))}</h2>
-  <ul class="catgrid">${c.categories.filter((x) => catCounts.get(x.id)).map((x) => `<li><a href="/kategori/${esc(x.id)}" class="catlink"><span>${esc(x.name[L])}</span><span class="muted">${esc(storeCount(L, catCounts.get(x.id) ?? 0))}</span></a></li>`).join('')}</ul>
-</section>
 <section class="section" id="recentSection" hidden aria-labelledby="recentTitle">
-  <div class="section__head"><h2 id="recentTitle">${esc(t(L, 'recent'))}</h2><button type="button" class="btn btn--ghost btn--sm" id="recentClear">${esc(t(L, 'recent_clear'))}</button><button type="button" class="btn btn--ghost btn--sm" id="recentToggle">${esc(t(L, 'recent_off'))}</button></div>
+  <div class="section__head"><h2 id="recentTitle" class="with-icon">${icon('history')}${esc(t(L, 'recent'))}</h2><span class="section__tools"><button type="button" class="linkbtn linkbtn--muted" id="recentClear">${esc(t(L, 'recent_clear'))}</button><button type="button" class="linkbtn linkbtn--muted" id="recentToggle">${esc(t(L, 'recent_off'))}</button></span></div>
   <ul class="recent" id="recentList"></ul>
 </section>
 ${deals.length ? `<section class="section" aria-labelledby="dealsTitle">
-  <div class="section__head"><h2 id="dealsTitle">${esc(t(L, 'valid_deals'))}</h2><a href="/firsatlar" class="more">${L === 'tr' ? 'Tüm fırsatlar' : 'All deals'} (${c.deals.length})${icon('chevron-right')}</a></div>
+  <div class="section__head"><h2 id="dealsTitle" class="with-icon">${icon('ticket-percent')}${L === 'tr' ? 'Güncel kampanya ve kuponlar' : 'Current deals and coupons'}</h2><a href="/firsatlar" class="more">${L === 'tr' ? 'Tüm fırsatlar' : 'All deals'} (${c.deals.length})${icon('chevron-right')}</a></div>
+  <p class="section__sub">${L === 'tr' ? 'Kodu tek dokunuşla kopyala, koşulunu oku, çalışıp çalışmadığını bildir.' : 'Copy the code, read its terms and report whether it worked.'}</p>
   <div class="dealgrid">${deals.map((d) => dealCard(d, storesById.get(d.storeId), req.ctx.now, L)).join('')}</div>
 </section>` : ''}
-${c.stores.length ? `<section class="section" aria-labelledby="storesTitle">
-  <div class="section__head"><h2 id="storesTitle">${esc(t(L, 'stores'))}</h2><span class="muted">${esc(storeCount(L, c.stores.length))} · ${L === 'tr' ? 'alfabetik' : 'alphabetical'}</span></div>
+${c.stores.length ? `<section class="section" id="kategoriler" aria-labelledby="catTitle">
+  <h2 id="catTitle">${L === 'tr' ? 'Alışveriş kategorileri' : 'Shopping categories'}</h2>
+  <p class="section__sub">${L === 'tr' ? 'İhtiyacına göre kategori seç, ilgili mağazaları listele.' : 'Pick a category to list its stores.'}</p>
+  <ul class="catgrid">${cats.map((x) => `<li><a href="/kategori/${esc(x.id)}" class="catcard cover--${esc(x.id)}">${icon(categoryIcon(x.id))}<span class="catcard__name">${esc(x.name[L])}</span><span class="catcard__n">${esc(storeCount(L, catCounts.get(x.id) ?? 0))}</span></a></li>`).join('')}</ul>
+</section>
+<section class="section" aria-labelledby="storesTitle">
+  ${categoryTabs(L, cats, null)}
+  <div class="section__head section__head--stores"><h2 id="storesTitle">${L === 'tr' ? 'Tüm mağazalar' : 'All stores'} <span class="count">${c.stores.length}</span></h2>
+    <div class="toolbar"><a class="pill" href="/ara?firsatli=1">${icon('ticket-percent')}${esc(t(L, 'with_deals'))}</a><a class="pill" href="/ara#filtersPanel">${icon('sliders-horizontal')}${esc(t(L, 'filters'))}</a><a class="pill" href="/favoriler">${icon('heart')}${esc(t(L, 'nav_favorites'))}</a></div></div>
   <div class="storegrid">${c.stores.map((s) => storeCard(s, c.categories, req.ctx.now, L, dc.get(s.id) ?? 0)).join('')}</div>
 </section>` : ''}`;
     return html(reply, req, {
@@ -73,8 +80,9 @@ ${c.stores.length ? `<section class="section" aria-labelledby="storesTitle">
     if (req.ctx.user) f.favoriteIds = listFavorites(db, req.ctx.user.id);
     const { hits, usedFuzzy } = searchStores(c.stores, c.categories, query);
     const searched = hits.map((h) => h.store);
-    const { items, excludedUnknown } = filterStores(searched, f, req.ctx.now);
     const dc = dealsByStore(c);
+    f.dealStoreIds = [...dc.keys()];
+    const { items, excludedUnknown } = filterStores(searched, f, req.ctx.now);
     const spelling = !items.length && query ? suggestSpelling(c.stores, query) : null;
     const filterCount = activeFilterCount(f);
     const base = new URLSearchParams([['q', query], ...filtersToQuery(f)]);
@@ -112,12 +120,14 @@ ${breadcrumbs([{ href: '/', label: t(L, 'nav_explore') }, { label: query ? `“$
     const f = { ...parseFilters(q), category: id } as StoreFilters;
     if (req.ctx.user) f.favoriteIds = listFavorites(db, req.ctx.user.id);
     const inCat = c.stores.filter((s) => s.categories.includes(id));
-    const { items, excludedUnknown } = filterStores(inCat, f, req.ctx.now);
     const dc = dealsByStore(c);
+    f.dealStoreIds = [...dc.keys()];
+    const { items, excludedUnknown } = filterStores(inCat, f, req.ctx.now);
     const base = new URLSearchParams(filtersToQuery({ ...f, category: null }));
     const filterCount = activeFilterCount({ ...f, category: null });
     const body = `
 ${breadcrumbs([{ href: '/', label: t(L, 'nav_explore') }, { label: category.name[L] }], L)}
+${categoryTabs(L, c.categories.filter((x) => c.stores.some((s) => s.categories.includes(x.id))), id)}
 <div class="results-layout">
   ${filtersPanel(L, c, f, '', items.length, `/kategori/${id}`)}
   <div class="results">
@@ -132,7 +142,7 @@ ${breadcrumbs([{ href: '/', label: t(L, 'nav_explore') }, { label: category.name
     return html(reply, req, {
       title: `${category.name[L]} — ${L === 'tr' ? 'online mağazalar' : 'online stores'} | VitrinTR`,
       description: L === 'tr' ? `${category.name.tr} kategorisindeki ${inCat.length} online mağazanın kargo, iade ve ödeme koşulları.` : `Shipping, returns and payment conditions of ${inCat.length} ${category.name.en} stores.`,
-      path: `/kategori/${id}${filtered ? `?${base}` : ''}`, noindex: filtered, body, active: 'explore', brandStores: items,
+      path: `/kategori/${id}${filtered ? `?${base}` : ''}`, noindex: filtered, body, active: 'categories', brandStores: items,
       jsonLd: [breadcrumbLd([{ name: 'VitrinTR', path: '/' }, { name: category.name[L], path: `/kategori/${id}` }])],
     });
   });
@@ -273,7 +283,7 @@ ${items.length ? `<div class="dealgrid" id="dealList">${items.map((d) => dealCar
     const disc = discountLabel(d, L);
     const body = `
 ${breadcrumbs([{ href: '/', label: t(L, 'nav_explore') }, { href: '/firsatlar', label: t(L, 'nav_deals') }, { label: d.title[L] }], L)}
-<article class="deal-detail deal-card" data-deal-id="${esc(d.id)}" data-ends-at="${esc(d.endsAt ?? '')}" data-review-due="${esc(d.reviewDue ?? '')}">
+<article class="deal-detail deal-card b-${esc(s.id)}" data-deal-id="${esc(d.id)}" data-ends-at="${esc(d.endsAt ?? '')}" data-review-due="${esc(d.reviewDue ?? '')}">
   <header class="deal-card__head">${monogram(s, 'lg')}<div><p class="eyebrow">${esc(dealKindLabel(d, L))} · <a href="/magaza/${esc(s.id)}">${esc(s.name)}</a></p><h1>${esc(d.title[L])}</h1></div>${disc ? `<span class="deal-card__disc">${esc(disc)}</span>` : ''}</header>
   <div class="deal-card__ends">${endsLabel(d, req.ctx.now, L)}</div>
   ${codeBox(d, L)}
@@ -349,11 +359,13 @@ ${stores.length < 2 ? `<div class="empty">${icon('scale')}<h2>${esc(t(L, 'compar
   app.get('/favoriler', async (req, reply) => {
     const L = req.ctx.lang;
     const c = cat(req);
-    const ids = req.ctx.user ? listFavorites(db, req.ctx.user.id) : [];
+    const guest = String((req.query as Record<string, string>).m ?? '').split(',').slice(0, 200);
+    const ids = req.ctx.user ? listFavorites(db, req.ctx.user.id) : [...new Set(guest)];
+    const dc = dealsByStore(c);
     const stores = ids.map((id) => c.stores.find((s) => s.id === id)).filter(Boolean) as PublicStore[];
     const body = `<h1>${esc(t(L, 'nav_favorites'))}</h1>
 <p class="muted">${req.ctx.user ? (L === 'tr' ? 'Favorileriniz hesabınızda saklanır.' : 'Favourites are stored in your account.') : (L === 'tr' ? 'Favorileriniz yalnızca bu cihazda saklanır. Giriş yaparsanız, onayınızla hesabınıza aktarılır.' : 'Favourites are stored on this device only. If you log in, they are merged into your account with your confirmation.')}</p>
-<div class="storegrid" id="favList" data-server="${req.ctx.user ? '1' : '0'}">${stores.map((s) => storeCard(s, c.categories, req.ctx.now, L)).join('')}</div>
+<div class="storegrid" id="favList" data-server="${req.ctx.user ? '1' : '0'}">${stores.map((s) => storeCard(s, c.categories, req.ctx.now, L, dc.get(s.id) ?? 0)).join('')}</div>
 <div id="favEmpty" ${stores.length || !req.ctx.user ? 'hidden' : ''}>${emptyState(L === 'tr' ? 'Henüz favori yok' : 'No favourites yet', L === 'tr' ? 'Mağaza kartlarındaki kalp düğmesiyle ekleyebilirsiniz.' : 'Use the heart button on store cards.')}</div>`;
     return html(reply, req, { title: `${t(L, 'nav_favorites')} | VitrinTR`, description: t(L, 'nav_favorites'), path: '/favoriler', noindex: true, body, active: 'favorites', brandStores: req.ctx.user ? stores : c.stores });
   });
@@ -460,6 +472,10 @@ ${u.role !== 'member' ? `<p><a class="btn btn--secondary btn--sm" href="/yonetim
 
 // ---------------- Yardımcı görünüm parçaları ----------------
 
+function categoryTabs(L: Lang, cats: CatalogPayload['categories'], active: string | null): string {
+  return `<nav class="cattabs" aria-label="${esc(t(L, 'categories'))}"><a href="/ara" ${active ? '' : 'aria-current="true"'}>${L === 'tr' ? 'Tüm mağazalar' : 'All stores'}</a>${cats.map((x) => `<a href="/kategori/${esc(x.id)}"${x.id === active ? ' aria-current="page"' : ''}>${esc(x.name[L])}</a>`).join('')}</nav>`;
+}
+
 function searchForm(L: Lang, value: string, id: string): string {
   return `<form class="search" role="search" action="/ara" method="get" data-search>
   <label for="${id}" class="sr-only">${esc(t(L, 'search_label'))}</label>
@@ -487,7 +503,8 @@ function filtersPanel(L: Lang, c: CatalogPayload, f: StoreFilters, query: string
       <label class="sub"><span class="sr-only">${esc(t(L, 'free_under'))} (TL)</span><input type="number" name="kargo-esik" min="1" max="100000" step="1" inputmode="numeric" value="${f.freeShippingMaxKurus ? f.freeShippingMaxKurus / 100 : ''}" placeholder="500"> TL</label></fieldset>
     <fieldset><legend>${esc(t(L, 'delivery_max'))}</legend><select name="teslimat" aria-label="${esc(t(L, 'delivery_max'))}"><option value="">${esc(t(L, 'free_any'))}</option>${[1, 2, 3, 5, 7].map((d) => `<option value="${d}"${f.maxDeliveryDays === d ? ' selected' : ''}>${L === 'tr' ? `${d} gün içinde` : `within ${d} days`}</option>`).join('')}</select>
       <label class="check"><input type="checkbox" name="ayni-gun" value="1"${f.sameDay ? ' checked' : ''}> ${esc(t(L, 'same_day'))}</label></fieldset>
-    <fieldset><label class="check"><input type="checkbox" name="favori" value="1"${f.favoritesOnly ? ' checked' : ''}> ${esc(t(L, 'favorites_only'))}</label></fieldset>
+    <fieldset><label class="check"><input type="checkbox" name="firsatli" value="1"${f.dealsOnly ? ' checked' : ''}> ${esc(t(L, 'with_deals'))}</label>
+      <label class="check"><input type="checkbox" name="favori" value="1"${f.favoritesOnly ? ' checked' : ''}> ${esc(t(L, 'favorites_only'))}</label></fieldset>
     <p class="muted small">${L === 'tr' ? 'Filtreler yalnızca güncel doğrulanmış bilgileri kullanır.' : 'Filters use current verified information only.'}</p>
     <div class="filters__foot"><a class="btn btn--ghost" href="${esc(action)}${query ? `?q=${encodeURIComponent(query)}` : ''}">${esc(t(L, 'clear'))}</a><button class="btn btn--primary" type="submit" data-apply-count>${esc(t(L, 'apply'))} (${count})</button></div>
   </form>
@@ -503,6 +520,7 @@ function activeChips(L: Lang, c: CatalogPayload, f: StoreFilters, base: URLSearc
   if (f.freeShipping === 'threshold_max') chips.push({ label: `${t(L, 'free_under')} ${formatKurus(f.freeShippingMaxKurus ?? 0, L)}`, remove: ['kargo', 'kargo-esik'] });
   if (f.maxDeliveryDays) chips.push({ label: L === 'tr' ? `≤ ${f.maxDeliveryDays} gün teslimat` : `≤ ${f.maxDeliveryDays} days delivery`, remove: ['teslimat'] });
   if (f.sameDay) chips.push({ label: t(L, 'same_day'), remove: ['ayni-gun'] });
+  if (f.dealsOnly) chips.push({ label: t(L, 'with_deals'), remove: ['firsatli'] });
   if (f.favoritesOnly) chips.push({ label: t(L, 'favorites_only'), remove: ['favori'] });
   if (!chips.length) return '';
   const hrefWithout = (rm: string[]) => {

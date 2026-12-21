@@ -5,7 +5,8 @@ import { join } from 'node:path';
 export const ICONS = ['search', 'store', 'ticket-percent', 'heart', 'user', 'scale', 'x', 'check', 'copy', 'external-link', 'info', 'shield-check',
   'triangle-alert', 'clock', 'truck', 'rotate-ccw', 'credit-card', 'wallet', 'sun', 'moon', 'languages', 'sliders-horizontal', 'chevron-right', 'star',
   'flag', 'plus', 'minus', 'trash-2', 'mail', 'wifi-off', 'refresh-cw', 'menu', 'arrow-left', 'calendar', 'tag', 'house', 'layout-grid', 'log-out',
-  'settings', 'inbox', 'users', 'chart-column', 'list', 'eye', 'eye-off', 'history', 'undo-2', 'badge-check', 'circle-help', 'calculator'];
+  'settings', 'inbox', 'users', 'chart-column', 'list', 'eye', 'eye-off', 'history', 'undo-2', 'badge-check', 'circle-help', 'calculator',
+  'compass', 'sparkles', 'shopping-bag', 'cpu', 'shirt', 'sofa', 'shopping-cart', 'flower-2', 'dumbbell', 'baby', 'book-open', 'footprints', 'hammer', 'paw-print'];
 
 const dir = join(process.cwd(), 'node_modules', 'lucide-static', 'icons');
 const version = JSON.parse(readFileSync(join(process.cwd(), 'node_modules', 'lucide-static', 'package.json'), 'utf8')).version;

@@ -159,6 +159,9 @@ export interface StoreFilters {
   sameDay?: boolean;
   favoritesOnly?: boolean;
   favoriteIds?: string[];
+  /** Yalnızca şu an geçerli kampanyası olan mağazalar (dealStoreIds ile). */
+  dealsOnly?: boolean;
+  dealStoreIds?: string[];
 }
 
 export interface FilterResult { items: PublicStore[]; excludedUnknown: number }
@@ -170,9 +173,11 @@ export interface FilterResult { items: PublicStore[]; excludedUnknown: number }
 export function filterStores(stores: PublicStore[], f: StoreFilters, nowIso: string): FilterResult {
   let excludedUnknown = 0;
   const fav = new Set(f.favoriteIds ?? []);
+  const withDeals = new Set(f.dealStoreIds ?? []);
   const items = stores.filter((s) => {
     if (f.category && !s.categories.includes(f.category)) return false;
     if (f.favoritesOnly && !fav.has(s.id)) return false;
+    if (f.dealsOnly && !withDeals.has(s.id)) return false;
     let unknown = false;
     if (f.payment?.length) {
       const p = usable(s.facts.payment_methods as PublicFact<'payment_methods'>, nowIso);

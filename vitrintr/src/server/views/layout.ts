@@ -13,7 +13,7 @@ export interface PageOpts {
   noindex?: boolean;
   body: string;
   jsonLd?: unknown[];
-  active?: 'explore' | 'deals' | 'favorites' | 'profile' | 'compare' | null;
+  active?: 'explore' | 'categories' | 'deals' | 'favorites' | 'profile' | 'compare' | null;
   brandStores?: PublicStore[];
   status?: number;
   admin?: boolean;
@@ -78,13 +78,14 @@ ${o.noindex ? '' : `<link rel="alternate" hreflang="tr" href="${esc(canonical)}"
 <meta property="og:url" content="${esc(canonical)}">
 <meta property="og:image" content="${esc(site.origin)}/icons/og-1200x630.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#C8102E" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#D12F3C" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#14161A" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icons/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <link rel="preload" href="/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/plus-jakarta-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${assetUrl('app.css')}">
 <script nonce="${ctx.cspNonce}">try{var t=localStorage.getItem('vt_theme');var d=t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=d?'dark':'light'}catch(e){}</script>
 ${brandStyles(o.brandStores, ctx.cspNonce)}
@@ -99,6 +100,7 @@ ${ctx.demo ? `<div class="demo-banner" role="note">${icon('triangle-alert')}<spa
     <a href="/" class="logo" aria-label="VitrinTR — ${esc(t(L, 'nav_explore'))}">${logoMark()}<span>Vitrin<b>TR</b></span></a>
     <nav class="topnav" aria-label="${L === 'tr' ? 'Ana menü' : 'Main menu'}">
       <a href="/"${o.active === 'explore' ? ' aria-current="page"' : ''}>${esc(t(L, 'nav_explore'))}</a>
+      <a href="/#kategoriler"${o.active === 'categories' ? ' aria-current="page"' : ''}>${esc(t(L, 'nav_categories'))}</a>
       <a href="/firsatlar"${o.active === 'deals' ? ' aria-current="page"' : ''}>${esc(t(L, 'nav_deals'))}</a>
       <a href="/karsilastir"${o.active === 'compare' ? ' aria-current="page"' : ''}>${esc(t(L, 'nav_compare'))}</a>
       <a href="/favoriler"${o.active === 'favorites' ? ' aria-current="page"' : ''}>${esc(t(L, 'nav_favorites'))}</a>
@@ -132,7 +134,8 @@ ${o.body}
   </div>
 </div>
 <nav class="bnav" aria-label="${L === 'tr' ? 'Alt gezinme' : 'Bottom navigation'}">
-  ${navItem('explore', '/', 'house', t(L, 'nav_explore'))}
+  ${navItem('explore', '/', 'compass', t(L, 'nav_explore'))}
+  ${navItem('categories', '/#kategoriler', 'layout-grid', t(L, 'nav_categories'))}
   ${navItem('deals', '/firsatlar', 'ticket-percent', t(L, 'nav_deals'))}
   ${navItem('favorites', '/favoriler', 'heart', t(L, 'nav_favorites'))}
   ${navItem('profile', '/hesap', 'user', t(L, 'nav_profile'))}
