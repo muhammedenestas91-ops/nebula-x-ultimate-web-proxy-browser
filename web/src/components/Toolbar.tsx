@@ -28,6 +28,12 @@ export function modeMenuItems(tab: Tab): MenuItem[] {
   }));
   items.push({ separator: true, label: "" });
   items.push({ label: tr("Remote engine (Remote Browser mode only)"), disabled: true });
+  if (!engines.some((x) => x.available)) {
+    // One honest line instead of four greyed-out engines.
+    const off = engines.some((x) => /disabled by configuration/i.test(x.reason ?? ""));
+    items.push({ label: off ? tr("Turned off on this server (not enough memory on the current plan)") : tr("No browser is installed on this server"), icon: <Cpu size={13} />, disabled: true });
+    return items;
+  }
   for (const e of [{ id: "auto", available: engines.some((x) => x.available) }, ...engines] as { id: EngineChoice; available: boolean; reason?: string }[]) {
     items.push({ label: `${e.id === "auto" ? tr("Automatic") : e.id[0].toUpperCase() + e.id.slice(1)}${e.available ? "" : ` — ${tr("not installed on server")}`}`, icon: <Cpu size={13} />, checked: tab.engine === e.id, disabled: !e.available, onClick: () => setTabEngine(tab.id, e.id) });
   }

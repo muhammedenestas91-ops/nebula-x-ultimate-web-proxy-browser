@@ -227,6 +227,8 @@ export const TR: Record<string, string> = {
   "Not connected to the NEBULA X server": "NEBULA X sunucusuna bağlı değil",
   "not installed": "kurulu değil",
   "not installed on server": "sunucuda kurulu değil",
+  "Turned off on this server (not enough memory on the current plan)": "Bu sunucuda kapalı (mevcut planın belleği yetmiyor)",
+  "No browser is installed on this server": "Bu sunucuda kurulu tarayıcı yok",
   "Not secure (HTTP)": "Güvenli değil (HTTP)",
   "Not secure: this page uses HTTP. Don't enter passwords or payment details.": "Güvenli değil: bu sayfa HTTP kullanıyor. Şifre veya ödeme bilgisi girmeyin.",
   "Not shown in incognito.": "Gizli modda gösterilmez.",
