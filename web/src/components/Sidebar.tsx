@@ -1,4 +1,5 @@
 import { Bookmark, Download, Gauge, History, Home, Layers, Search, Settings, Shield, X } from "lucide-react";
+import { Logo } from "./ui/Logo.tsx";
 import { patchUI, useStore, type SidebarSection } from "../lib/store.ts";
 import { BookmarksPanel, DownloadsPanel, HistoryPanel, HomePanel, SearchPanel, TabsPanel } from "./panels/Lists.tsx";
 import { PerformancePanel } from "./panels/Performance.tsx";
@@ -40,6 +41,7 @@ export function Sidebar() {
   return (
     <div className="hidden h-full md:flex">
       <nav aria-label={tr("Sidebar")} className="flex w-12 flex-col items-center gap-1 border-r border-line bg-surface/60 py-2">
+        <Logo tile size={30} title="NEBULA X" className="mb-2 mt-0.5 shrink-0" />
         {SECTIONS.map((s) => (
           <button
             key={s.id} title={tr(s.label)} aria-label={tr(s.label)} data-testid={`sidebar-${s.id}`}

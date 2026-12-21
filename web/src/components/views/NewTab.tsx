@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Logo } from "../ui/Logo.tsx";
 import { flushSync } from "react-dom";
 import { motion } from "motion/react";
 import { Check, Cpu, EyeOff, Palette, Pencil, Plus, Settings2, ShieldAlert, Sparkles, WandSparkles, X, Zap } from "lucide-react";
@@ -73,26 +74,19 @@ function ChangeButton({ elegant }: { elegant: boolean }) {
   );
 }
 
-/** Thin-line mark for the elegant style: an eight-point star inside a ring. */
+/** Thin-line version of the NEBULA X logo for the elegant style. */
 function Mark() {
-  return (
-    <svg aria-hidden viewBox="0 0 64 64" className="h-14 w-14 text-fg/90" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round">
-      <circle cx="32" cy="32" r="27" opacity=".45" />
-      <path d="M32 6 L36 28 L58 32 L36 36 L32 58 L28 36 L6 32 L28 28 Z" />
-      <path d="M32 18 L34 30 L46 32 L34 34 L32 46 L30 34 L18 32 L30 30 Z" opacity=".55" />
-      <circle cx="32" cy="32" r="2.2" fill="currentColor" stroke="none" />
-    </svg>
-  );
+  return <Logo line className="h-16 w-16 text-fg/90" />;
 }
 
-/** Animated emblem: a spinning gradient ring around the "X" mark. */
+/** Animated emblem: a spinning gradient ring around the NEBULA X logo. */
 function Emblem() {
   return (
     <div className="relative grid h-20 w-20 place-items-center sm:h-24 sm:w-24" aria-hidden>
       <div className="nx-ring absolute inset-0 rounded-full" />
       <div className="nx-ring-dash absolute inset-2.5 rounded-full" />
       <div className="absolute inset-5 rounded-full bg-primary/25 blur-xl" />
-      <span className="nx-glow-text relative font-display text-3xl font-black text-gradient sm:text-4xl">X</span>
+      <Logo className="relative h-[3.75rem] w-[3.75rem] drop-shadow-[0_0_12px_var(--nx-primary)] sm:h-[4.5rem] sm:w-[4.5rem]" />
     </div>
   );
 }
@@ -293,7 +287,7 @@ function ElegantNewTab({ tab }: { tab: Tab }) {
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_80%_at_45%_60%,#122030,#06080c_70%)]">
         <Water still={still} paused={covered} />
       </div>
-      <div className="absolute left-4 top-3 z-10 select-none sm:left-6 sm:top-4"><span className="nx-serif text-[2rem] italic leading-none text-fg">Nebula</span></div>
+      <div className="absolute left-4 top-3 z-10 select-none sm:left-6 sm:top-4"><span className="flex items-center gap-2"><Logo line className="h-7 w-7 text-fg/85" /><span className="nx-serif text-[2rem] italic leading-none text-fg">Nebula</span></span></div>
       <ChangeButton elegant />
       <div className="absolute inset-0 overflow-y-auto">
         <div className="relative mx-auto flex min-h-full max-w-3xl flex-col items-center gap-6 px-5 pb-24 pt-[16vh] sm:pt-[20vh]">

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Logo } from "./ui/Logo.tsx";
 import { AnimatePresence, motion } from "motion/react";
 import { AlertTriangle, Info, KeyRound, MapPin, Mic, Monitor, Bell, Video, XCircle } from "lucide-react";
 import { api } from "../lib/api.ts";
@@ -94,6 +95,7 @@ export function Login({ onDone }: { onDone(): void }) {
   return (
     <div className="starfield grid h-full place-items-center p-4">
       <form onSubmit={submit} className="glass neon-border w-full max-w-sm rounded-2xl p-6" data-testid="login">
+        <Logo tile size={56} className="mb-3" />
         <h1 className="text-gradient mb-1 text-2xl font-black tracking-widest">NEBULA X</h1>
         <p className="mb-4 text-sm text-muted">{tr("This instance is password protected.")}</p>
         <label className="mb-3 flex items-center gap-2 rounded-xl border border-line bg-black/30 px-3 py-2">
