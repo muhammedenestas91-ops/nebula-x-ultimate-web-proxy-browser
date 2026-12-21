@@ -20,6 +20,8 @@ bookmarks with a bookmarks bar, history, downloads manager; "Open on phone" QR c
 permissions; incognito; privacy center and performance monitor; installable app (PWA, Android APK); a phone layout
 with bottom bar, tab overview and menu sheet; Turkish and English UI; themes; touch games for 1–4 players.
 
+What changed in each release: [CHANGELOG.md](CHANGELOG.md).
+
 > The engine selector (Chromium / Firefox / WebKit / Automatic) applies **only in Remote Browser mode**. Fast and Compatibility modes always run in your own browser's engine; NEBULA X cannot change that.
 
 ---
@@ -166,8 +168,11 @@ every 24 hours. In Fast mode, a matching request is answered by NEBULA X before 
 script gets an empty script, a blocked frame an empty page), and ad slots are hidden with the lists' element-hiding
 rules. The toolbar shield shows how many requests were blocked on the current site; the Privacy center switches the
 blocker off entirely or for single sites, and holds **My rules** (your own rules, same syntax) and the **element
-picker** ("Hide an element on this page…": click something and it stays hidden on that site). Measured on the build machine: about 234,000 network and 15,600 hiding
-rules, ~0.3 s to load, ~20 µs per request check, about 60 MB more server memory.
+picker** ("Hide an element on this page…": click something and it stays hidden on that site). Measured on the build
+machine with the real lists (2.0): about 234,000 network and 15,600 hiding rules, ~0.3 s to load, ~20 µs per request
+check, 17 MB retained heap, and server memory after 45 s idle 152 MB with the blocker vs 135 MB without it.
+Host lists are packed into sorted strings, and patterns are matched by a linear glob matcher (no regular
+expressions), so no rule and no URL can make matching slow.
 
 Not supported (these rules are skipped rather than guessed at): regular-expression rules, scriptlets (`#%#`), extended
 CSS (`#?#`, `#$#`) and options that rewrite requests (`removeparam`, `csp`, `replace`, ...). In Compatibility mode the

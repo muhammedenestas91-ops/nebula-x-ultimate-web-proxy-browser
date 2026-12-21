@@ -1,0 +1,48 @@
+# Changelog
+
+All numbers below were measured for this release; how is noted next to each.
+
+## 2.0.0 — 2026-12-21
+
+### New
+- **Built-in ad and tracker blocker** with AdGuard's filter lists (Base, Turkish, DNS filter), refreshed daily.
+  Switch it off completely (Settings → Privacy) or for one site, hide any element with the element picker, write
+  your own rules (Privacy center → My rules). Blocked counts on the toolbar shield and the New Tab page.
+  Compatibility mode: host-level blocking of ad and tracker servers.
+- **Reading mode** (F9): text size, light / sepia / dark colours, read aloud.
+- **Dark colours per site**, **print** (Ctrl+P), **picture-in-picture** button on videos.
+- **Sound indicator** on tabs, one click to mute.
+- **Open on phone**: QR code for the current page.
+- **Zoom remembered per site**, **bookmarks bar** (Ctrl+Shift+B), **Ctrl+1…9** to switch tabs.
+- **Games**: StarWing, Memory, XOX, Neon Duel (2 players), Reflex Arena (up to 4 players), all touch-friendly.
+- **Settings → About** with the version and this list; a one-time "what's new" note on the New Tab page.
+- Android app 2.0 (versionCode 2): installs over 1.0, same signature.
+
+### Faster and lighter
+- Rarely used parts (games, settings, privacy and performance panels, QR dialog, Remote Browser view) load on
+  demand and are prefetched a few seconds after start-up. Start-up script 644 KB → 564 KB (brotli 175 KB → 156 KB).
+- The app asks for its session while its code is still downloading.
+- New Tab usable (median of 5–7 cold loads, local production build, 150 ms latency and 10 Mbit/s emulated):
+  desktop 1052–1071 ms → 884–913 ms; Pixel 7 profile with 4× CPU slowdown 1362–1455 ms → 1260–1278 ms.
+- Ad blocker memory with the real lists: retained heap 37.6 MB → 17.2 MB; server memory after 45 s idle
+  176–179 MB → 152 MB (135 MB with the blocker off). Same decisions as before on 163 344 sampled requests.
+
+### Security and fixes (from a full code review)
+- Filter patterns are matched without regular expressions: one crafted rule (`*a*a*a*a*b`) used to take 15 s on a
+  100-character URL and block the server for everyone; now under 2 ms on an 8 KB URL.
+- The shared cache only stores and serves responses to requests that carried no cookies of the session.
+- Pages can no longer: open tabs or trigger shortcuts from a background tab, open more than 5 tabs per 10 s, fake
+  element-picker results, ask for permissions in another site's name, put another site's address into the
+  history, skip camera / microphone / location prompts through the prototypes, or set cookies of other sites.
+- Compatibility-mode tunnels check the resolved address with the same private-network rules as Fast mode.
+- Stuck de-duplicated requests, unbounded inline-style buffers, cut-off large CSS files, unbounded own-rule
+  memory and WebSocket queues are fixed or capped.
+- Shortcuts no longer take keys from text fields; title changes keep the tab's sound and reading state; dark
+  colours no longer show pictures as negatives; history keeps forward pages when the mode changes; "Delete
+  everything" cannot be written back; a part that fails to load shows a reload button instead of a blank page.
+
+## 1.0.0 — 2026-12-20
+
+First release: Fast proxy, Compatibility (Scramjet + Wisp) and Remote Browser engines with Automatic mode, the full
+browser interface (tabs, groups, bookmarks, history, downloads, privacy center, performance monitor), Turkish and
+English UI, themes, phone layout, PWA and Android app.
