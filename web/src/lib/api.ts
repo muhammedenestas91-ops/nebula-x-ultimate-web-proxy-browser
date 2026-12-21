@@ -2,6 +2,10 @@ import type { Bootstrap } from "./store.ts";
 
 async function req<T>(path: string, init: RequestInit = {}): Promise<T> {
   const r = await fetch(path, { ...init, credentials: "same-origin", headers: { "x-nebula-client": "1", ...(init.body ? { "content-type": "application/json" } : {}), ...(init.headers ?? {}) } });
+  return parse<T>(r);
+}
+
+async function parse<T>(r: Response): Promise<T> {
   if (!r.ok) {
     let msg = `${r.status}`;
     try { const j = await r.json(); msg = j.message ?? j.error ?? msg; } catch { /* ignore */ }
@@ -11,7 +15,13 @@ async function req<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 export const api = {
-  bootstrap: () => req<Bootstrap>("/api/bootstrap"),
+  bootstrap: () => {
+    // index.html starts this request before the app code has loaded; use that answer the first time only.
+    const w = window as Window & { __nxBoot?: Promise<Response> };
+    const early = w.__nxBoot;
+    w.__nxBoot = undefined;
+    return early ? early.then((r) => parse<Bootstrap>(r)) : req<Bootstrap>("/api/bootstrap");
+  },
   login: (password: string) => req<{ ok: boolean }>("/api/login", { method: "POST", body: JSON.stringify({ password }) }),
   lang: (lang: "tr" | "en") => req<{ ok: true }>("/api/lang", { method: "POST", body: JSON.stringify({ lang }) }),
   incognito: () => req<{ cap: string }>("/api/context/incognito", { method: "POST" }),

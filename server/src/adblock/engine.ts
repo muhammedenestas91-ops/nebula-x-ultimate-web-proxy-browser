@@ -101,6 +101,78 @@ function hostSuffixes(host: string): string[] {
   return out;
 }
 
+/** Calls fn for each line of text, one at a time (no array of every line: lists have 200 000+ lines). */
+function eachLine(text: string, fn: (line: string) => void): void {
+  let i = 0;
+  while (i < text.length) {
+    let j = text.indexOf("\n", i);
+    if (j < 0) j = text.length;
+    fn(text.slice(i, j));
+    i = j + 1;
+  }
+}
+
+/**
+ * A copy of a string that does not keep the filter-list text alive: V8 stores substrings as slices of their parent,
+ * so one kept selector would otherwise hold the whole multi-megabyte list in memory.
+ */
+function own(s: string): string {
+  return s.length < 13 ? s : (JSON.parse(JSON.stringify(s)) as string);
+}
+
+/**
+ * A set of host names packed into one sorted string and looked up by binary search: far less memory than a Set of
+ * 200 000 separate strings. Hosts are added in bulk and sorted once (seal), before the first lookup.
+ */
+class HostSet {
+  private pending: string[] = [];
+  private packed = "";
+  private offs = new Uint32Array(1);
+
+  add(host: string): void { this.pending.push(host); }
+
+  get size(): number { this.seal(); return this.offs.length - 1; }
+
+  seal(): void {
+    if (!this.pending.length) return;
+    const all = this.pending;
+    for (let i = 0; i + 1 < this.offs.length; i++) all.push(this.packed.slice(this.offs[i], this.offs[i + 1]));
+    all.sort();
+    const uniq: string[] = [];
+    for (const h of all) if (h !== uniq[uniq.length - 1]) uniq.push(h);
+    const offs = new Uint32Array(uniq.length + 1);
+    let o = 0;
+    for (let i = 0; i < uniq.length; i++) { offs[i] = o; o += uniq[i].length; }
+    offs[uniq.length] = o;
+    this.packed = uniq.join("");
+    this.offs = offs;
+    this.pending = [];
+  }
+
+  has(host: string): boolean {
+    this.seal();
+    let lo = 0, hi = this.offs.length - 2;
+    while (lo <= hi) {
+      const mid = (lo + hi) >>> 1;
+      const c = this.compare(host, mid);
+      if (c === 0) return true;
+      if (c < 0) hi = mid - 1; else lo = mid + 1;
+    }
+    return false;
+  }
+
+  /** Same order as Array.prototype.sort (UTF-16 code units), without allocating a substring. */
+  private compare(host: string, i: number): number {
+    const start = this.offs[i], len = this.offs[i + 1] - start;
+    const m = Math.min(host.length, len);
+    for (let k = 0; k < m; k++) {
+      const d = host.charCodeAt(k) - this.packed.charCodeAt(start + k);
+      if (d) return d;
+    }
+    return host.length - len;
+  }
+}
+
 const UNSUPPORTED_SELECTOR = /:(?:has-text|-abp-|contains|matches-css|xpath|upward|remove|style|min-text-length|matches-attr|matches-property|nth-ancestor|watch-attr|if|if-not)\b|^\+js|\{/;
 
 export class FilterEngine {
@@ -108,39 +180,45 @@ export class FilterEngine {
   private byToken = new Map<string, NetRule[]>();
   private generic: NetRule[] = [];
   /** Hosts from DNS-style lists: blocked only as third-party requests, so a site's own pages keep working. */
-  private dnsHosts = new Set<string>();
-  private dnsExcept = new Set<string>();
-  /** Plain `||host^` rules without options (and their plain exceptions): usable where only the host is known. */
-  private pureHosts = new Set<string>();
-  private pureExcept = new Set<string>();
+  private dnsHosts = new HostSet();
+  private dnsExcept = new HostSet();
+  /**
+   * Plain `||host^` rules without options and their plain `@@` exceptions: they block (or allow) every request to
+   * that host except the page itself. Kept only here, not as rule objects; also used where only the host is known.
+   */
+  private pureHosts = new HostSet();
+  private pureExcept = new HostSet();
+  private netCount = 0;
   private genericHide = new Set<string>();
   private genericHideExcept = new Set<string>();
   private siteHide = new Map<string, Set<string>>();
   private siteHideExcept = new Map<string, Set<string>>();
-  networkRules = 0;
   cosmeticRules = 0;
   private genericCssCache: string | null = null;
 
   /** A DNS-style list (AdGuard DNS filter): only plain `||host^` rules and their `@@` exceptions are used. */
   addHosts(text: string): void {
-    for (const raw of text.split(/\r?\n/)) {
-      const m = /^(@@)?\|\|([a-z0-9.-]+\.[a-z0-9-]+)\^(\$important)?\s*$/.exec(raw.trim().toLowerCase());
-      if (!m) continue;
-      (m[1] ? this.dnsExcept : this.dnsHosts).add(m[2]);
-    }
-    this.networkRules = this.byHostCount() + this.dnsHosts.size;
+    const re = /^(@@)?\|\|([a-z0-9.-]+\.[a-z0-9-]+)\^(\$important)?\s*$/;
+    eachLine(text, (raw) => {
+      const m = re.exec(raw.trim().toLowerCase());
+      if (m) (m[1] ? this.dnsExcept : this.dnsHosts).add(m[2]);
+    });
+    this.dnsHosts.seal();
+    this.dnsExcept.seal();
   }
 
-  private byHostCount(): number { let n = 0; for (const l of this.byHost.values()) n += l.length; return n + [...this.byToken.values()].reduce((a, l) => a + l.length, 0) + this.generic.length; }
+  get networkRules(): number { return this.netCount + this.dnsHosts.size; }
 
   add(text: string): void {
-    for (const raw of text.split(/\r?\n/)) {
+    eachLine(text, (raw) => {
       const line = raw.trim();
-      if (!line || line.startsWith("!") || line.startsWith("[")) continue;
-      if (this.addCosmetic(line)) continue;
-      if (line.startsWith("#")) continue;
+      if (!line || line.startsWith("!") || line.startsWith("[")) return;
+      if (this.addCosmetic(line)) return;
+      if (line.startsWith("#")) return;
       this.addNetwork(line);
-    }
+    });
+    this.pureHosts.seal();
+    this.pureExcept.seal();
     this.genericCssCache = null;
   }
 
@@ -149,10 +227,10 @@ export class FilterEngine {
     if (!m) return false;
     const [, domainsPart, sep, body] = m;
     if (sep !== "##" && sep !== "#@#") return true; // extended CSS, scriptlets and HTML filtering: not supported
-    const sel = body.trim();
+    const sel = own(body.trim());
     if (!sel || UNSUPPORTED_SELECTOR.test(sel)) return true;
     const except = sep === "#@#";
-    const domains = domainsPart ? domainsPart.split(",").map((d) => d.trim().toLowerCase()).filter(Boolean) : [];
+    const domains = domainsPart ? domainsPart.split(",").map((d) => own(d.trim().toLowerCase())).filter(Boolean) : [];
     const positive = domains.filter((d) => !d.startsWith("~"));
     if (!domains.length) {
       (except ? this.genericHideExcept : this.genericHide).add(sel);
@@ -189,8 +267,8 @@ export class FilterEngine {
         else if (name === "important") rule.important = true;
         else if (name === "domain" && value) {
           for (const d of value.toLowerCase().split("|")) {
-            if (d.startsWith("~")) (rule.notDomains ??= []).push(d.slice(1));
-            else (rule.domains ??= []).push(d);
+            if (d.startsWith("~")) (rule.notDomains ??= []).push(own(d.slice(1)));
+            else (rule.domains ??= []).push(own(d));
           }
         } else if (TYPES.has(type)) {
           if (neg) (rule.notTypes ??= new Set()).add(type); else (rule.types ??= new Set()).add(type);
@@ -205,10 +283,14 @@ export class FilterEngine {
     if (rule.redirect && rule.types && !rule.types.has("script")) rule.redirect = false;
     const lower = p.toLowerCase();
     const pure = /^\|\|([a-z0-9.-]+)\^?$/.exec(lower);
-    if (pure && !opts) (exception ? this.pureExcept : this.pureHosts).add(pure[1].replace(/\.$/, ""));
+    if (pure && !opts) {
+      (exception ? this.pureExcept : this.pureHosts).add(pure[1].replace(/\.$/, ""));
+      this.netCount++;
+      return;
+    }
     const hostM = /^\|\|([a-z0-9.-]+)(.*)$/.exec(lower);
     if (hostM && hostM[1].includes(".") && !rule.page) {
-      const host = hostM[1].replace(/\.$/, "");
+      const host = own(hostM[1].replace(/\.$/, ""));
       const rest = hostM[2];
       rule.host = host;
       if (rest === "" || rest === "^" || rest === "^|") rule.re = null;
@@ -222,10 +304,10 @@ export class FilterEngine {
           : patternToRegExp(lower);
       } catch { return; }
       const tok = lower.startsWith("||") ? bestToken("|" + lower.slice(2)) : bestToken(lower);
-      if (tok) { const l = this.byToken.get(tok); if (l) l.push(rule); else this.byToken.set(tok, [rule]); }
+      if (tok) { const l = this.byToken.get(tok); if (l) l.push(rule); else this.byToken.set(own(tok), [rule]); }
       else this.generic.push(rule);
     }
-    this.networkRules++;
+    this.netCount++;
   }
 
   private applies(r: NetRule, req: MatchRequest, reqHost: string, third: boolean, urlLower: string, hostIdx: number): boolean {
@@ -245,8 +327,8 @@ export class FilterEngine {
     return r.re!.test(urlLower);
   }
 
-  private candidates(urlLower: string, host: string, fn: (r: NetRule, hostRule: boolean) => boolean): void {
-    for (const h of hostSuffixes(host)) {
+  private candidates(urlLower: string, host: string, fn: (r: NetRule, hostRule: boolean) => boolean, suffixes = hostSuffixes(host)): void {
+    for (const h of suffixes) {
       const l = this.byHost.get(h);
       if (l) for (const r of l) if (fn(r, true)) return;
     }
@@ -269,6 +351,7 @@ export class FilterEngine {
     const hostIdx = urlLower.indexOf(host);
     const third = isThirdParty(host, req.pageHost);
     if (req.pageHost && this.pageException(req.pageHost, "urlblock")) return { blocked: false, redirect: false };
+    const sfx = hostSuffixes(host);
     let block: NetRule | null = null;
     let important: NetRule | null = null;
     let except: NetRule | null = null;
@@ -279,16 +362,15 @@ export class FilterEngine {
       else if (r.important) { important = r; return true; }
       else block ??= r;
       return false;
-    });
-    const hit: NetRule | null = important ?? (except ? null : block);
-    if (!hit) {
-      if (!except && third && this.dnsHosts.size) {
-        const sfx = hostSuffixes(host);
-        if (!sfx.some((h) => this.dnsExcept.has(h)) && sfx.some((h) => this.dnsHosts.has(h))) return { blocked: true, redirect: false };
-      }
-      return { blocked: false, redirect: false };
-    }
-    return { blocked: true, redirect: (hit as NetRule).redirect };
+    }, sfx);
+    if (important) return { blocked: true, redirect: (important as NetRule).redirect };
+    // Plain `||host^` rules apply to every request type except the page itself, like rule objects without options.
+    const pureExcept = req.type !== "document" && sfx.some((h) => this.pureExcept.has(h));
+    if (except || pureExcept) return { blocked: false, redirect: false };
+    if (block) return { blocked: true, redirect: (block as NetRule).redirect };
+    if (req.type !== "document" && sfx.some((h) => this.pureHosts.has(h))) return { blocked: true, redirect: false };
+    if (third && sfx.some((h) => this.dnsHosts.has(h)) && !sfx.some((h) => this.dnsExcept.has(h))) return { blocked: true, redirect: false };
+    return { blocked: false, redirect: false };
   }
 
   /**

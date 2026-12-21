@@ -12,6 +12,10 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <title>NEBULA X</title>
+    <script>
+      // Ask for the session while the app code downloads; the app uses this answer once (saves a round trip).
+      try { window.__nxBoot = fetch("/api/bootstrap", { credentials: "same-origin", headers: { "x-nebula-client": "1" } }); window.__nxBoot.catch(function () {}); } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

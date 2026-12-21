@@ -1,10 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { Suspense, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { useStore } from "../lib/store.ts";
 import { TAB_GRID, hasPreview, tabGridLayout } from "../lib/tabGrid.ts";
 import { CompatView } from "./views/CompatView.tsx";
 import { FastView } from "./views/FastView.tsx";
 import { NewTab } from "./views/NewTab.tsx";
-import { RemoteView } from "./views/RemoteView.tsx";
+import { LazyRemoteView } from "../lib/lazy.ts";
 import { FindBar } from "./FindBar.tsx";
 import { useIsMobile } from "./Mobile.tsx";
 import { cx } from "./ui/primitives.tsx";
@@ -97,7 +97,7 @@ export function Viewport() {
         const visible = t.id === active.id;
         if (!t.url) return visible && !overview ? <div key={t.id} className="nx-anim-fade absolute inset-0 overflow-auto"><NewTab tab={t} /></div> : null;
         if (t.suspended && !visible) return null;
-        const View = t.effectiveMode === "remote" ? RemoteView : t.effectiveMode === "compat" ? CompatView : FastView;
+        const View = t.effectiveMode === "remote" ? LazyRemoteView : t.effectiveMode === "compat" ? CompatView : FastView;
         let style: CSSProperties = { visibility: visible ? "visible" : "hidden", zIndex: visible ? 1 : 0 };
         if (grid && hasPreview(t)) {
           const { x, y } = grid.pos(index);
@@ -116,7 +116,7 @@ export function Viewport() {
         return (
           <div key={`${t.id}:${t.effectiveMode}`} ref={(n) => { if (n) els.current.set(t.id, n); else els.current.delete(t.id); }}
             data-preview={overview ? t.id : undefined} className={cx("absolute inset-0", overview && !visible && "nx-anim-card")} style={style} aria-hidden={overview || !visible}>
-            <View tab={t} visible={visible || overview} />
+            <Suspense fallback={null}><View tab={t} visible={visible || overview} /></Suspense>
           </div>
         );
       })}

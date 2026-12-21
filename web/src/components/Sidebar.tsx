@@ -1,11 +1,9 @@
-import { Bookmark, Download, Gauge, History, Home, Layers, Search, Settings, Shield, X, Gamepad2 } from "lucide-react";
-import { GamesPanel } from "./games/GamesPanel.tsx";
+import { Suspense } from "react";
+import { Bookmark, Download, Gauge, History, Home, Layers, Loader2, Search, Settings, Shield, X, Gamepad2 } from "lucide-react";
+import { LazyGamesPanel, LazyPerformancePanel, LazyPrivacyPanel, LazySettingsPanel } from "../lib/lazy.ts";
 import { Logo } from "./ui/Logo.tsx";
 import { patchUI, useStore, type SidebarSection } from "../lib/store.ts";
 import { BookmarksPanel, DownloadsPanel, HistoryPanel, HomePanel, SearchPanel, TabsPanel } from "./panels/Lists.tsx";
-import { PerformancePanel } from "./panels/Performance.tsx";
-import { PrivacyPanel } from "./panels/Privacy.tsx";
-import { SettingsPanel } from "./panels/Settings.tsx";
 import { cx } from "./ui/primitives.tsx";
 import { tr } from "../lib/i18n.ts";
 
@@ -23,6 +21,14 @@ export const SECTIONS: { id: SidebarSection; label: string; icon: React.ReactNod
 ];
 
 export function SidebarPanel({ section }: { section: SidebarSection }) {
+  return (
+    <Suspense fallback={<div className="grid h-32 place-items-center text-muted" role="status" aria-label={tr("Loading")}><Loader2 size={20} className="animate-spin" /></div>}>
+      <PanelFor section={section} />
+    </Suspense>
+  );
+}
+
+function PanelFor({ section }: { section: SidebarSection }) {
   switch (section) {
     case "home": return <HomePanel />;
     case "search": return <SearchPanel />;
@@ -30,10 +36,10 @@ export function SidebarPanel({ section }: { section: SidebarSection }) {
     case "bookmarks": return <BookmarksPanel />;
     case "history": return <HistoryPanel />;
     case "downloads": return <DownloadsPanel />;
-    case "privacy": return <PrivacyPanel />;
-    case "performance": return <PerformancePanel />;
-    case "settings": return <SettingsPanel />;
-    case "games": return <GamesPanel />;
+    case "privacy": return <LazyPrivacyPanel />;
+    case "performance": return <LazyPerformancePanel />;
+    case "settings": return <LazySettingsPanel />;
+    case "games": return <LazyGamesPanel />;
   }
 }
 

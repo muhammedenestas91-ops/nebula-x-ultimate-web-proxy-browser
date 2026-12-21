@@ -559,6 +559,7 @@ export const TR: Record<string, string> = {
   "QR code": "QR kodu",
   "Scan with your phone's camera: the page opens in NEBULA X there (sign in with the same password if asked).": "Telefonunun kamerasıyla tara: sayfa orada NEBULA X içinde açılır (sorulursa aynı şifreyle giriş yap).",
   "Link copied": "Bağlantı kopyalandı",
+  "Loading": "Yükleniyor",
   "Copy link": "Bağlantıyı kopyala",
   "Open on phone (QR)": "Telefonda aç (QR)",
   "AdGuard filter lists, built in. Can also be turned off for single sites in the Privacy center.": "Yerleşik AdGuard filtre listeleri. Gizlilik merkezinden tek tek siteler için de kapatılabilir.",

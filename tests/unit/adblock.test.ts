@@ -99,3 +99,28 @@ test("adblock: host-level check for Compatibility mode tunnels", () => {
   assert.equal(h.blocksHost("safe.tracker.test"), false);
   assert.equal(h.blocksHost("example.com"), false);
 });
+
+test("plain ||host^ rules: packed host sets keep rule semantics", () => {
+  const f = new FilterEngine();
+  // Two lists, so the packed sets are merged; duplicates and an unsorted order on purpose.
+  f.add("||zeta.example^\n||alpha.example^\n||alpha.example^\n@@||ok.alpha.example^");
+  f.add("||mid.example^\n||pinned.example^$important\n@@||pinned.example^\n||localhost^");
+  f.addHosts("||dns-only.example^\n||dns-b.example^\n@@||fine.dns-only.example^");
+  const m = (url: string, type: "script" | "image" | "document" = "script", pageHost: string | null = "news.test") => f.match({ url, type, pageHost }).blocked;
+  assert.equal(m("https://alpha.example/x.js"), true);
+  assert.equal(m("https://cdn.zeta.example/x.js"), true, "subdomains match");
+  assert.equal(m("https://mid.example/a.png", "image"), true, "rules from the second list");
+  assert.equal(m("https://notalpha.example/x.js"), false, "only whole labels match");
+  assert.equal(m("https://alpha.example/", "document"), false, "the page itself is never blocked by a plain rule");
+  assert.equal(m("https://ok.alpha.example/x.js"), false, "a plain @@ exception wins over a plain rule");
+  assert.equal(m("https://pinned.example/x.js"), true, "$important still beats the exception");
+  assert.equal(m("http://localhost:4000/x.js"), true, "hosts without a dot");
+  assert.equal(m("https://dns-only.example/x.js"), true, "DNS list: third-party request");
+  assert.equal(m("https://dns-only.example/x.js", "script", "dns-only.example"), false, "DNS list: not on its own site");
+  assert.equal(m("https://fine.dns-only.example/x.js"), false, "DNS list exception");
+  assert.equal(f.blocksHost("alpha.example"), true);
+  assert.equal(f.blocksHost("ok.alpha.example"), false);
+  assert.equal(f.blocksHost("dns-b.example"), true);
+  assert.equal(f.blocksHost("unlisted.example"), false);
+  assert.equal(f.stats().networkRules, 10); // 8 list rules (duplicates counted) + 2 DNS hosts
+});

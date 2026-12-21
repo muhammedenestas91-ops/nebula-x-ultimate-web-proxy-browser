@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
-import { GameHost } from "./components/games/GameHost.tsx";
+import { Suspense, useCallback, useEffect, useState } from "react";
+import { LazyGameHost, prefetchLazyParts } from "./lib/lazy.ts";
 import { BookmarksBar } from "./components/BookmarksBar.tsx";
 import { startAdblockSync } from "./lib/adblock.ts";
 import { Minimize } from "lucide-react";
@@ -39,6 +39,7 @@ export function App() {
   const tab = useStore((s) => activeTab(s));
   const tabSearch = useStore((s) => s.ui.tabSearchOpen);
   const fullscreen = useStore((s) => s.ui.fullscreen);
+  const gameOpen = useStore((s) => !!s.ui.game);
   const mobile = useIsMobile();
 
   const boot = useCallback(async () => {
@@ -60,6 +61,7 @@ export function App() {
 
   useEffect(() => { void boot(); }, [boot]);
   useEffect(() => (phase === "ready" ? startAdblockSync() : undefined), [phase]);
+  useEffect(() => { if (phase === "ready") prefetchLazyParts(); }, [phase]);
 
   useEffect(() => {
     if (phase !== "offline" || autoTry >= MAX_AUTO_RETRIES) return;
@@ -219,7 +221,7 @@ export function App() {
       {tabSearch && <TabSearch />}
       <PermissionPrompt />
       <RemoteDialog />
-      <GameHost />
+      {gameOpen && <Suspense fallback={null}><LazyGameHost /></Suspense>}
       <Toast />
     </div>
   );
