@@ -4,6 +4,7 @@ import { challengeRetryUrl, escalation, looksBroken, modeAvailable, recordOutcom
 import { startDownload } from "../../lib/downloads.ts";
 import { getState, patchUI, toast, updateTab, type Tab } from "../../lib/store.ts";
 import { darkFor } from "../../lib/pagetools.ts";
+import { refreshAdblockInfo } from "../../lib/adblock.ts";
 import { handlePermissionRequest } from "../../lib/permissions.ts";
 import { dispatchShortcut } from "../../lib/shortcuts.ts";
 import { tr } from "../../lib/i18n.ts";
@@ -116,6 +117,7 @@ export function FastView({ tab, visible }: { tab: Tab; visible: boolean }) {
           break;
         case "timing":
           onPageLoaded(t.id, true, { ttfb: d.ttfb, dcl: d.dcl, load: d.load });
+          refreshAdblockInfo();
           break;
         case "signals": {
           if (d.challenge) { updateTab(t.id, (x) => ({ status: { ...x.status, challenge: true } })); escalateForChallenge(t, t.url); }

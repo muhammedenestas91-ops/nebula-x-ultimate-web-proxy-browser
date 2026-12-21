@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, type AdblockStatus } from "./api.ts";
-import { getState, patchSettings, subscribe } from "./store.ts";
+import { activeTab, getState, patchSettings, subscribe } from "./store.ts";
 
 export interface AdblockInfo { status: AdblockStatus; stats: { total: number; byHost: Record<string, number> } }
 
@@ -9,8 +9,17 @@ const listeners = new Set<(i: AdblockInfo | null) => void>();
 let timer = 0;
 let users = 0;
 
-async function poll() {
-  if (document.hidden || !getState().boot?.cap) return;
+let lastPoll = 0;
+
+async function poll(force = false) {
+  const s = getState();
+  if (document.hidden || !s.boot?.cap || !s.settings.adblock) return;
+  // Only while a page is open (or the privacy center shows the totals), and not more than once every 5 s when idle.
+  const t = activeTab(s);
+  const busy = !!t.url && !!t.status.loading;
+  if (!force && !t.url && s.ui.sidebar !== "privacy") return;
+  if (!force && !busy && Date.now() - lastPoll < 5000) return;
+  lastPoll = Date.now();
   try {
     info = await api.adblockInfo();
     listeners.forEach((l) => l(info));
@@ -22,13 +31,13 @@ export function useAdblockInfo(): AdblockInfo | null {
   const [v, setV] = useState(info);
   useEffect(() => {
     listeners.add(setV);
-    if (users++ === 0) { void poll(); timer = window.setInterval(() => void poll(), 3000); }
+    if (users++ === 0) { void poll(true); timer = window.setInterval(() => void poll(), 2000); }
     return () => { listeners.delete(setV); if (--users === 0) window.clearInterval(timer); };
   }, []);
   return v;
 }
 
-export function refreshAdblockInfo() { void poll(); }
+export function refreshAdblockInfo() { void poll(true); }
 
 /** Sends the switch and the allowed sites to the server now and whenever they change (and after a restart). */
 export function startAdblockSync() {
