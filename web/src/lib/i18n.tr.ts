@@ -554,4 +554,10 @@ export const TR: Record<string, string> = {
   "Dark": "Karanlık",
   "Unmute tab": "Sekmenin sesini aç",
   "Mute tab": "Sekmeyi sessize al",
+  "Open on another device": "Başka bir cihazda aç",
+  "QR code": "QR kodu",
+  "Scan with your phone's camera: the page opens in NEBULA X there (sign in with the same password if asked).": "Telefonunun kamerasıyla tara: sayfa orada NEBULA X içinde açılır (sorulursa aynı şifreyle giriş yap).",
+  "Link copied": "Bağlantı kopyalandı",
+  "Copy link": "Bağlantıyı kopyala",
+  "Open on phone (QR)": "Telefonda aç (QR)",
 };

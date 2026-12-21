@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useInstall } from "./Install.tsx";
+import { useQrShare } from "./QrShare.tsx";
 import { useInstallable } from "../lib/install.ts";
 import {
-  BookOpen, MoonStar, Printer, ArrowLeft, ArrowRight, Bookmark, Cpu, Download, EllipsisVertical, EyeOff, Gauge, History, Home, Lock, LockOpen, Maximize, Minus,
+  BookOpen, MoonStar, Printer, QrCode, ArrowLeft, ArrowRight, Bookmark, Cpu, Download, EllipsisVertical, EyeOff, Gauge, History, Home, Lock, LockOpen, Maximize, Minus,
   PanelLeft, Plus, RotateCw, Search, Settings, Shield, Star, X, Zap, Layers, MonitorSmartphone, MonitorDown,
 } from "lucide-react";
 import { goBack, goForward, goHome, openTab, reload, setTabEngine, setTabMode, stop, toggleBookmark } from "../lib/actions.ts";
@@ -57,6 +58,7 @@ export function Toolbar({ tab }: { tab: Tab }) {
 
   const installable = useInstallable();
   const install = useInstall();
+  const qr = useQrShare();
   const mainItems: MenuItem[] = [
     { label: tr("New tab"), icon: <Plus size={14} />, hint: "Ctrl+T", onClick: () => void openTab() },
     { label: tr("New incognito tab"), icon: <EyeOff size={14} />, hint: "Ctrl+Shift+N", onClick: () => void openTab({ incognito: true }) },
@@ -67,6 +69,7 @@ export function Toolbar({ tab }: { tab: Tab }) {
     { label: tr("Find in page"), icon: <Search size={14} />, hint: "Ctrl+F", onClick: () => patchUI({ findOpen: true }), disabled: !tab.url },
     { label: tab.reader ? tr("Close reading mode") : tr("Reading mode"), icon: <BookOpen size={14} />, hint: "F9", onClick: () => toggleReader(tab), disabled: !pageToolsAvailable(tab) },
     { label: tr("Dark colours on this site"), icon: <MoonStar size={14} />, onClick: () => toggleDarkSite(tab), disabled: !pageToolsAvailable(tab), checked: darkFor(tab.url) },
+    { label: tr("Open on phone (QR)"), icon: <QrCode size={14} />, onClick: () => tab.url && qr.open(tab.url), disabled: !tab.url },
     { label: tr("Print…"), icon: <Printer size={14} />, hint: "Ctrl+P", onClick: () => printPage(tab), disabled: !pageToolsAvailable(tab) },
     { label: tr("Full screen"), icon: <Maximize size={14} />, hint: "F11", onClick: toggleFullscreen },
     { separator: true, label: "" },
@@ -122,6 +125,7 @@ export function Toolbar({ tab }: { tab: Tab }) {
       </IconButton>
       <IconButton label={tr("Menu")} data-testid="main-menu" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setMenu({ x: r.right - 220, y: r.bottom + 4, kind: "main" }); }}><EllipsisVertical size={16} /></IconButton>
       {install.dialog}
+      {qr.dialog}
       {menu && <ContextMenu x={menu.x} y={menu.y} items={menu.kind === "main" ? mainItems : modeMenuItems(tab)} onClose={() => setMenu(null)} />}
     </div>
   );

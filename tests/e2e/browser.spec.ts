@@ -238,6 +238,16 @@ test.describe("Fast proxy browsing", () => {
     await expect.poll(() => frame(page).locator("#a").evaluate((a: HTMLAudioElement) => a.muted)).toBe(false);
   });
 
+  test("Open on phone shows a QR code for the page's NEBULA X link", async ({ page }) => {
+    await openApp(page);
+    await go(page, `${FIX}/page2.html`, "omnibox-hero");
+    await page.getByTestId("main-menu").click();
+    await page.getByText("Open on phone (QR)").click();
+    const d = page.getByTestId("qr-dialog");
+    await expect(d.locator("svg[role=img] path")).toHaveAttribute("d", /M\d/);
+    await expect(d).toContainText(`${FIX}/page2.html`);
+  });
+
   test("games: open from the sidebar, play tic-tac-toe and Reflex Arena, close", async ({ page }) => {
     await openApp(page);
     await page.getByTestId("sidebar-games").click();
