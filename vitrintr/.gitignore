@@ -1,0 +1,12 @@
+node_modules/
+dist/
+data/*.sqlite*
+data/outbox/
+test-results/
+playwright-report/
+.env
+*.keystore
+*.jks
+android/**/build/
+android/.gradle/
+android/local.properties

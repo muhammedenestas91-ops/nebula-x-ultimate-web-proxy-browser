@@ -1,0 +1,46 @@
+{
+  "name": "VitrinTR — Türkiye Alışveriş ve Mağaza Rehberi",
+  "short_name": "VitrinTR",
+  "description": "Türkiye'nin en popüler 100+ online alışveriş sitesini karşılaştır, güncel indirim kuponlarını doğrula, fiyat karşılaştır ve mağazalara tek tıkla ulaş.",
+  "lang": "tr",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0D1117",
+  "theme_color": "#E63946",
+  "categories": [
+    "shopping",
+    "lifestyle",
+    "utilities"
+  ],
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='44' fill='%23E63946'/%3E%3Cpath d='M56 46l-14 20v74a14 14 0 0014 14h80a14 14 0 0014-14V66l-14-20H56zm-14 20h108m-28 24a26 26 0 01-52 0' fill='none' stroke='white' stroke-width='12' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%23E63946'/%3E%3Cpath d='M150 122l-36 52v198a36 36 0 0036 36h212a36 36 0 0036-36V174l-36-52H150zm-36 52h284m-74 64a68 68 0 01-136 0' fill='none' stroke='white' stroke-width='30' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Kampanya & Kuponlar",
+      "short_name": "Fırsatlar",
+      "url": "./#firsatlar",
+      "description": "Güncel doğrulanmış indirim kuponlarını gör"
+    },
+    {
+      "name": "Kategoriler",
+      "short_name": "Kategoriler",
+      "url": "./#categoriesSection",
+      "description": "12 alışveriş kategorisini keşfet"
+    }
+  ]
+}
