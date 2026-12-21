@@ -34,9 +34,12 @@ uniform float k;     // drawing-buffer pixels per CSS pixel
 float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float noise(vec2 p){
   vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
-  i = mod(i, 289.0);
-  vec2 j = mod(i + 1.0, 289.0);
-  return mix(mix(hash(i), hash(vec2(j.x, i.y)), u.x), mix(hash(vec2(i.x, j.y)), hash(j), u.x), u.y);
+  // Each lattice point is wrapped from its own coordinates, so the two cells that share it always compute it
+  // from the same number. (Wrapping the cell first and adding 1 after made GPUs that round mod(289, 289) to
+  // 289 instead of 0 disagree across x = 0: a hard line down the middle of the screen.)
+  float a = hash(mod(i, 289.0)), b = hash(mod(i + vec2(1.0, 0.0), 289.0));
+  float c = hash(mod(i + vec2(0.0, 1.0), 289.0)), d = hash(mod(i + vec2(1.0, 1.0), 289.0));
+  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
 }
 
 // Water height at p, p+(e,0) and p+(0,e) (x, y, z), for the surface normal. Each train is a sine bent by a
