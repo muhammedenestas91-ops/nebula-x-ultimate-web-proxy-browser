@@ -6,7 +6,7 @@ export type EffectiveMode = "fast" | "compat" | "remote";
 export type EngineChoice = "auto" | "chromium" | "firefox" | "webkit";
 export type UIStyle = "futuristic" | "elegant";
 export type ThemeId = "nebula" | "cyber" | "amoled" | "crimson" | "midnight" | "emerald" | "gold" | "ice" | "sakura";
-export type SidebarSection = "home" | "search" | "tabs" | "bookmarks" | "history" | "downloads" | "privacy" | "performance" | "settings";
+export type SidebarSection = "home" | "search" | "tabs" | "bookmarks" | "history" | "downloads" | "privacy" | "performance" | "settings" | "games";
 
 export interface PageTiming { ttfb?: number; dcl?: number; load?: number; navStart?: number; measuredLoadMs?: number }
 
@@ -105,6 +105,8 @@ export interface UIState {
   permissionPrompt: PermissionRequest | null;
   dialog: { tabId: string; kind: string; message: string; defaultValue?: string } | null;
   fullscreen: boolean;
+  /** The game open full screen (Games section), if any. */
+  game: string | null;
 }
 
 export interface ClosedTab { url: string | null; title: string; mode: ProxyMode; engine: EngineChoice; history: Tab["history"]; closedAt: number }
@@ -180,7 +182,7 @@ function initialState(): State {
     bookmarks: load(KEYS.bookmarks, []), history: load(KEYS.history, []), tiles: load(KEYS.tiles, DEFAULT_TILES),
     downloads: load<DownloadItem[]>(KEYS.downloads, []).map((d) => (d.state === "active" || d.state === "remote-progress" ? { ...d, state: "failed", error: "Interrupted (page was closed)" } : d)),
     hostProfiles: load(KEYS.hostProfiles, {}), permissions: load(KEYS.permissions, {}), boot: null, incognitoCap: null,
-    ui: { sidebar: null, findOpen: false, findQuery: "", findResult: null, omniboxFocus: 0, tabSearchOpen: false, mobileTabsOpen: false, toast: null, permissionPrompt: null, dialog: null, fullscreen: false },
+    ui: { sidebar: null, findOpen: false, findQuery: "", findResult: null, omniboxFocus: 0, tabSearchOpen: false, mobileTabsOpen: false, toast: null, permissionPrompt: null, dialog: null, fullscreen: false, game: null },
   };
 }
 

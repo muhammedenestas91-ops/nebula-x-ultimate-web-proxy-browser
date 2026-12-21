@@ -223,7 +223,7 @@ function PageActions() {
 /** Every section at a glance (no sideways scrolling, nothing cut off). */
 function SectionGrid({ current }: { current: string }) {
   return (
-    <nav className="grid grid-cols-4 gap-2" aria-label={tr("Sections")}>
+    <nav className="grid grid-cols-3 gap-2" aria-label={tr("Sections")}>
       {SECTIONS.filter((s) => s.id !== "home").map((s) => (
         <button key={s.id} onClick={() => patchUI({ sidebar: s.id })}
           className={cx("group flex flex-col items-center gap-1.5 rounded-2xl px-1 py-2.5 text-[11px] leading-tight transition active:scale-[0.96]",

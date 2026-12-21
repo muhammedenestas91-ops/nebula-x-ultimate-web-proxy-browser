@@ -188,6 +188,35 @@ test.describe("Fast proxy browsing", () => {
     await expect(dialog).toHaveCount(0);
   });
 
+  test("games: open from the sidebar, play tic-tac-toe and Reflex Arena, close", async ({ page }) => {
+    await openApp(page);
+    await page.getByTestId("sidebar-games").click();
+    await page.getByTestId("game-xox").click();
+    const host = page.getByTestId("game-host");
+    await expect(host).toBeVisible();
+    const cells = page.getByTestId("xox-cell");
+    for (const i of [0, 3, 1, 4, 2]) await cells.nth(i).click();
+    await expect(page.getByTestId("xox-status")).toHaveText("X wins!");
+    await page.getByTestId("game-close").click();
+    await expect(host).toHaveCount(0);
+
+    await page.getByTestId("game-reflex").click();
+    await page.getByTestId("reflex-2").click();
+    await page.getByTestId("reflex-zone-0").dispatchEvent("pointerdown"); // during the wait: too early
+    await expect(page.getByTestId("reflex-zone-0")).toContainText("Too early! −1");
+    await expect(page.getByTestId("reflex-zone-0")).toContainText("TAP!", { timeout: 8000 });
+    await page.keyboard.press("p"); // player 2's key
+    await expect(page.getByTestId("reflex-zone-1")).toContainText("+1");
+    await page.keyboard.press("Escape");
+    await expect(host).toHaveCount(0);
+
+    await page.getByTestId("game-starwing").click();
+    await expect(page.getByTestId("starwing-canvas")).toBeVisible();
+    await page.keyboard.press("Space");
+    await expect(page.getByText("Tap, click or press Space to fly")).toHaveCount(0);
+    await page.getByTestId("game-close").click();
+  });
+
   test("blocked / failed targets show a classified error", async ({ page }) => {
     await openApp(page);
     await go(page, "http://127.0.0.1:1/", "omnibox-hero"); // port not allowed

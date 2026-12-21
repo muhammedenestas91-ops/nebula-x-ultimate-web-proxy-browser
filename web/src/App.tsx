@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { GameHost } from "./components/games/GameHost.tsx";
 import { Minimize } from "lucide-react";
 import { api } from "./lib/api.ts";
 import { activate, navigate, openTab } from "./lib/actions.ts";
@@ -66,12 +67,12 @@ export function App() {
 
   // Phone back button: closes the tab overview or the section sheet first instead of leaving NEBULA X.
   // (Going back inside a page is the browser's own history and keeps working as before.)
-  const overlayOpen = useStore((s) => s.ui.mobileTabsOpen || (!!s.ui.sidebar && mobileNow()));
+  const overlayOpen = useStore((s) => s.ui.mobileTabsOpen || (!!s.ui.sidebar && mobileNow()) || !!s.ui.game);
   useEffect(() => {
     if (!overlayOpen) return;
     history.pushState({ nxOverlay: true }, "");
     let popped = false;
-    const onPop = () => { popped = true; patchUI({ mobileTabsOpen: false, sidebar: null }); };
+    const onPop = () => { popped = true; patchUI({ mobileTabsOpen: false, sidebar: null, game: null }); };
     window.addEventListener("popstate", onPop);
     return () => {
       window.removeEventListener("popstate", onPop);
@@ -212,6 +213,7 @@ export function App() {
       {tabSearch && <TabSearch />}
       <PermissionPrompt />
       <RemoteDialog />
+      <GameHost />
       <Toast />
     </div>
   );

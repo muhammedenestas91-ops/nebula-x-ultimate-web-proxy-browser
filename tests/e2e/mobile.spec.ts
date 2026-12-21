@@ -72,3 +72,18 @@ test("phone back button closes the tab grid and the menu sheet instead of leavin
   expect(page.url()).toBe(appUrl);
   await expect(frame(page).locator("#p2")).toBeVisible();
 });
+
+test("games open full screen from the menu sheet and the back button closes them", async ({ page }) => {
+  await openApp(page);
+  const appUrl = page.url();
+  await page.getByTestId("mobile-menu").click();
+  await page.getByTestId("mobile-sheet").getByRole("button", { name: "Games" }).click();
+  await page.getByTestId("game-duel").click();
+  await expect(page.getByTestId("game-host")).toBeVisible();
+  await expect(page.getByTestId("mobile-sheet")).toHaveCount(0);
+  const box = (await page.getByTestId("duel-canvas").boundingBox())!;
+  expect(box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  await page.goBack();
+  await expect(page.getByTestId("game-host")).toHaveCount(0);
+  expect(page.url()).toBe(appUrl);
+});

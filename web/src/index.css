@@ -197,6 +197,7 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; overs
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { scrollbar-width: none; }
 .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+.safe-top { padding-top: env(safe-area-inset-top); }
 
 /* A vertical scroller never scrolls sideways: a long word or address inside must not let the page slide left on a phone. */
 .overflow-y-auto:not(.overflow-x-auto), .overflow-auto:not(.overflow-x-auto) { overflow-x: hidden; }

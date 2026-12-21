@@ -1,4 +1,5 @@
-import { Bookmark, Download, Gauge, History, Home, Layers, Search, Settings, Shield, X } from "lucide-react";
+import { Bookmark, Download, Gauge, History, Home, Layers, Search, Settings, Shield, X, Gamepad2 } from "lucide-react";
+import { GamesPanel } from "./games/GamesPanel.tsx";
 import { Logo } from "./ui/Logo.tsx";
 import { patchUI, useStore, type SidebarSection } from "../lib/store.ts";
 import { BookmarksPanel, DownloadsPanel, HistoryPanel, HomePanel, SearchPanel, TabsPanel } from "./panels/Lists.tsx";
@@ -17,6 +18,7 @@ export const SECTIONS: { id: SidebarSection; label: string; icon: React.ReactNod
   { id: "downloads", label: "Downloads", icon: <Download size={18} /> },
   { id: "privacy", label: "Privacy", icon: <Shield size={18} /> },
   { id: "performance", label: "Performance", icon: <Gauge size={18} /> },
+  { id: "games", label: "Games", icon: <Gamepad2 size={18} /> },
   { id: "settings", label: "Settings", icon: <Settings size={18} /> },
 ];
 
@@ -31,6 +33,7 @@ export function SidebarPanel({ section }: { section: SidebarSection }) {
     case "privacy": return <PrivacyPanel />;
     case "performance": return <PerformancePanel />;
     case "settings": return <SettingsPanel />;
+    case "games": return <GamesPanel />;
   }
 }
 
