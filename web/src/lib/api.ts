@@ -19,6 +19,9 @@ export const api = {
   cookies: (cap: string) => req<{ total: number; domains: { domain: string; count: number }[] }>(`/api/privacy/cookies?cap=${encodeURIComponent(cap)}`),
   clearCookies: (cap: string, domain?: string) => req<{ ok: boolean }>(`/api/privacy/cookies?cap=${encodeURIComponent(cap)}${domain ? `&domain=${encodeURIComponent(domain)}` : ""}`, { method: "DELETE" }),
   resetSession: () => req<{ ok: boolean }>("/api/privacy/reset", { method: "POST" }),
+  adblock: (enabled: boolean, allow: string[]) => req<{ ok: true; status: AdblockStatus }>("/api/adblock", { method: "POST", body: JSON.stringify({ enabled, allow }) }),
+  adblockInfo: () => req<{ status: AdblockStatus; stats: { total: number; byHost: Record<string, number> } }>("/api/adblock"),
+  adblockResetStats: () => req<{ ok: true }>("/api/adblock/stats", { method: "DELETE" }),
   metrics: () => req<Metrics>("/api/metrics"),
 };
 
@@ -42,3 +45,5 @@ export interface Metrics {
   remote: { browsers: string[]; contexts: number; pages: number };
   upstreamInFlight: number;
 }
+
+export interface AdblockStatus { available: boolean; loading: boolean; updatedAt: number | null; lists: number; networkRules: number; cosmeticRules: number; error: string | null }

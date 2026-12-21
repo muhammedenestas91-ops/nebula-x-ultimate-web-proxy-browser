@@ -1,0 +1,5 @@
+! Test filter list for the built-in blocker (AdGuard syntax).
+/nx-test-ad.js
+||127.0.0.1^*/nx-tracker.gif
+##.nx-test-ad
+127.0.0.1##.nx-site-ad

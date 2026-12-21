@@ -147,7 +147,24 @@ All variables, with defaults, are in [`.env.example`](.env.example). The most im
 | `NEBULA_MAX_CONNECTIONS` | 4000 | Open sockets the server accepts in total |
 | `NEBULA_MAX_SOCKETS_PER_IP` | 64 | WebSocket / Wisp / Remote connections one client address may hold open at once |
 | `NEBULA_REMOTE_*` | see .env.example | Remote Browser limits |
+| `NEBULA_ADBLOCK` | true | Built-in ad and tracker blocker (users can still switch it off, globally or per site, in the Privacy center) |
+| `NEBULA_ADBLOCK_LISTS` | AdGuard Base, Turkish, DNS filter | Comma-separated filter list URLs (`hosts:` prefix = DNS-style list, used for third-party hosts only) |
 | `TRUST_PROXY` | false | Use X-Forwarded-* headers (behind NGINX) |
+
+## Built-in ad and tracker blocker
+
+The server loads AdGuard's filter lists (Base, Turkish and the DNS filter, from the official
+[FiltersRegistry](https://github.com/AdguardTeam/FiltersRegistry)), keeps them in `data/adblock/` and refreshes them
+every 24 hours. In Fast mode, a matching request is answered by NEBULA X before anything is sent upstream (a blocked
+script gets an empty script, a blocked frame an empty page), and ad slots are hidden with the lists' element-hiding
+rules. The toolbar shield shows how many requests were blocked on the current site; the Privacy center switches the
+blocker off entirely or for single sites. Measured on the build machine: about 234,000 network and 15,600 hiding
+rules, ~0.3 s to load, ~20 µs per request check, about 60 MB more server memory.
+
+Not supported (these rules are skipped rather than guessed at): regular-expression rules, scriptlets (`#%#`), extended
+CSS (`#?#`, `#$#`) and options that rewrite requests (`removeparam`, `csp`, `replace`, ...). Compatibility and Remote
+modes are not filtered. The filter lists are AdGuard's work, under their own licence (GPL-3.0); they are downloaded at
+run time and are not part of this repository.
 
 ## Technical limitations (honest list)
 

@@ -35,7 +35,7 @@ export default defineConfig({
       command: `rm -rf ${DATA} && node --disable-warning=ExperimentalWarning dist/server/index.js`,
       env: {
         PORT: String(APP_PORT), HOST: "127.0.0.1", NEBULA_DATA_DIR: DATA, NEBULA_ALLOW_PRIVATE_TARGETS: "1",
-        NEBULA_ALLOWED_PORTS: `80,443,${FIXTURE_PORT}`, LOG_LEVEL: "warn", NEBULA_HEALTHCHECK_URL: "", NEBULA_CONTENT_ORIGIN: "http://localhost:8200", NEBULA_EDGE_KEY: "k".repeat(40),
+        NEBULA_ALLOWED_PORTS: `80,443,${FIXTURE_PORT}`, LOG_LEVEL: "warn", NEBULA_HEALTHCHECK_URL: "", NEBULA_ADBLOCK_LISTS: `file://${process.cwd()}/tests/fixtures/filters.txt`, NEBULA_CONTENT_ORIGIN: "http://localhost:8200", NEBULA_EDGE_KEY: "k".repeat(40),
       },
       url: `http://127.0.0.1:${APP_PORT}/api/health`,
       reuseExistingServer: false,

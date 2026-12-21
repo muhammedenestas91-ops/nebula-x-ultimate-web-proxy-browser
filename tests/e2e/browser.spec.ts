@@ -188,6 +188,23 @@ test.describe("Fast proxy browsing", () => {
     await expect(dialog).toHaveCount(0);
   });
 
+  test("built-in ad blocker blocks ad requests, hides ad slots, counts them and can be turned off", async ({ page }) => {
+    await openApp(page);
+    await go(page, `${FIX}/ads.html`, "omnibox-hero");
+    const f = frame(page);
+    await expect(f.locator("#content")).toHaveAttribute("data-adran", "false");
+    await expect(f.locator("#ad1")).toBeHidden();
+    await expect(f.locator("#ad2")).toBeHidden();
+    await expect(f.locator("#content")).toBeVisible();
+    await expect(page.getByTestId("adblock-badge")).toHaveAccessibleName(/[2-9] ads and trackers blocked/, { timeout: 8000 });
+    await page.getByTestId("adblock-badge").click();
+    const sec = page.getByTestId("adblock-section");
+    await expect(sec).toContainText("AdGuard");
+    await sec.getByRole("switch", { name: "Block ads and trackers" }).click();
+    await expect(frame(page).locator("#content")).toHaveAttribute("data-adran", "true");
+    await expect(frame(page).locator("#ad1")).toBeVisible();
+  });
+
   test("games: open from the sidebar, play tic-tac-toe and Reflex Arena, close", async ({ page }) => {
     await openApp(page);
     await page.getByTestId("sidebar-games").click();

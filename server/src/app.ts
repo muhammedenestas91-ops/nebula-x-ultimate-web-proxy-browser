@@ -48,6 +48,7 @@ export interface NebulaApp {
 
 export async function createApp(config: AppConfig, opts: { dbFile?: string; webRoot?: string; logger?: boolean } = {}): Promise<NebulaApp> {
   const core = new Hypercore(config, { dbFile: opts.dbFile });
+  core.adblock.start();
   configureWisp(core);
   const guard = new GuardProxy(core);
   await guard.listen();
@@ -114,6 +115,12 @@ export async function createApp(config: AppConfig, opts: { dbFile?: string; webR
       if (!hostAllowed(req, true)) { res.writeHead(421); res.end(); return true; }
       if (req.headers["service-worker"] === "script") { res.writeHead(403, { "content-type": "text/plain" }); res.end("Service workers of proxied sites are not supported in Fast mode."); return true; }
       void handleFastProxy(core, req, res, url.startsWith("/fd/") ? "download" : "proxy");
+      return true;
+    }
+    if (url.startsWith("/__nx/ab.css")) {
+      const css = core.adblock.engine?.genericCss() ?? "";
+      res.writeHead(200, { "content-type": "text/css; charset=utf-8", "cache-control": "public, max-age=31536000, immutable", "x-content-type-options": "nosniff" });
+      res.end(css);
       return true;
     }
     if (url.startsWith("/__nx/runtime.js")) {
@@ -221,6 +228,23 @@ export async function createApp(config: AppConfig, opts: { dbFile?: string; webR
     const lang = req.body?.lang;
     if (lang !== "tr" && lang !== "en") return reply.code(400).send({ error: "lang" });
     setSessionLang(sessionFor(req.raw, reply.raw), lang);
+    return { ok: true };
+  });
+
+  // Built-in ad blocker: the UI reports its switch and allowed sites; the counters show what was blocked.
+  fastify.post<{ Body: { enabled?: unknown; allow?: unknown } }>("/api/adblock", async (req, reply) => {
+    if (!apiLimiter(req, reply)) return;
+    const { enabled, allow } = req.body ?? {};
+    if (typeof enabled !== "boolean" || !Array.isArray(allow) || allow.some((h) => typeof h !== "string")) return reply.code(400).send({ error: "adblock" });
+    core.adblock.setPrefs(sessionFor(req.raw, reply.raw), { enabled, allow: allow as string[] });
+    return { ok: true, status: core.adblock.getStatus() };
+  });
+  fastify.get("/api/adblock", async (req, reply) => {
+    const sid = sessionFor(req.raw, reply.raw);
+    return { status: core.adblock.getStatus(), stats: core.adblock.stats(sid) };
+  });
+  fastify.delete("/api/adblock/stats", async (req, reply) => {
+    core.adblock.resetStats(sessionFor(req.raw, reply.raw));
     return { ok: true };
   });
 

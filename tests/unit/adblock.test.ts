@@ -1,0 +1,87 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { FilterEngine, isThirdParty } from "../../server/src/adblock/engine.ts";
+import { resourceType } from "../../server/src/adblock/service.ts";
+
+const LIST = `
+! comment
+[Adblock Plus 2.0]
+||ads.example^
+||tracker.test^$third-party
+||cdn.example.org/ads/*$script
+/banner/*/ad_
+@@||ads.example/allowed.js
+||important.example^$important
+@@||important.example^
+||popup.example^$popup
+/^regex/
+||onlyimg.example^$image,domain=site.com|~sub.site.com
+@@||allowed-site.com^$document
+@@||nohide.com^$generichide
+##.ad-banner
+##div[id^="google_ads"]
+example.net##.local-ad
+example.net#@#.ad-banner
+##.x:has-text(Ad)
+example.com#%#//scriptlet('abort')
+`;
+
+const e = new FilterEngine();
+e.add(LIST);
+e.addHosts("||dnsblocked.test^\n||ok.dnsblocked.test^\n@@||good.dnsblocked.test^\n");
+const m = (url: string, type: any = "script", pageHost: string | null = "site.com") => e.match({ url, type, pageHost }).blocked;
+
+test("adblock: host-anchored rules match the host and its subdomains only", () => {
+  assert.equal(m("https://ads.example/x.js"), true);
+  assert.equal(m("https://a.b.ads.example/x.js"), true);
+  assert.equal(m("https://notads.example/x.js"), false);
+  assert.equal(m("https://ads.example.com/x.js"), false);
+});
+
+test("adblock: exceptions, $important, third-party, types and domain=", () => {
+  assert.equal(m("https://ads.example/allowed.js"), false);
+  assert.equal(m("https://important.example/a.js"), true);
+  assert.equal(m("https://tracker.test/p.gif", "image", "site.com"), true);
+  assert.equal(m("https://tracker.test/p.gif", "image", "tracker.test"), false); // first party
+  assert.equal(m("https://cdn.example.org/ads/x.js", "script"), true);
+  assert.equal(m("https://cdn.example.org/ads/x.png", "image"), false);
+  assert.equal(m("https://onlyimg.example/a.png", "image", "site.com"), true);
+  assert.equal(m("https://onlyimg.example/a.png", "image", "sub.site.com"), false);
+  assert.equal(m("https://onlyimg.example/a.png", "image", "other.com"), false);
+  assert.equal(m("https://x.com/banner/123/ad_1.png", "image"), true);
+});
+
+test("adblock: unsupported rules are skipped, pages themselves are never blocked", () => {
+  assert.equal(m("https://popup.example/"), false);
+  assert.equal(m("https://ads.example/", "document", "ads.example"), false);
+});
+
+test("adblock: DNS-style hosts block third-party requests only and honour exceptions", () => {
+  assert.equal(m("https://dnsblocked.test/a.js"), true);
+  assert.equal(m("https://x.dnsblocked.test/a.js"), true);
+  assert.equal(m("https://good.dnsblocked.test/a.js"), false);
+  assert.equal(m("https://dnsblocked.test/a.js", "script", "dnsblocked.test"), false);
+});
+
+test("adblock: page exceptions and element hiding", () => {
+  assert.equal(e.pageException("allowed-site.com", "urlblock"), true);
+  assert.equal(m("https://ads.example/x.js", "script", "allowed-site.com"), false);
+  assert.equal(e.pageException("nohide.com", "generichide"), true);
+  assert.equal(e.pageException("site.com", "generichide"), false);
+  const css = e.genericCss();
+  assert.match(css, /\.ad-banner\{display:none!important\}/);
+  assert.match(css, /google_ads/);
+  assert.doesNotMatch(css, /has-text/);
+  const site = e.siteCss("www.example.net");
+  assert.match(site.css, /\.local-ad/);
+  assert.deepEqual(site.unhide, [".ad-banner"]);
+});
+
+test("adblock: third-party uses registrable domains; fetch destinations map to types", () => {
+  assert.equal(isThirdParty("static.bbc.co.uk", "www.bbc.co.uk"), false);
+  assert.equal(isThirdParty("cdn.other.co.uk", "www.bbc.co.uk"), true);
+  assert.equal(resourceType("script", false), "script");
+  assert.equal(resourceType("", false), "xmlhttprequest");
+  assert.equal(resourceType("iframe", true), "subdocument");
+  assert.equal(resourceType("document", true), "document");
+});

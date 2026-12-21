@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { GameHost } from "./components/games/GameHost.tsx";
+import { startAdblockSync } from "./lib/adblock.ts";
 import { Minimize } from "lucide-react";
 import { api } from "./lib/api.ts";
 import { activate, navigate, openTab } from "./lib/actions.ts";
@@ -56,6 +57,7 @@ export function App() {
   }, []);
 
   useEffect(() => { void boot(); }, [boot]);
+  useEffect(() => (phase === "ready" ? startAdblockSync() : undefined), [phase]);
 
   useEffect(() => {
     if (phase !== "offline" || autoTry >= MAX_AUTO_RETRIES) return;

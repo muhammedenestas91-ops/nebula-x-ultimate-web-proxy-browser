@@ -12,6 +12,7 @@ import { setZoom, toggleFullscreen } from "../lib/shortcuts.ts";
 import { getState, patchUI, useStore, type EngineChoice, type ProxyMode, type Tab } from "../lib/store.ts";
 import { Omnibox } from "./Omnibox.tsx";
 import { SiteInfo } from "./SiteInfo.tsx";
+import { AdblockBadge } from "./panels/Adblock.tsx";
 import { ContextMenu, IconButton, cx, type MenuItem } from "./ui/primitives.tsx";
 import { MODE_COLOR } from "./TabStrip.tsx";
 import { tr } from "../lib/i18n.ts";
@@ -106,6 +107,7 @@ export function Toolbar({ tab }: { tab: Tab }) {
       </div>
 
       {tab.zoom !== 1 && <button type="button" onClick={() => setZoom("reset")} className="rounded-md px-1.5 text-xs text-muted hover:text-fg" title={tr("Reset zoom")}>{Math.round(tab.zoom * 100)}%</button>}
+      <AdblockBadge url={tab.url} onOpen={() => patchUI({ sidebar: sidebar === "privacy" ? null : "privacy" })} />
       <IconButton label={bookmarked ? tr("Remove bookmark (Ctrl+D)") : tr("Bookmark this page (Ctrl+D)")} data-testid="bookmark" disabled={!tab.url} onClick={() => toggleBookmark(tab)}>
         <Star size={15} className={bookmarked ? "fill-amber-300 text-amber-300" : ""} />
       </IconButton>

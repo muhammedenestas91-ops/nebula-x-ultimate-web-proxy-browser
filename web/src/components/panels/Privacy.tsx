@@ -7,6 +7,7 @@ import { activeTab, clearPersistedUserData, getState, patchSettings, setState, t
 import { Button, Toggle } from "../ui/primitives.tsx";
 import { tr } from "../../lib/i18n.ts";
 import { PERM_LABEL } from "../SiteInfo.tsx";
+import { AdblockSection } from "./Adblock.tsx";
 
 /** Compatibility mode (Scramjet) keeps its cookies/site storage in this browser's IndexedDB + Cache Storage. */
 export async function clearCompatData() {
@@ -62,6 +63,8 @@ export function PrivacyPanel() {
           {" "}{tr("Between your device and NEBULA X, security depends on how the server is deployed")} ({location.protocol === "https:" ? "HTTPS ✓" : tr("plain HTTP — put it behind TLS for real use")}).
         </p>
       </section>
+
+      <AdblockSection />
 
       <section className="rounded-xl border border-accent/40 bg-accent/5 p-3">
         <div className="mb-1 flex items-center gap-2 font-semibold"><EyeOff size={15} className="text-accent" /> {tr("Incognito")}</div>

@@ -74,6 +74,7 @@ export interface AppConfig {
     jpegQuality: number;
     maxDownloadBytes: number;
   };
+  adblock: { enabled: boolean; lists: string[] };
   logLevel: string;
 }
 
@@ -148,6 +149,10 @@ export function loadConfig(): AppConfig {
       idleTimeoutMs: envInt("NEBULA_REMOTE_IDLE_MS", 10 * 60_000),
       jpegQuality: envInt("NEBULA_REMOTE_JPEG_QUALITY", 70),
       maxDownloadBytes: envInt("NEBULA_REMOTE_MAX_DOWNLOAD", 512 * 1024 * 1024),
+    },
+    adblock: {
+      enabled: envBool("NEBULA_ADBLOCK", true),
+      lists: envList("NEBULA_ADBLOCK_LISTS"),
     },
     logLevel: env("LOG_LEVEL", "info")!,
   };

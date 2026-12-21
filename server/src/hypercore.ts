@@ -12,6 +12,7 @@ import { Metrics } from "./net/metrics.js";
 import { KeyedSemaphore, RateLimiter } from "./net/limiter.js";
 import { SessionStore } from "./session/store.js";
 import { openDatabase } from "./session/db.js";
+import { AdblockService, DEFAULT_LISTS } from "./adblock/service.js";
 
 export const PUBLIC_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../server/public");
 
@@ -26,6 +27,7 @@ export class Hypercore {
   readonly semaphore: KeyedSemaphore;
   readonly db: DatabaseSync;
   readonly sessions: SessionStore;
+  readonly adblock: AdblockService;
   readonly runtimeSource: string;
   readonly runtimeVersion: string;
 
@@ -43,6 +45,12 @@ export class Hypercore {
     this.semaphore = new KeyedSemaphore(config.limits.maxConcurrentPerSession);
     this.db = openDatabase(config.dataDir, opts.dbFile);
     this.sessions = new SessionStore(this.db);
+    this.adblock = new AdblockService({
+      enabled: config.adblock?.enabled ?? false,
+      lists: config.adblock?.lists.length ? config.adblock.lists : DEFAULT_LISTS,
+      dataDir: config.dataDir,
+      log: (m) => console.log(m),
+    });
     this.runtimeSource = readFileSync(path.join(PUBLIC_DIR, "runtime.js"), "utf8");
     this.runtimeVersion = createHash("sha256").update(this.runtimeSource).digest("hex").slice(0, 12);
     const prune = setInterval(() => this.sessions.pruneSessions(90 * 24 * 3600_000), 6 * 3600_000);
@@ -56,6 +64,7 @@ export class Hypercore {
   }
 
   async close() {
+    this.adblock.stop();
     this.sessions.close();
     await this.egress.close();
     this.db.close();

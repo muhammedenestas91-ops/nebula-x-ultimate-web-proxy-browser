@@ -83,6 +83,10 @@ export interface Settings {
   httpsWarning: boolean;
   autoLearning: boolean;
   showClock: boolean;
+  /** Built-in ad and tracker blocker (AdGuard filter lists). */
+  adblock: boolean;
+  /** Sites where the blocker is off. */
+  adblockAllow: string[];
 }
 
 export interface Bootstrap {
@@ -131,7 +135,7 @@ export interface State {
 export const DEFAULT_SETTINGS: Settings = {
   language: "tr", theme: "crimson", style: "elegant", elegantTint: "moon", fx: "high", searchEngine: "google", homepage: "newtab", defaultMode: "auto", defaultEngine: "auto",
   saveHistory: true, restoreTabs: true, lowPower: false, memorySaver: true, suspendAfterMin: 20, askDownloadLocation: false,
-  httpsWarning: true, autoLearning: true, showClock: true,
+  httpsWarning: true, autoLearning: true, showClock: true, adblock: true, adblockAllow: [],
 };
 
 export const DEFAULT_TILES: Tile[] = [

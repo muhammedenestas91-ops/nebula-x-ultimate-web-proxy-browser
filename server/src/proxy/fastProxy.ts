@@ -1,3 +1,4 @@
+import { resourceType } from "../adblock/service.js";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { Transform, pipeline, type Readable } from "node:stream";
 import zlib from "node:zlib";
@@ -86,7 +87,7 @@ function initiatorOf(req: IncomingMessage): URL | null {
   } catch { return null; }
 }
 
-function runtimeInject(core: Hypercore, cap: string, target: URL, cookies: string, cls: Classification): string {
+function runtimeInject(core: Hypercore, cap: string, sid: string, target: URL, cookies: string, cls: Classification): string {
   const cfg = {
     prefix: proxyPrefix(cap),
     url: target.href,
@@ -97,7 +98,7 @@ function runtimeInject(core: Hypercore, cap: string, target: URL, cookies: strin
     v: core.runtimeVersion,
   };
   const json = JSON.stringify(cfg).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
-  return `<script data-nx>self.__NX__=${json}</script><script data-nx src="${RUNTIME_PATH}?v=${core.runtimeVersion}"></script>`;
+  return `<script data-nx>self.__NX__=${json}</script><script data-nx src="${RUNTIME_PATH}?v=${core.runtimeVersion}"></script>${core.adblock.injectFor(sid, target.hostname)}`;
 }
 
 function downloadStub(url: string, filename: string, size: string | null): string {
@@ -176,6 +177,17 @@ export async function handleFastProxy(core: Hypercore, req: IncomingMessage, res
   let handedOff = false;
   try {
     target = validateTargetUrl(target, { allowPrivate: core.config.allowPrivateTargets, allowedPorts: core.config.allowedPorts });
+    // Built-in ad and tracker blocker (AdGuard filter lists): answered here, before anything is sent upstream.
+    const abType = resourceType(dest, isNavigation);
+    const abPage = isNavigation && abType === "document" ? target.hostname : (initiatorOf(req)?.hostname ?? null);
+    const blocked = core.adblock.check(info.sid, target, abType, abPage);
+    if (blocked) {
+      const h: Record<string, string> = { "x-nebula-blocked": "adblock", "cache-control": "no-store" };
+      if (abType === "subdocument") { res.writeHead(200, { ...h, "content-type": "text/html; charset=utf-8" }); res.end("<!doctype html><title></title>"); }
+      else if (blocked.redirect) { res.writeHead(200, { ...h, "content-type": "text/javascript; charset=utf-8" }); res.end("/* blocked by NEBULA X */"); }
+      else { res.writeHead(403, { ...h, "content-type": "text/plain; charset=utf-8" }); res.end(); }
+      return;
+    }
     const originKey = target.origin;
     if (!core.circuit.allow(originKey)) {
       throw new ProxyError("circuit_open", `Paused for ${Math.ceil(core.circuit.retryAfterMs(originKey) / 1000)}s after repeated failures`, 503);
@@ -372,7 +384,7 @@ export async function handleFastProxy(core: Hypercore, req: IncomingMessage, res
       out["content-type"] = ct.replace(/;\s*charset=[^;]*/i, "") + "; charset=utf-8";
       out["cache-control"] = "private, no-cache";
       const cookiesForJs = jar.getCookieStringSync(target.href, { http: false } as any);
-      const rewriter = createHtmlRewriter({ url: target, prefix: proxyPrefix(cap), inject: runtimeInject(core, cap, target, cookiesForJs, classification) });
+      const rewriter = createHtmlRewriter({ url: target, prefix: proxyPrefix(cap), inject: runtimeInject(core, cap, info.sid, target, cookiesForJs, classification) });
       res.writeHead(status, out);
       const stages: any[] = [upstream.body];
       if (decoder) stages.push(decoder);

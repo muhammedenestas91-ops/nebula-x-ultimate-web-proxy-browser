@@ -66,6 +66,22 @@ document.getElementById('jscookie').textContent='jscookie:'+(document.cookie.ind
         res.writeHead(200, { "content-type": "application/javascript", "content-encoding": "gzip", "cache-control": "public, max-age=600", "content-length": gz.length });
         return res.end(gz);
       }
+      case "/ads.html":
+        return html(`<!doctype html><html><head><title>Ad page</title></head><body>
+<h1 id="ads-title">Ad page</h1>
+<div class="nx-test-ad" id="ad1">AD BANNER</div>
+<div class="nx-site-ad" id="ad2">SITE AD</div>
+<p id="content">Real content</p>
+<script src="/nx-test-ad.js"></script>
+<img id="trk" src="/nx-tracker.gif">
+<script>document.getElementById("content").dataset.adran = String(!!window.NX_AD_RAN);</script>
+</body></html>`);
+      case "/nx-test-ad.js":
+        res.writeHead(200, { "content-type": "application/javascript" });
+        return res.end("window.NX_AD_RAN = true;");
+      case "/nx-tracker.gif":
+        res.writeHead(200, { "content-type": "image/png" });
+        return res.end(PNG);
       case "/api/data":
         res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
         return res.end(JSON.stringify({ ok: true, cookie: cookies }));
