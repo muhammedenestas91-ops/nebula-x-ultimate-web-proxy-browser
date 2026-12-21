@@ -15,10 +15,17 @@ import { Viewport } from "./components/Viewport.tsx";
 import { tr } from "./lib/i18n.ts";
 
 type Phase = "loading" | "login" | "ready" | "offline";
+const MAX_AUTO_RETRIES = 12;
+const AUTO_RETRY_SEC = 5;
+const mobileNow = () => window.matchMedia("(max-width: 767px)").matches;
 
 export function App() {
   const [phase, setPhase] = useState<Phase>("loading");
   const [bootError, setBootError] = useState<string | null>(null);
+  // Automatic retries while the server is unreachable (a free host waking up takes up to about a minute).
+  // Bounded: after MAX_AUTO_RETRIES only the Retry button remains.
+  const [autoTry, setAutoTry] = useState(0);
+  const [countdown, setCountdown] = useState(0);
   const theme = useStore((s) => s.settings.theme);
   const uiStyle = useStore((s) => s.settings.style);
   // Every component reads strings through tr(); re-rendering App on a language change updates them all.
@@ -35,7 +42,11 @@ export function App() {
       setState((s) => ({ ...s, boot: b }));
       if (b.authRequired && !b.cap) { setPhase("login"); return; }
       setPhase("ready");
+      setAutoTry(0);
       activate(getState().activeId); // load the restored active tab
+      // A separate content origin may be a relay on a host that sleeps when idle: wake it now, while the user
+      // is still on the New Tab page, so the first site does not wait for it. A plain no-cors GET, no data.
+      if (b.contentOrigin) void fetch(`${b.contentOrigin}/__nx/runtime.js?v=${b.runtimeVersion ?? ""}`, { mode: "no-cors", credentials: "omit" }).catch(() => {});
     } catch (e) {
       setBootError((e as Error).message);
       setPhase("offline");
@@ -43,6 +54,29 @@ export function App() {
   }, []);
 
   useEffect(() => { void boot(); }, [boot]);
+
+  useEffect(() => {
+    if (phase !== "offline" || autoTry >= MAX_AUTO_RETRIES) return;
+    setCountdown(AUTO_RETRY_SEC);
+    const tick = window.setInterval(() => setCountdown((c) => Math.max(0, c - 1)), 1000);
+    const go = window.setTimeout(() => { setAutoTry((n) => n + 1); setPhase("loading"); void boot(); }, AUTO_RETRY_SEC * 1000);
+    return () => { window.clearInterval(tick); window.clearTimeout(go); };
+  }, [phase, autoTry, boot]);
+
+  // Phone back button: closes the tab overview or the section sheet first instead of leaving NEBULA X.
+  // (Going back inside a page is the browser's own history and keeps working as before.)
+  const overlayOpen = useStore((s) => s.ui.mobileTabsOpen || (!!s.ui.sidebar && mobileNow()));
+  useEffect(() => {
+    if (!overlayOpen) return;
+    history.pushState({ nxOverlay: true }, "");
+    let popped = false;
+    const onPop = () => { popped = true; patchUI({ mobileTabsOpen: false, sidebar: null }); };
+    window.addEventListener("popstate", onPop);
+    return () => {
+      window.removeEventListener("popstate", onPop);
+      if (!popped && history.state?.nxOverlay) history.back();
+    };
+  }, [overlayOpen]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -132,6 +166,9 @@ export function App() {
             <p className="mb-4 text-left text-xs text-muted" data-testid="static-host-notice">
               {tr("This address only serves the interface files (static hosting such as Netlify, GitHub Pages or Vercel static). The proxy engine is a long-running Node.js server with WebSockets and a server-side browser, which static hosts cannot run. Deploy the full project to a server that runs Docker or Node.js (Google Cloud Run, Render, Railway, Fly.io or a VPS) and open that address instead.")}
             </p>
+          )}
+          {!staticHost && autoTry < MAX_AUTO_RETRIES && (
+            <p className="mb-3 text-xs text-muted" data-testid="auto-retry">{tr("The server may be waking up. Retrying in {s} s (attempt {n} of {max}).", { s: countdown, n: autoTry + 1, max: MAX_AUTO_RETRIES })}</p>
           )}
           <button className="rounded-xl bg-primary px-4 py-2 text-sm font-medium" onClick={() => { setPhase("loading"); void boot(); }}>{tr("Retry")}</button>
         </div>

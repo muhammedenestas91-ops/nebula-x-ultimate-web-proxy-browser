@@ -11,6 +11,13 @@ import { tr } from "../../lib/i18n.ts";
 const CATEGORIES = ["General", "Appearance", "Search", "Browser engine", "Proxy", "Privacy", "Security", "Downloads", "Performance", "Advanced"] as const;
 type Cat = (typeof CATEGORIES)[number];
 
+const SHORTCUTS: [string, string][] = [
+  ["Ctrl+T", "New tab"], ["Ctrl+Shift+N", "New incognito tab"], ["Ctrl+W", "Close tab"], ["Ctrl+Shift+T", "Reopen closed tab"],
+  ["Ctrl+Tab", "Next tab"], ["Ctrl+Shift+A", "Search tabs"], ["Ctrl+L", "Focus the address bar"], ["Ctrl+F", "Find in page"],
+  ["Ctrl+R / F5", "Reload"], ["Alt+← / Alt+→", "Back / forward"], ["Ctrl+D", "Bookmark this page"], ["Ctrl+H", "History"],
+  ["Ctrl+J", "Downloads"], ["Ctrl+ + / − / 0", "Zoom in / out / reset"], ["F11", "Full screen"],
+];
+
 export function SettingsPanel() {
   const [cat, setCat] = useState<Cat>("General");
   const s = useStore((st) => st.settings);
@@ -30,11 +37,30 @@ export function SettingsPanel() {
     try {
       const d = JSON.parse(await f.text());
       if (d.version !== 1) throw new Error(tr("unknown format"));
+      // Only well-formed entries are taken, so a damaged or hand-edited file cannot break the interface.
+      const settings: Partial<Settings> = {};
+      if (d.settings && typeof d.settings === "object") {
+        for (const [k, v] of Object.entries(d.settings as Record<string, unknown>)) {
+          const def = (DEFAULT_SETTINGS as unknown as Record<string, unknown>)[k];
+          if (def !== undefined && typeof v === typeof def && (typeof v !== "object" || Array.isArray(v) === Array.isArray(def))) (settings as Record<string, unknown>)[k] = v;
+        }
+      }
+      const webUrl = (u: unknown): u is string => typeof u === "string" && /^https?:\/\//i.test(u) && u.length < 4096;
+      const str = (v: unknown, max = 300) => (typeof v === "string" ? v.slice(0, max) : "");
+      const bookmarks = Array.isArray(d.bookmarks)
+        ? d.bookmarks.filter((b: { url?: unknown }) => b && webUrl(b.url)).slice(0, 5000).map((b: Record<string, unknown>) => ({
+            id: str(b.id, 64) || crypto.randomUUID(), url: b.url as string, title: str(b.title) || (b.url as string),
+            favicon: typeof b.favicon === "string" && b.favicon.length < 4096 ? b.favicon : null, folder: str(b.folder, 100), createdAt: Number(b.createdAt) || Date.now(),
+          }))
+        : null;
+      const tiles = Array.isArray(d.tiles)
+        ? d.tiles.filter((t: { url?: unknown }) => t && webUrl(t.url)).slice(0, 48).map((t: Record<string, unknown>) => ({ id: str(t.id, 64) || crypto.randomUUID(), title: str(t.title, 60) || (t.url as string), url: t.url as string }))
+        : null;
       setState((st) => ({
         ...st,
-        settings: { ...st.settings, ...(typeof d.settings === "object" ? d.settings : {}) },
-        bookmarks: Array.isArray(d.bookmarks) ? d.bookmarks : st.bookmarks,
-        tiles: Array.isArray(d.tiles) ? d.tiles : st.tiles,
+        settings: { ...st.settings, ...settings },
+        bookmarks: bookmarks ?? st.bookmarks,
+        tiles: tiles ?? st.tiles,
       }));
       toast(tr("Settings imported"));
     } catch (e) { toast(tr("Import failed: {msg}", { msg: (e as Error).message }), "error"); }
@@ -61,6 +87,14 @@ export function SettingsPanel() {
           {s.homepage !== "newtab" && <input aria-label={tr("Home page URL")} defaultValue={s.homepage} onBlur={(e) => set({ homepage: e.target.value || "newtab" })} className="w-full rounded-lg border border-line bg-black/30 px-2 py-1.5 outline-none" />}
           <Toggle checked={s.restoreTabs} onChange={(v) => set({ restoreTabs: v })} label={tr("Restore tabs on startup")} description={tr("Incognito tabs are never restored.")} />
           <Toggle checked={s.showClock} onChange={(v) => set({ showClock: v })} label={tr("Show clock on New Tab")} />
+          <div className="hidden pt-2 md:block" data-testid="shortcut-list">
+            <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-widest text-muted">{tr("Keyboard shortcuts")}</h3>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+              {SHORTCUTS.map(([keys, what]) => (
+                <div key={keys} className="contents"><dt><kbd className="rounded border border-line bg-black/30 px-1.5 py-0.5 font-mono text-[11px]">{keys}</kbd></dt><dd className="text-muted">{tr(what)}</dd></div>
+              ))}
+            </dl>
+          </div>
         </>}
         {cat === "Appearance" && <>
           <div role="radiogroup" aria-label={tr("Style")} className="grid grid-cols-2 gap-2">

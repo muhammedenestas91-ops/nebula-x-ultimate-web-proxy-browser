@@ -1,6 +1,7 @@
 export type ProxyErrorKind =
   | "blocked_target"   // SSRF protection refused the destination
   | "invalid_url"
+  | "context_expired"  // the tab's capability is unknown, e.g. the server restarted without its data
   | "dns"              // name did not resolve
   | "timeout"
   | "connect"          // TCP/TLS failure

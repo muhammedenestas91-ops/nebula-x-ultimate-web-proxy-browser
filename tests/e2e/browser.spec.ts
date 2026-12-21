@@ -158,6 +158,19 @@ test.describe("Fast proxy browsing", () => {
     await expect(frame(page).locator("#root")).toHaveCount(0); // no nested NEBULA X app
   });
 
+  test("a tab whose context the server forgot (restart) reopens once with a fresh one", async ({ page }) => {
+    await openApp(page);
+    let rewrites = 0;
+    // The first page load uses a capability the server does not know, exactly as after a restart.
+    await page.route(/\/fp\/[^/]+\/http\/127\.0\.0\.1:4655\/page2\.html/, (route) => {
+      if (rewrites++ > 0) return route.continue();
+      return route.continue({ url: route.request().url().replace(/\/fp\/[^/]+\//, "/fp/expired0000000000000000/") });
+    });
+    await go(page, `${FIX}/page2.html`, "omnibox-hero");
+    await expect(frame(page).locator("#p2")).toHaveText("second page");
+    expect(rewrites).toBe(2);
+  });
+
   test("blocked / failed targets show a classified error", async ({ page }) => {
     await openApp(page);
     await go(page, "http://127.0.0.1:1/", "omnibox-hero"); // port not allowed

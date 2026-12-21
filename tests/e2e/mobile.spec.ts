@@ -53,3 +53,20 @@ test("mobile tab overview: live previews, swipe to close, no sideways scrolling"
   await page.mouse.up();
   await expect(cards).toHaveCount(1);
 });
+
+test("phone back button closes the tab grid and the menu sheet instead of leaving the app", async ({ page }) => {
+  await openApp(page);
+  await go(page, `${FIX}/page2.html`, "omnibox-mobile");
+  await expect(frame(page).locator("#p2")).toBeVisible();
+  const appUrl = page.url();
+  await page.getByTestId("mobile-tabs").click();
+  await expect(page.getByTestId("mobile-tab-grid")).toBeVisible();
+  await page.goBack();
+  await expect(page.getByTestId("mobile-tab-grid")).toHaveCount(0);
+  await page.getByTestId("mobile-menu").click();
+  await expect(page.getByTestId("mobile-sheet")).toBeVisible();
+  await page.goBack();
+  await expect(page.getByTestId("mobile-sheet")).toHaveCount(0);
+  expect(page.url()).toBe(appUrl);
+  await expect(frame(page).locator("#p2")).toBeVisible();
+});

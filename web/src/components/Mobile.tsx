@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowLeft, ArrowRight, EyeOff, Menu, Plus, RotateCw, Star, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Copy, EyeOff, Menu, Plus, RotateCw, Search, Share2, Star, X } from "lucide-react";
 import { activate, closeTab, goBack, goForward, openTab, reload, stop, toggleBookmark } from "../lib/actions.ts";
-import { patchUI, useStore, type Tab } from "../lib/store.ts";
+import { patchUI, toast, useStore, type Tab } from "../lib/store.ts";
 import { Omnibox } from "./Omnibox.tsx";
 import { SECTIONS, SidebarPanel } from "./Sidebar.tsx";
 import { MODE_COLOR } from "./TabStrip.tsx";
@@ -198,6 +198,28 @@ function SwipeCard({ id, width, onClose, style, children }: { id: string; width:
   );
 }
 
+/** Quick actions for the page in the active tab (phones have no keyboard shortcuts or right-click menu). */
+function PageActions() {
+  const tab = useStore((s) => s.tabs.find((t) => t.id === s.activeId));
+  if (!tab?.url) return null;
+  const url = tab.url;
+  const share = async () => {
+    if (navigator.share) {
+      try { await navigator.share({ title: tab.title, url }); } catch { /* cancelled */ }
+    } else {
+      await navigator.clipboard.writeText(url).then(() => toast(tr("Address copied")), () => toast(tr("Could not copy the address"), "error"));
+    }
+  };
+  const act = "flex flex-1 flex-col items-center gap-1 rounded-xl px-2 py-2 text-[11px] text-muted active:bg-white/10";
+  return (
+    <div className="flex gap-1 border-b border-line px-3 pb-2 pt-1" data-testid="page-actions">
+      <button className={act} onClick={() => void share()}><Share2 size={18} className="text-fg" />{tr("Share")}</button>
+      <button className={act} onClick={() => void navigator.clipboard.writeText(url).then(() => toast(tr("Address copied")), () => toast(tr("Could not copy the address"), "error"))}><Copy size={18} className="text-fg" />{tr("Copy address")}</button>
+      <button className={act} onClick={() => patchUI({ sidebar: null, findOpen: true })}><Search size={18} className="text-fg" />{tr("Find in page")}</button>
+    </div>
+  );
+}
+
 /** Bottom sheet that hosts the sidebar sections on small screens (bottom navigation). */
 export function MobileSheet() {
   const section = useStore((s) => s.ui.sidebar);
@@ -210,6 +232,7 @@ export function MobileSheet() {
             initial={{ y: 60 }} animate={{ y: 0 }} exit={{ y: 60 }} transition={{ duration: 0.18 }} onClick={(e) => e.stopPropagation()}
           >
             <div className="mx-auto mt-2 h-1.5 w-10 rounded-full bg-white/20" />
+            <PageActions />
             <div className="min-h-0 flex-1 overflow-y-auto p-3"><SidebarPanel section={section} /></div>
             <nav className="no-scrollbar flex gap-1 overflow-x-auto border-t border-line p-2" aria-label={tr("Sections")}>
               {SECTIONS.map((s) => (

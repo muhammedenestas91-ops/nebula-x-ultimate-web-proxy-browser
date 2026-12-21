@@ -173,4 +173,5 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; overs
 
 /* A vertical scroller never scrolls sideways: a long word or address inside must not let the page slide left on a phone. */
 .overflow-y-auto:not(.overflow-x-auto), .overflow-auto:not(.overflow-x-auto) { overflow-x: hidden; }
-html, body { overflow-x: hidden; overscroll-behavior-x: none; }
+/* No pull-to-refresh of the whole app (it would reload NEBULA X, not the page) and no sideways bounce. */
+html, body { overflow-x: hidden; overscroll-behavior: none; }

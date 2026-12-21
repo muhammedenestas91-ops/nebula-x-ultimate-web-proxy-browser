@@ -12,6 +12,7 @@ const ERROR_TEXT: Record<string, string> = {
   connect: "Could not connect to the site.",
   tls: "The site's TLS certificate could not be verified — the connection was refused for your safety.",
   blocked_target: "This address points to a private or local network and is blocked by the proxy's security policy.",
+  context_expired: "The server restarted and this tab's session was renewed. Reload the page to continue.",
   invalid_url: "This address is not valid or uses a port that is not allowed.",
   circuit_open: "This site failed repeatedly; requests are paused briefly to protect it and you.",
   rate_limited: "Too many requests from this session. Wait a moment and try again.",

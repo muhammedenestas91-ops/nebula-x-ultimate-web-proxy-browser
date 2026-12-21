@@ -381,5 +381,5 @@ export async function createApp(config: AppConfig, opts: { dbFile?: string; webR
 }
 
 function isKnownAppPath(url: string) {
-  return /^\/(api|assets|scramjet|controller|epoxy|wisp|rb|__static|__nx|fc|~)(\/|\?|$)/.test(url) || url === "/" || url === "/index.html" || url === "/sw.js" || url.startsWith("/favicon") || url.startsWith("/manifest");
+  return /^\/(api|assets|scramjet|controller|epoxy|wisp|rb|__static|__nx|fc|~)(\/|\?|$)/.test(url) || url === "/" || url === "/index.html" || url === "/sw.js" || url.startsWith("/favicon") || url.startsWith("/manifest") || /^\/(icon-[a-z0-9-]+|apple-touch-icon)\.png(\?|$)/.test(url);
 }

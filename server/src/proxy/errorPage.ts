@@ -3,6 +3,7 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 const TITLES: Record<string, string> = {
   blocked_target: "Destination blocked",
   invalid_url: "Invalid address",
+  context_expired: "Session renewed",
   dns: "Site not found",
   timeout: "Connection timed out",
   connect: "Could not connect",
@@ -13,6 +14,7 @@ const TITLES: Record<string, string> = {
   upstream: "Connection error",
 };
 const HINTS: Record<string, string> = {
+  context_expired: "The server restarted and this tab's session ended. NEBULA X reopens the page; if it does not, press Try again.",
   blocked_target: "NEBULA X refuses to connect to local, private or reserved network addresses (SSRF protection).",
   dns: "The domain name could not be resolved. Check the spelling.",
   timeout: "The site took too long to respond. It may be overloaded or blocking this server's network.",
@@ -25,6 +27,7 @@ const HINTS: Record<string, string> = {
 const TITLES_TR: Record<string, string> = {
   blocked_target: "Hedef engellendi",
   invalid_url: "Geçersiz adres",
+  context_expired: "Oturum yenilendi",
   dns: "Site bulunamadı",
   timeout: "Bağlantı zaman aşımına uğradı",
   connect: "Bağlanılamadı",
@@ -35,6 +38,7 @@ const TITLES_TR: Record<string, string> = {
   upstream: "Bağlantı hatası",
 };
 const HINTS_TR: Record<string, string> = {
+  context_expired: "Sunucu yeniden başladı ve bu sekmenin oturumu sona erdi. NEBULA X sayfayı yeniden açıyor; açılmazsa Tekrar dene'ye basın.",
   blocked_target: "NEBULA X yerel, özel veya ayrılmış ağ adreslerine bağlanmayı reddeder (SSRF koruması).",
   dns: "Alan adı çözümlenemedi. Yazımı kontrol edin.",
   timeout: "Site yanıt vermekte çok gecikti. Aşırı yüklü olabilir ya da bu sunucunun ağını engelliyor olabilir.",

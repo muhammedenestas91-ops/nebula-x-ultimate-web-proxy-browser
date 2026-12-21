@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { capFor, fastProxyUrl, registerView, onPageNav, onPageLoaded, openTab, navigate } from "../../lib/actions.ts";
+import { capFor, fastProxyUrl, registerView, onPageNav, onPageLoaded, openTab, navigate, recoverExpiredContext } from "../../lib/actions.ts";
 import { challengeRetryUrl, escalation, looksBroken, modeAvailable, recordOutcome, setPreferred } from "../../lib/auto.ts";
 import { startDownload } from "../../lib/downloads.ts";
 import { getState, patchUI, updateTab, type Tab } from "../../lib/store.ts";
@@ -122,6 +122,12 @@ export function FastView({ tab, visible }: { tab: Tab; visible: boolean }) {
           void startDownload(d.url, { incognito: t.incognito, filename: d.filename || undefined });
           break;
         case "error":
+          if (d.kind === "context_expired") {
+            void recoverExpiredContext(t.id).then((ok) => {
+              if (!ok) updateTab(t.id, (x) => ({ status: { ...x.status, loading: false, error: { kind: d.kind, message: d.message } } }));
+            });
+            break;
+          }
           updateTab(t.id, (x) => ({ status: { ...x.status, loading: false, error: { kind: d.kind, message: d.message } } }));
           break;
         case "find-result":

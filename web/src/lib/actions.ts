@@ -37,6 +37,31 @@ async function ensureIncognitoCap() {
   setState((s) => ({ ...s, incognitoCap: cap }));
 }
 
+/**
+ * The server forgot this tab's browsing context (e.g. it restarted). Fetch a
+ * fresh one and reopen the same address once. Throttled per tab so a server
+ * that keeps forgetting cannot cause a reload loop.
+ */
+const lastRecovery = new Map<string, number>();
+export async function recoverExpiredContext(tabId: string): Promise<boolean> {
+  const now = Date.now();
+  if (now - (lastRecovery.get(tabId) ?? 0) < 30_000) return false;
+  lastRecovery.set(tabId, now);
+  const tab = getState().tabs.find((t) => t.id === tabId);
+  if (!tab?.url) return false;
+  try {
+    if (tab.incognito) {
+      const { cap } = await api.incognito();
+      setState((s) => ({ ...s, incognitoCap: cap }));
+    } else {
+      const boot = await api.bootstrap();
+      setState((s) => ({ ...s, boot }));
+    }
+  } catch { return false; }
+  navigate(tabId, tab.url, { keepHistory: true, reason: "context-renewed" });
+  return true;
+}
+
 export async function openTab(opts: { url?: string | null; incognito?: boolean; background?: boolean; mode?: ProxyMode; engine?: EngineChoice; afterId?: string } = {}) {
   if (opts.incognito) {
     try { await ensureIncognitoCap(); } catch { toast(tr("Could not create an incognito context on the server"), "error"); return null; }

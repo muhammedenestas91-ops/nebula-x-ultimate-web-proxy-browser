@@ -159,7 +159,10 @@ export async function handleFastProxy(core: Hypercore, req: IncomingMessage, res
   };
 
   const info = parsed ? core.sessions.resolveCap(parsed.cap) : null;
-  if (!parsed || !info) return fail(new ProxyError("invalid_url", "Unknown or expired browsing context. Reload NEBULA X.", 404));
+  if (!parsed) return fail(new ProxyError("invalid_url", "Not a proxy address", 404));
+  // Unknown capability: usually the server restarted (a free host sleeping) and lost its sessions. The tab
+  // reports it and NEBULA X reopens the page with a fresh context (FastView).
+  if (!info) return fail(new ProxyError("context_expired", "This tab's browsing context expired (the server restarted). NEBULA X reopens the page.", 404));
   if (!target) return fail(new ProxyError("invalid_url", "Malformed proxy URL", 400));
   const cap = info.cap;
 
