@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { ShieldCheck, ShieldOff } from "lucide-react";
+import { useAdblockInfo } from "../../lib/adblock.ts";
 import { ELEGANT_TINTS } from "../../lib/tints.ts";
 import { InstallButton } from "../Install.tsx";
 import { Nebula } from "../ui/Nebula.tsx";
@@ -86,6 +88,20 @@ export function TintPicker({ className }: { className?: string }) {
           style={{ background: `radial-gradient(circle at 35% 30%, #ffffffaa, ${t.color} 45%, ${t.color})` }} />
       ))}
     </div>
+  );
+}
+
+/** Blocker counter for the new tab page: what the built-in AdGuard filtering has stopped this session. */
+function BlockedStat({ quiet }: { quiet?: boolean }) {
+  const on = useStore((s) => s.settings.adblock);
+  const info = useAdblockInfo();
+  const n = info?.stats.total ?? 0;
+  return (
+    <button type="button" onClick={() => patchUI({ sidebar: "privacy" })} data-testid="newtab-blocked"
+      className={cx("mx-auto flex items-center gap-2 rounded-full px-3 py-1 text-xs transition", quiet ? "text-muted hover:text-fg" : "nx-chip border border-line bg-surface/60 text-muted hover:text-fg")}>
+      {on ? <ShieldCheck size={13} className="text-emerald-300" /> : <ShieldOff size={13} />}
+      {on ? tr("{n} ads and trackers blocked this session", { n: n.toLocaleString(locale()) }) : tr("Ad blocker is off")}
+    </button>
   );
 }
 
@@ -266,6 +282,7 @@ function FuturisticNewTab({ tab }: { tab: Tab }) {
         <div className="w-full max-w-2xl">
           <div className="nx-hud"><div className="nx-frame"><div className="bg-surface"><Omnibox tab={tab} variant="hero" autoFocusKey={focusKey} /></div></div></div>
           <EngineChips />
+          <div className="mt-2 flex justify-center"><BlockedStat /></div>
           <div className="nx-panel neon-border mt-3 flex flex-wrap items-center justify-center gap-x-5 gap-y-3 rounded-2xl px-4 py-3 text-xs text-muted">
             <ModeSelect tab={tab} />
             <div className="flex items-center gap-2">
@@ -315,6 +332,7 @@ function ElegantNewTab({ tab }: { tab: Tab }) {
           <div className="w-full max-w-2xl">
             <Omnibox tab={tab} variant="hero" skin="pill" autoFocusKey={focusKey} />
             <EngineChips quiet />
+            <div className="mt-2 flex justify-center"><BlockedStat quiet /></div>
             <div className="mt-4 flex flex-wrap items-center justify-center gap-x-6 gap-y-3 text-xs text-muted"><ModeSelect tab={tab} /><TintPicker /></div>
           </div>
           <div className="mt-[8vh] w-full space-y-6">

@@ -158,6 +158,7 @@ export function SettingsPanel() {
           <div className="text-xs">{tr("Egress connections")}: {(boot?.egress ?? []).map((e) => e.label).join(", ") || "—"}</div>
         </>}
         {cat === "Privacy" && <>
+          <Toggle checked={s.adblock} onChange={(v) => set({ adblock: v })} label={tr("Block ads and trackers")} description={tr("AdGuard filter lists, built in. Can also be turned off for single sites in the Privacy center.")} />
           <Toggle checked={s.saveHistory} onChange={(v) => set({ saveHistory: v })} label={tr("Save browsing history")} />
           <Toggle checked={s.autoLearning} onChange={(v) => set({ autoLearning: v })} label={tr("Learn proxy mode per site")} />
           <Button variant="outline" onClick={() => patchUI({ sidebar: "privacy" })}>{tr("Open Privacy center")}</Button>

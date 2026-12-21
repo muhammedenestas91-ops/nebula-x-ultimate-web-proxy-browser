@@ -560,4 +560,7 @@ export const TR: Record<string, string> = {
   "Link copied": "Bağlantı kopyalandı",
   "Copy link": "Bağlantıyı kopyala",
   "Open on phone (QR)": "Telefonda aç (QR)",
+  "AdGuard filter lists, built in. Can also be turned off for single sites in the Privacy center.": "Yerleşik AdGuard filtre listeleri. Gizlilik merkezinden tek tek siteler için de kapatılabilir.",
+  "{n} ads and trackers blocked this session": "Bu oturumda {n} reklam ve izleyici engellendi",
+  "Ad blocker is off": "Reklam engelleyici kapalı",
 };
