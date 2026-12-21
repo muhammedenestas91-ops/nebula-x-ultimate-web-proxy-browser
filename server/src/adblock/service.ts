@@ -9,6 +9,8 @@ export const DEFAULT_LISTS = [`${REGISTRY}/2_optimized.txt`, `${REGISTRY}/13_opt
 const REFRESH_MS = 24 * 3600_000;
 const MAX_LIST_BYTES = 32 * 1024 * 1024;
 const MAX_SESSIONS = 20_000;
+/** Counter key for Compatibility-mode blocks (the page is not known there). */
+export const COMPAT_KEY = "(compat)";
 
 export interface AdblockPrefs { enabled: boolean; allow: string[] }
 export interface AdblockStatus { available: boolean; loading: boolean; updatedAt: number | null; lists: number; networkRules: number; cosmeticRules: number; error: string | null }
@@ -138,6 +140,16 @@ export class AdblockService {
     if (!r.blocked) return null;
     this.count(sid, pageHost ?? target.hostname);
     return { redirect: r.redirect || type === "script" };
+  }
+
+  /** Compatibility mode: whether a tunnel to this host is refused (host-level rules only; the global switch applies). */
+  blocksConnection(sid: string | undefined, hostname: string): boolean {
+    if (!this.engine) return false;
+    const p = sid ? this.prefs.get(sid) : undefined;
+    if (p && !p.enabled) return false;
+    if (!this.engine.blocksHost(hostname)) return false;
+    if (sid) this.count(sid, COMPAT_KEY);
+    return true;
   }
 
   private count(sid: string, host: string) {

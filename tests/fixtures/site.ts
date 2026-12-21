@@ -89,6 +89,9 @@ const a = document.getElementById("a");
 a.src = URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));
 document.getElementById("play").onclick = () => a.play();
 </script>`);
+      case "/compat-ad.html": // "localhost" is on the test filter list; 127.0.0.1 is not
+        return html(`<!doctype html><title>Compat ads</title><h1 id="h">Compat ads</h1>
+<img id="ok" src="/img.png"><img id="ad" src="${origin.replace("127.0.0.1", "localhost")}/img.png">`);
       case "/ads.html":
         return html(`<!doctype html><html><head><title>Ad page</title></head><body>
 <h1 id="ads-title">Ad page</h1>

@@ -317,6 +317,16 @@ test.describe("Other engines", () => {
     await expect(f.locator("#h")).toHaveText("Hello Fixture", { timeout: 30_000 });
     await expect(f.locator("#fetch")).toHaveText("fetch:true");
   });
+
+  test("Compatibility mode refuses tunnels to hosts on the blocker's lists", async ({ page }) => {
+    await openApp(page);
+    await page.getByLabel("Mode").selectOption("compat");
+    await go(page, `${FIX}/compat-ad.html`, "omnibox-hero");
+    const f = page.frameLocator('[data-mode="compat"]');
+    await expect(f.locator("#h")).toHaveText("Compat ads", { timeout: 30_000 });
+    await expect.poll(() => f.locator("#ok").evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth), { timeout: 15_000 }).toBe(1);
+    await expect.poll(() => f.locator("#ad").evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth), { timeout: 15_000 }).toBe(0);
+  });
 });
 
 test.describe("Change style", () => {

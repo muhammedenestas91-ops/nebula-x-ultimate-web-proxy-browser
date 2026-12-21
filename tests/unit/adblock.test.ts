@@ -85,3 +85,17 @@ test("adblock: third-party uses registrable domains; fetch destinations map to t
   assert.equal(resourceType("iframe", true), "subdocument");
   assert.equal(resourceType("document", true), "document");
 });
+
+test("adblock: host-level check for Compatibility mode tunnels", () => {
+  const h = new FilterEngine();
+  h.add("||ads.example^\n||cdn.example^$script\n@@||ok.ads.example^\n||path.example/ads/");
+  h.addHosts("||tracker.test^\n@@||safe.tracker.test^\n");
+  assert.equal(h.blocksHost("ads.example"), true);
+  assert.equal(h.blocksHost("x.ads.example"), true);
+  assert.equal(h.blocksHost("ok.ads.example"), false);
+  assert.equal(h.blocksHost("cdn.example"), false); // has options: needs the request type
+  assert.equal(h.blocksHost("path.example"), false); // needs the path
+  assert.equal(h.blocksHost("tracker.test"), true);
+  assert.equal(h.blocksHost("safe.tracker.test"), false);
+  assert.equal(h.blocksHost("example.com"), false);
+});

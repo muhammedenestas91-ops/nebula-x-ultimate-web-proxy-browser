@@ -110,6 +110,9 @@ export class FilterEngine {
   /** Hosts from DNS-style lists: blocked only as third-party requests, so a site's own pages keep working. */
   private dnsHosts = new Set<string>();
   private dnsExcept = new Set<string>();
+  /** Plain `||host^` rules without options (and their plain exceptions): usable where only the host is known. */
+  private pureHosts = new Set<string>();
+  private pureExcept = new Set<string>();
   private genericHide = new Set<string>();
   private genericHideExcept = new Set<string>();
   private siteHide = new Map<string, Set<string>>();
@@ -201,6 +204,8 @@ export class FilterEngine {
     }
     if (rule.redirect && rule.types && !rule.types.has("script")) rule.redirect = false;
     const lower = p.toLowerCase();
+    const pure = /^\|\|([a-z0-9.-]+)\^?$/.exec(lower);
+    if (pure && !opts) (exception ? this.pureExcept : this.pureHosts).add(pure[1].replace(/\.$/, ""));
     const hostM = /^\|\|([a-z0-9.-]+)(.*)$/.exec(lower);
     if (hostM && hostM[1].includes(".") && !rule.page) {
       const host = hostM[1].replace(/\.$/, "");
@@ -284,6 +289,16 @@ export class FilterEngine {
       return { blocked: false, redirect: false };
     }
     return { blocked: true, redirect: (hit as NetRule).redirect };
+  }
+
+  /**
+   * Host-level check for connections where only the host name is known (Compatibility mode's encrypted tunnels):
+   * the DNS-style list and plain `||host^` rules, minus their exceptions. Like DNS-level blocking.
+   */
+  blocksHost(hostname: string): boolean {
+    const sfx = hostSuffixes(hostname.toLowerCase().replace(/\.$/, ""));
+    if (sfx.some((h) => this.dnsExcept.has(h) || this.pureExcept.has(h))) return false;
+    return sfx.some((h) => this.dnsHosts.has(h) || this.pureHosts.has(h));
   }
 
   /** Page-level exceptions ($document, $urlblock, $elemhide, $generichide) for a page host. */

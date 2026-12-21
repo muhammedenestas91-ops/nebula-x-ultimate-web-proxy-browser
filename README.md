@@ -168,8 +168,10 @@ blocker off entirely or for single sites. Measured on the build machine: about 2
 rules, ~0.3 s to load, ~20 µs per request check, about 60 MB more server memory.
 
 Not supported (these rules are skipped rather than guessed at): regular-expression rules, scriptlets (`#%#`), extended
-CSS (`#?#`, `#$#`) and options that rewrite requests (`removeparam`, `csp`, `replace`, ...). Compatibility and Remote
-modes are not filtered. The filter lists are AdGuard's work, under their own licence (GPL-3.0); they are downloaded at
+CSS (`#?#`, `#$#`) and options that rewrite requests (`removeparam`, `csp`, `replace`, ...). In Compatibility mode the
+traffic is encrypted end to end, so only the host name is known: there the blocker refuses tunnels to hosts on the DNS
+filter and plain `||host^` rules (like DNS-level blocking; the global switch applies, per-site exceptions cannot).
+Remote Browser mode is not filtered. The filter lists are AdGuard's work, under their own licence (GPL-3.0); they are downloaded at
 run time and are not part of this repository.
 
 ## Technical limitations (honest list)
