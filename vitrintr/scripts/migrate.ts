@@ -1,5 +1,6 @@
-import { loadConfig } from '../src/server/config.ts';
+import { loadConfig, loadDotEnv } from '../src/server/config.ts';
 import { openDb, migrate } from '../src/server/db.ts';
+loadDotEnv();
 const cfg = loadConfig();
 const db = openDb(cfg.databasePath);
 const applied = migrate(db);

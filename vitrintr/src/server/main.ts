@@ -1,6 +1,7 @@
-import { loadConfig } from './config.ts';
+import { loadConfig, loadDotEnv } from './config.ts';
 import { buildApp } from './app.ts';
 
+loadDotEnv();
 const cfg = loadConfig();
 const app = await buildApp(cfg);
 const close = async () => { await app.close(); process.exit(0); };

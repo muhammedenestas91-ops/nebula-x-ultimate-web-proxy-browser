@@ -48,3 +48,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     androidCertSha256: (env.ANDROID_CERT_SHA256 || '').split(',').map((s) => s.trim()).filter(Boolean),
   };
 }
+
+/** .env dosyası varsa yükler (Node yerleşik). Ortamda zaten tanımlı değişkenler ezilmez. */
+export function loadDotEnv(path = '.env') {
+  try { process.loadEnvFile(path); } catch { /* dosya yok */ }
+}

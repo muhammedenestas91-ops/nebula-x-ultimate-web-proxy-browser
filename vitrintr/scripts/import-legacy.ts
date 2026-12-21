@@ -2,10 +2,11 @@
 // HİÇBİR kayıt yayınlanmaz: mağazalar editör inceleme kuyruğuna, kampanyalar taslağa girer.
 // Kullanım: npm run db:import-legacy -- [yol/data.js]   (varsayılan: legacy/v3.2/data.js)
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { loadConfig } from '../src/server/config.ts';
+import { loadConfig, loadDotEnv } from '../src/server/config.ts';
 import { openDb, migrate } from '../src/server/db.ts';
 import { importLegacy } from '../src/server/legacy-import.ts';
 
+loadDotEnv();
 const cfg = loadConfig();
 const path = process.argv[2] || 'legacy/v3.2/data.js';
 const db = openDb(cfg.databasePath);

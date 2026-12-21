@@ -10,3 +10,7 @@ playwright-report/
 android/**/build/
 android/.gradle/
 android/local.properties
+data/demo-credentials.txt
+data/import-report-*.json
+.env.*
+!.env.example

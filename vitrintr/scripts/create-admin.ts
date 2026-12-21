@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { randomUUID } from 'node:crypto';
-import { loadConfig } from '../src/server/config.ts';
+import { loadConfig, loadDotEnv } from '../src/server/config.ts';
 import { openDb, migrate, get, run } from '../src/server/db.ts';
 import { hashPassword, passwordProblem } from '../src/server/auth.ts';
 
@@ -22,6 +22,7 @@ async function readSecret(prompt: string): Promise<string> {
   return pw;
 }
 
+loadDotEnv();
 const cfg = loadConfig();
 const db = openDb(cfg.databasePath);
 migrate(db);

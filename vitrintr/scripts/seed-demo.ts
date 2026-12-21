@@ -2,7 +2,7 @@
 // Kaynak: v3.2 metinlerinden türetilmiş ÖRNEK koşullar + örnek kampanyalar. Gerçek doğrulama yerine geçmez.
 import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
-import { loadConfig } from '../src/server/config.ts';
+import { loadConfig, loadDotEnv } from '../src/server/config.ts';
 import { openDb, migrate, all, get, run, tx, type DB } from '../src/server/db.ts';
 import { importLegacy } from '../src/server/legacy-import.ts';
 import { hashPassword } from '../src/server/auth.ts';
@@ -109,6 +109,7 @@ export async function seedDemo(db: DB, nowIso: string, staffPassword: string) {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
+  loadDotEnv();
   const cfg = loadConfig();
   if (cfg.mode === 'production') { console.error('seed-demo üretimde çalıştırılamaz (APP_MODE=production).'); process.exit(1); }
   const pw = process.env.DEMO_STAFF_PASSWORD;

@@ -103,7 +103,7 @@ export async function buildApp(cfg: Config, opts: { db?: DB } = {}): Promise<Fas
     const ct = String(reply.getHeader('content-type') ?? '');
     if (ct.includes('text/html')) {
       reply.header('Content-Security-Policy', [
-        "default-src 'self'", `script-src 'self' 'nonce-${req.ctx?.cspNonce ?? 'none'}'`, "style-src 'self'", "img-src 'self' data:", "font-src 'self'",
+        "default-src 'self'", `script-src 'self' 'nonce-${req.ctx?.cspNonce ?? 'none'}'`, `style-src 'self' 'nonce-${req.ctx?.cspNonce ?? 'none'}'`, "img-src 'self' data:", "font-src 'self'",
         "connect-src 'self'", "manifest-src 'self'", "worker-src 'self'", "frame-ancestors 'none'", "base-uri 'self'", "form-action 'self'", "object-src 'none'",
       ].join('; '));
     }
