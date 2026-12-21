@@ -1,7 +1,9 @@
 import { useState } from "react";
+import { useInstall } from "./Install.tsx";
+import { useInstallable } from "../lib/install.ts";
 import {
   ArrowLeft, ArrowRight, Bookmark, Cpu, Download, EllipsisVertical, EyeOff, Gauge, History, Home, Lock, LockOpen, Maximize, Minus,
-  PanelLeft, Plus, RotateCw, Search, Settings, Shield, Star, X, Zap, Layers, MonitorSmartphone,
+  PanelLeft, Plus, RotateCw, Search, Settings, Shield, Star, X, Zap, Layers, MonitorSmartphone, MonitorDown,
 } from "lucide-react";
 import { goBack, goForward, goHome, openTab, reload, setTabEngine, setTabMode, stop, toggleBookmark } from "../lib/actions.ts";
 import { modeAvailable } from "../lib/auto.ts";
@@ -51,6 +53,8 @@ export function Toolbar({ tab }: { tab: Tab }) {
   const canFwd = tab.effectiveMode === "remote" ? !!tab.url : tab.history.index < tab.history.entries.length - 1;
   const secure = tab.url?.startsWith("https:");
 
+  const installable = useInstallable();
+  const install = useInstall();
   const mainItems: MenuItem[] = [
     { label: tr("New tab"), icon: <Plus size={14} />, hint: "Ctrl+T", onClick: () => void openTab() },
     { label: tr("New incognito tab"), icon: <EyeOff size={14} />, hint: "Ctrl+Shift+N", onClick: () => void openTab({ incognito: true }) },
@@ -67,6 +71,7 @@ export function Toolbar({ tab }: { tab: Tab }) {
     { label: tr("Privacy center"), icon: <Shield size={14} />, onClick: () => patchUI({ sidebar: "privacy" }) },
     { label: tr("Performance monitor"), icon: <Gauge size={14} />, onClick: () => patchUI({ sidebar: "performance" }) },
     { label: tr("Settings"), icon: <Settings size={14} />, onClick: () => patchUI({ sidebar: "settings" }) },
+    ...(installable ? [{ separator: true, label: "" }, { label: tr("Install NEBULA X"), icon: <MonitorDown size={14} />, onClick: () => void install.run() }] : []),
   ];
 
   return (
@@ -109,6 +114,7 @@ export function Toolbar({ tab }: { tab: Tab }) {
         {activeDownloads > 0 && <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-secondary px-1 text-[10px] font-bold text-black">{activeDownloads}</span>}
       </IconButton>
       <IconButton label={tr("Menu")} data-testid="main-menu" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setMenu({ x: r.right - 220, y: r.bottom + 4, kind: "main" }); }}><EllipsisVertical size={16} /></IconButton>
+      {install.dialog}
       {menu && <ContextMenu x={menu.x} y={menu.y} items={menu.kind === "main" ? mainItems : modeMenuItems(tab)} onClose={() => setMenu(null)} />}
     </div>
   );

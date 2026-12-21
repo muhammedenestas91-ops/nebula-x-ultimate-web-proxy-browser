@@ -7,6 +7,9 @@ import { MODE_OPTIONS, THEMES } from "../views/NewTab.tsx";
 import { Button, Select, Toggle, cx } from "../ui/primitives.tsx";
 import { clearCompatData } from "./Privacy.tsx";
 import { tr } from "../../lib/i18n.ts";
+import { MonitorDown } from "lucide-react";
+import { useInstall } from "../Install.tsx";
+import { useInstallable } from "../../lib/install.ts";
 
 const CATEGORIES = ["General", "Appearance", "Search", "Browser engine", "Proxy", "Privacy", "Security", "Downloads", "Performance", "Advanced"] as const;
 type Cat = (typeof CATEGORIES)[number];
@@ -20,6 +23,8 @@ const SHORTCUTS: [string, string][] = [
 
 export function SettingsPanel() {
   const [cat, setCat] = useState<Cat>("General");
+  const installable = useInstallable();
+  const install = useInstall();
   const s = useStore((st) => st.settings);
   const boot = useStore((st) => st.boot);
   const set = (p: Partial<Settings>) => patchSettings(p);
@@ -87,6 +92,13 @@ export function SettingsPanel() {
           {s.homepage !== "newtab" && <input aria-label={tr("Home page URL")} defaultValue={s.homepage} onBlur={(e) => set({ homepage: e.target.value || "newtab" })} className="w-full rounded-lg border border-line bg-black/30 px-2 py-1.5 outline-none" />}
           <Toggle checked={s.restoreTabs} onChange={(v) => set({ restoreTabs: v })} label={tr("Restore tabs on startup")} description={tr("Incognito tabs are never restored.")} />
           <Toggle checked={s.showClock} onChange={(v) => set({ showClock: v })} label={tr("Show clock on New Tab")} />
+          {installable && (
+            <div className="flex items-center justify-between gap-4 py-1">
+              <span className="text-sm text-fg">{tr("Install NEBULA X")}<span className="block text-xs text-muted">{tr("Its own window and icon on your desktop or home screen.")}</span></span>
+              <Button variant="outline" data-testid="settings-install" onClick={() => void install.run()}><MonitorDown size={14} /> {tr("Install")}</Button>
+            </div>
+          )}
+          {install.dialog}
           <div className="hidden pt-2 md:block" data-testid="shortcut-list">
             <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-widest text-muted">{tr("Keyboard shortcuts")}</h3>
             <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">

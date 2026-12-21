@@ -4,7 +4,7 @@ export type ProxyMode = "auto" | "fast" | "compat" | "remote";
 export type EffectiveMode = "fast" | "compat" | "remote";
 export type EngineChoice = "auto" | "chromium" | "firefox" | "webkit";
 export type UIStyle = "futuristic" | "elegant";
-export type ThemeId = "nebula" | "cyber" | "amoled" | "crimson" | "midnight";
+export type ThemeId = "nebula" | "cyber" | "amoled" | "crimson" | "midnight" | "emerald" | "gold" | "ice" | "sakura";
 export type SidebarSection = "home" | "search" | "tabs" | "bookmarks" | "history" | "downloads" | "privacy" | "performance" | "settings";
 
 export interface PageTiming { ttfb?: number; dcl?: number; load?: number; navStart?: number; measuredLoadMs?: number }

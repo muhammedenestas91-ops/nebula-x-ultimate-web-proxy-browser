@@ -121,7 +121,7 @@ export function Login({ onDone }: { onDone(): void }) {
         {err && <p className="mb-3 text-sm text-red-300" role="alert">{err}</p>}
         <Button variant="primary" type="submit" disabled={busy || !pw} className="w-full justify-center">{tr("Unlock")}</Button>
         {!elegant && (
-          <div className="nx-anim-fade mt-4 flex items-center justify-center gap-2" role="radiogroup" aria-label={tr("Theme")}>
+          <div className="nx-anim-fade mt-4 flex flex-wrap items-center justify-center gap-2" role="radiogroup" aria-label={tr("Theme")}>
             {THEMES.map((t) => (
               <button key={t.id} type="button" role="radio" aria-checked={theme === t.id} title={tr(t.name)} aria-label={tr("Theme {name}", { name: tr(t.name) })}
                 onClick={() => patchSettings({ theme: t.id, themeChosen: true })}

@@ -178,6 +178,16 @@ test.describe("Fast proxy browsing", () => {
     expect(new URL(page.url()).search).toBe("");
   });
 
+  test("Install button explains how to install when the browser offers no prompt", async ({ page }) => {
+    await openApp(page);
+    await page.getByTestId("install-app").click();
+    const dialog = page.getByRole("dialog", { name: "Install NEBULA X" });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator("li")).toHaveCount(2);
+    await dialog.getByRole("button", { name: "OK" }).click();
+    await expect(dialog).toHaveCount(0);
+  });
+
   test("blocked / failed targets show a classified error", async ({ page }) => {
     await openApp(page);
     await go(page, "http://127.0.0.1:1/", "omnibox-hero"); // port not allowed

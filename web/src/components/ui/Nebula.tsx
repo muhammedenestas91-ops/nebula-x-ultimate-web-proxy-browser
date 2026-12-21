@@ -22,6 +22,10 @@ const PALETTE: Record<ThemeId, [string, string, string, string]> = {
   amoled: ["#000000", "#a78bfa", "#00d4ff", "#ff0080"],
   crimson: ["#0a0305", "#ef4444", "#fb7185", "#f59e0b"],
   midnight: ["#060914", "#6366f1", "#38bdf8", "#f472b6"],
+  emerald: ["#020a07", "#10b981", "#a3e635", "#22d3ee"],
+  gold: ["#0a0803", "#f59e0b", "#fde047", "#fb7185"],
+  ice: ["#04080c", "#7dd3fc", "#e0f2fe", "#a5b4fc"],
+  sakura: ["#0b0509", "#f472b6", "#f9a8d4", "#c084fc"],
 };
 const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as [number, number, number];
 

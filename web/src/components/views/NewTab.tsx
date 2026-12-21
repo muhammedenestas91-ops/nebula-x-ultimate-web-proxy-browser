@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { InstallButton } from "../Install.tsx";
 import { Nebula } from "../ui/Nebula.tsx";
 import { Logo, LogoEmblem } from "../ui/Logo.tsx";
 import { flushSync } from "react-dom";
@@ -19,6 +20,10 @@ export const THEMES: { id: ThemeId; name: string; swatch: string[] }[] = [
   { id: "amoled", name: "AMOLED Black", swatch: ["#000000", "#a78bfa", "#00d4ff"] },
   { id: "crimson", name: "Crimson Red", swatch: ["#ef4444", "#fb7185", "#f59e0b"] },
   { id: "midnight", name: "Midnight", swatch: ["#6366f1", "#38bdf8", "#f472b6"] },
+  { id: "emerald", name: "Emerald Green", swatch: ["#10b981", "#a3e635", "#22d3ee"] },
+  { id: "gold", name: "Royal Gold", swatch: ["#f59e0b", "#fde047", "#fb7185"] },
+  { id: "ice", name: "Ice Blue", swatch: ["#7dd3fc", "#e0f2fe", "#a5b4fc"] },
+  { id: "sakura", name: "Sakura Pink", swatch: ["#f472b6", "#f9a8d4", "#c084fc"] },
 ];
 export const MODE_OPTIONS: { value: ProxyMode; label: string }[] = [
   { value: "auto", label: "Automatic" }, { value: "fast", label: "Fast Proxy" }, { value: "compat", label: "Compatibility" }, { value: "remote", label: "Remote Browser" },
@@ -70,11 +75,14 @@ export function toggleStyle() {
 
 function ChangeButton({ elegant }: { elegant: boolean }) {
   return (
+    <div className="absolute right-3 top-3 z-10 flex items-center gap-2 sm:right-5 sm:top-5">
+    <InstallButton elegant={elegant} />
     <button type="button" data-testid="change-style" onClick={toggleStyle} title={tr("Switch style")} aria-label={tr("Switch style")}
-      className={cx("absolute right-3 top-3 z-10 flex items-center gap-2 rounded-full px-4 py-2 text-sm transition sm:right-5 sm:top-5",
+      className={cx("flex items-center gap-2 rounded-full px-4 py-2 text-sm transition",
         elegant ? "border border-white/15 bg-white/[0.06] text-fg hover:bg-white/[0.12]" : "nx-chip border border-primary/50 bg-surface/80 font-display text-xs tracking-[0.2em] text-fg shadow-[0_0_22px_-6px_var(--nx-primary)] hover:border-secondary")}>
       <WandSparkles size={15} className={elegant ? "text-primary" : "text-secondary"} /> Change
     </button>
+    </div>
   );
 }
 
@@ -246,7 +254,7 @@ function FuturisticNewTab({ tab }: { tab: Tab }) {
             <ModeSelect tab={tab} />
             <div className="flex items-center gap-2">
               <Palette size={14} className="text-accent" /><span className="uppercase tracking-widest">{tr("Theme")}</span>
-              <div className="flex gap-1.5">
+              <div className="flex flex-wrap justify-center gap-1.5">
                 {THEMES.map((t) => (
                   <button key={t.id} type="button" title={tr(t.name)} aria-label={tr("Theme {name}", { name: tr(t.name) })} onClick={() => patchSettings({ theme: t.id, themeChosen: true })}
                     className={cx("nx-chip h-7 w-7 rounded-full border-2", settings.theme === t.id ? "border-white shadow-[0_0_14px_-2px_var(--nx-primary)]" : "border-transparent opacity-60 hover:opacity-100")}
