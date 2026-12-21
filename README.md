@@ -14,8 +14,9 @@ A high-performance web proxy browser. It gives every site three real engines plu
 | **Automatic** | Starts with the lightest engine known to work for the site (your own measurements first, then hints) and moves up only after a **measured** failure. Remote Browser is never used for every page. | Default. |
 
 Browser features: tabs with groups, pinning, drag-and-drop, sound indicator and mute; a built-in **ad and tracker
-blocker** with AdGuard filter lists (switch off globally or per site); **reading mode** (F9); dark colours per site;
-find in page, zoom, print (Ctrl+P); bookmarks, history, downloads manager; "Open on phone" QR code; per-site
+blocker** with AdGuard filter lists (switch off globally or per site, element picker, your own rules); **reading mode**
+(F9, text size, colours, read aloud); dark colours per site; find in page, zoom remembered per site, print (Ctrl+P);
+bookmarks with a bookmarks bar, history, downloads manager; "Open on phone" QR code; per-site
 permissions; incognito; privacy center and performance monitor; installable app (PWA, Android APK); a phone layout
 with bottom bar, tab overview and menu sheet; Turkish and English UI; themes; touch games for 1–4 players.
 
