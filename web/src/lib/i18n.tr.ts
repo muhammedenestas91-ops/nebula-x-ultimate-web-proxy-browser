@@ -391,6 +391,7 @@ export const TR: Record<string, string> = {
   "Suspended to save memory": "Bellek tasarrufu için askıya alındı",
   "Switch": "Değiştir",
   "Switch style": "Stili değiştir",
+  "Go to that tab / the last tab": "O sekmeye / son sekmeye git",
   "Switch to tab": "Sekmeye geç",
   "switched": "değiştirildi",
   "Tabs": "Sekmeler",

@@ -1,6 +1,6 @@
 import { printPage, toggleReader } from "./pagetools.ts";
 import { getState, patchSettings, patchUI, activeTab, updateTab } from "./store.ts";
-import { openTab, closeTab, reopenClosed, reload, goBack, goForward, cycleTab, toggleBookmark, viewFor } from "./actions.ts";
+import { openTab, closeTab, reopenClosed, reload, goBack, goForward, cycleTab, toggleBookmark, viewFor, activate } from "./actions.ts";
 
 export interface KeyLike { key: string; ctrl?: boolean; meta?: boolean; shift?: boolean; alt?: boolean }
 
@@ -56,6 +56,13 @@ export function dispatchShortcut(k: KeyLike): boolean {
   if (mod && key === "h") { patchUI({ sidebar: getState().ui.sidebar === "history" ? null : "history" }); return true; }
   if (mod && key === "j") { patchUI({ sidebar: getState().ui.sidebar === "downloads" ? null : "downloads" }); return true; }
   if (mod && key === "tab") { cycleTab(k.shift ? -1 : 1); return true; }
+  if (mod && !k.shift && /^[1-9]$/.test(key)) {
+    // Ctrl+1…8 jump to that tab, Ctrl+9 to the last one, as in other browsers.
+    const tabs = getState().tabs;
+    const target = key === "9" ? tabs[tabs.length - 1] : tabs[Number(key) - 1];
+    if (target) activate(target.id);
+    return true;
+  }
   if (mod && (key === "=" || key === "+")) { setZoom(1); return true; }
   if (mod && key === "-") { setZoom(-1); return true; }
   if (mod && key === "0") { setZoom("reset"); return true; }

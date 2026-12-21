@@ -61,6 +61,11 @@ test.describe("Fast proxy browsing", () => {
     await page.keyboard.press("Control+Shift+T");
     await expect(page.getByTestId("tab")).toHaveCount(2);
     await expect(frame(page).locator("#h")).toHaveText("Hello Fixture");
+    // Ctrl+1 jumps to the first tab, Ctrl+9 to the last one.
+    await page.keyboard.press("Control+1");
+    await expect(frame(page).locator("#p2")).toBeVisible();
+    await page.keyboard.press("Control+9");
+    await expect(frame(page).locator("#h")).toBeVisible();
   });
 
   test("target=_blank links open a real NEBULA tab", async ({ page }) => {
