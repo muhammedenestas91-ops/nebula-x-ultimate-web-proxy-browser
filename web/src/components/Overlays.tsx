@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { LogoEmblem } from "./ui/Logo.tsx";
 import { AnimatePresence, motion } from "motion/react";
-import { AlertTriangle, Eye, EyeOff, Info, KeyRound, MapPin, Mic, Monitor, Bell, Video, XCircle } from "lucide-react";
+import { AlertTriangle, Eye, EyeOff, Info, KeyRound, WandSparkles, MapPin, Mic, Monitor, Bell, Video, XCircle } from "lucide-react";
 import { api } from "../lib/api.ts";
 import { answerPermission } from "../lib/permissions.ts";
 import { capFor } from "../lib/actions.ts";
 import { remoteClient } from "../lib/remote.ts";
-import { getState, patchUI, useStore } from "../lib/store.ts";
-import { Button, Modal } from "./ui/primitives.tsx";
+import { getState, patchSettings, patchUI, useStore } from "../lib/store.ts";
+import { THEMES, toggleStyle } from "./views/NewTab.tsx";
+import { Button, Modal, cx } from "./ui/primitives.tsx";
 import { tr } from "../lib/i18n.ts";
 
 const PERM: Record<string, { label: string; icon: React.ReactNode }> = {
@@ -86,6 +87,9 @@ export function Login({ onDone }: { onDone(): void }) {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [show, setShow] = useState(false);
+  const style = useStore((s) => s.settings.style);
+  const theme = useStore((s) => s.settings.theme);
+  const elegant = style === "elegant";
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true); setErr(null);
@@ -94,7 +98,12 @@ export function Login({ onDone }: { onDone(): void }) {
     finally { setBusy(false); }
   };
   return (
-    <div className="starfield grid h-full place-items-center p-4">
+    <div className="starfield relative grid h-full place-items-center p-4">
+      <button type="button" data-testid="change-style" onClick={toggleStyle} title={tr("Switch style")} aria-label={tr("Switch style")}
+        className={cx("nx-press absolute right-3 top-3 flex items-center gap-2 rounded-full px-4 py-2 text-sm transition sm:right-5 sm:top-5",
+          elegant ? "border border-white/15 bg-white/[0.06] text-fg hover:bg-white/[0.12]" : "border border-primary/50 bg-surface/80 font-display text-xs tracking-[0.2em] text-fg shadow-[0_0_22px_-6px_var(--nx-primary)] hover:border-secondary")}>
+        <WandSparkles size={15} className={elegant ? "text-primary" : "text-secondary"} /> Change
+      </button>
       <form onSubmit={submit} className="nx-anim-dialog glass neon-border flex w-full max-w-sm flex-col items-center rounded-2xl p-6 text-center" data-testid="login">
         <LogoEmblem className="mb-3 h-24 w-24" logo="h-[4.25rem] w-[4.25rem]" />
         <h1 className="text-gradient mb-1 font-display text-2xl font-black tracking-[0.22em]">NEBULA X</h1>
@@ -111,6 +120,16 @@ export function Login({ onDone }: { onDone(): void }) {
         </label>
         {err && <p className="mb-3 text-sm text-red-300" role="alert">{err}</p>}
         <Button variant="primary" type="submit" disabled={busy || !pw} className="w-full justify-center">{tr("Unlock")}</Button>
+        {!elegant && (
+          <div className="nx-anim-fade mt-4 flex items-center justify-center gap-2" role="radiogroup" aria-label={tr("Theme")}>
+            {THEMES.map((t) => (
+              <button key={t.id} type="button" role="radio" aria-checked={theme === t.id} title={tr(t.name)} aria-label={tr("Theme {name}", { name: tr(t.name) })}
+                onClick={() => patchSettings({ theme: t.id, themeChosen: true })}
+                className={cx("nx-press h-7 w-7 rounded-full border-2 transition", theme === t.id ? "border-white shadow-[0_0_14px_-2px_var(--nx-primary)]" : "border-transparent opacity-60 hover:opacity-100")}
+                style={{ background: `linear-gradient(135deg, ${t.swatch.join(",")})` }} />
+            ))}
+          </div>
+        )}
       </form>
     </div>
   );
