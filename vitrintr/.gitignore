@@ -1,0 +1,11 @@
+node_modules/
+dist/
+var/
+.env
+test-results/
+playwright-report/
+*.keystore
+*.jks
+android/local.properties
+android/.gradle/
+android/**/build/

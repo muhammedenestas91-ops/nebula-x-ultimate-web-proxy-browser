@@ -1,0 +1,10 @@
+import { loadConfig } from './config.ts';
+import { buildApp, purge } from './app.ts';
+import { DAY } from '../shared/time.ts';
+const config = loadConfig();
+const { app, db, catalog } = await buildApp(config);
+purge(db, Date.now());
+setInterval(() => purge(db, Date.now()), DAY).unref();
+await app.listen({ port: config.port, host: config.host });
+console.log(`VitrinTR (${config.env}) ${config.baseUrl} · ${catalog.data.published.length} yayında mağaza`);
+for (const s of ['SIGINT', 'SIGTERM'] as const) process.on(s, () => { app.close().then(() => process.exit(0)); });
