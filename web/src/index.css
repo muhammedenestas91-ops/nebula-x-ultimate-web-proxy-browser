@@ -160,6 +160,12 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; overs
   --nx-primary: #c9b88f; --nx-secondary: #9fb4c7; --nx-accent: #e8dcc0;
   --nx-text: #eeebe4; --nx-muted: #9399a3; --nx-border: rgb(238 235 228 / 0.12);
 }
+[data-style="elegant"][data-tint="silver"] { --nx-primary: #cfd6e0; --nx-secondary: #9aa8b8; --nx-accent: #eef2f7; }
+[data-style="elegant"][data-tint="rose"] { --nx-primary: #e3a6b4; --nx-secondary: #b9a2c9; --nx-accent: #f3d4dc; }
+[data-style="elegant"][data-tint="sage"] { --nx-primary: #a9c4a0; --nx-secondary: #9fb9b2; --nx-accent: #dbe8d3; }
+[data-style="elegant"][data-tint="ocean"] { --nx-primary: #8ec5e0; --nx-secondary: #a0b8d8; --nx-accent: #d3ecf7; }
+[data-style="elegant"][data-tint="lavender"] { --nx-primary: #b8a6e8; --nx-secondary: #a6b6e3; --nx-accent: #e2dafa; }
+[data-style="elegant"][data-tint="amber"] { --nx-primary: #e6b366; --nx-secondary: #c9a27e; --nx-accent: #f5dcae; }
 [data-style="elegant"] .neon-border { box-shadow: none; }
 [data-style="elegant"] .neon-focus:focus-within { box-shadow: 0 0 0 3px rgb(238 235 228 / 0.08); }
 [data-style="elegant"] .text-gradient { background: none; color: var(--nx-text); }

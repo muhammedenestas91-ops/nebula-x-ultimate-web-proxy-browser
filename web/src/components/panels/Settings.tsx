@@ -3,7 +3,7 @@ import { api } from "../../lib/api.ts";
 import { compatSupported } from "../../lib/auto.ts";
 import { SEARCH_PROVIDERS } from "../../lib/search.ts";
 import { DEFAULT_SETTINGS, getState, patchSettings, patchUI, setState, toast, useStore, type EngineChoice, type ProxyMode, type Settings } from "../../lib/store.ts";
-import { MODE_OPTIONS, THEMES } from "../views/NewTab.tsx";
+import { MODE_OPTIONS, THEMES, TintPicker } from "../views/NewTab.tsx";
 import { Button, Select, Toggle, cx } from "../ui/primitives.tsx";
 import { clearCompatData } from "./Privacy.tsx";
 import { tr } from "../../lib/i18n.ts";
@@ -118,6 +118,12 @@ export function SettingsPanel() {
               </button>
             ))}
           </div>
+          {s.style === "elegant" && (
+            <div className="flex items-center justify-between gap-4 py-1">
+              <span className="text-sm text-fg">{tr("Colour")}</span>
+              <TintPicker className="justify-end" />
+            </div>
+          )}
           {s.style === "elegant" && <p className="text-xs text-muted">{tr("Colour themes apply to the Futuristic style.")}</p>}
           <div className="grid grid-cols-2 gap-2">
             {THEMES.map((t) => (

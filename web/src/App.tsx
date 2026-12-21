@@ -28,6 +28,7 @@ export function App() {
   const [countdown, setCountdown] = useState(0);
   const theme = useStore((s) => s.settings.theme);
   const uiStyle = useStore((s) => s.settings.style);
+  const tint = useStore((s) => s.settings.elegantTint);
   // Every component reads strings through tr(); re-rendering App on a language change updates them all.
   const language = useStore((s) => s.settings.language);
   const fx = useStore((s) => (s.settings.lowPower ? "off" : s.settings.fx));
@@ -82,7 +83,8 @@ export function App() {
     document.documentElement.dataset.theme = theme;
     document.documentElement.dataset.fx = fx;
     document.documentElement.dataset.style = uiStyle;
-  }, [theme, fx, uiStyle]);
+    document.documentElement.dataset.tint = tint;
+  }, [theme, fx, uiStyle, tint]);
 
   useEffect(() => {
     document.documentElement.lang = language;

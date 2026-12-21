@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ELEGANT_TINTS } from "../../lib/tints.ts";
 import { InstallButton } from "../Install.tsx";
 import { Nebula } from "../ui/Nebula.tsx";
 import { Logo, LogoEmblem } from "../ui/Logo.tsx";
@@ -71,6 +72,21 @@ export function toggleStyle() {
   const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
   if (doc.startViewTransition && getState().settings.fx !== "off" && !matchMedia("(prefers-reduced-motion: reduce)").matches) doc.startViewTransition(apply);
   else apply();
+}
+
+/** Accent colours of the elegant style: small quiet swatches. */
+export function TintPicker({ className }: { className?: string }) {
+  const tint = useStore((s) => s.settings.elegantTint);
+  return (
+    <div role="radiogroup" aria-label={tr("Colour")} className={cx("flex flex-wrap items-center justify-center gap-2", className)} data-testid="tint-picker">
+      {ELEGANT_TINTS.map((t) => (
+        <button key={t.id} type="button" role="radio" aria-checked={tint === t.id} title={tr(t.name)} aria-label={tr(t.name)}
+          onClick={() => patchSettings({ elegantTint: t.id })}
+          className={cx("nx-press h-6 w-6 rounded-full border transition", tint === t.id ? "scale-110 border-white/80 ring-2 ring-white/20" : "border-white/15 opacity-70 hover:opacity-100")}
+          style={{ background: `radial-gradient(circle at 35% 30%, #ffffffaa, ${t.color} 45%, ${t.color})` }} />
+      ))}
+    </div>
+  );
 }
 
 function ChangeButton({ elegant }: { elegant: boolean }) {
@@ -284,7 +300,7 @@ function ElegantNewTab({ tab }: { tab: Tab }) {
   return (
     <div className="relative h-full overflow-hidden bg-[#06080c]" data-testid="newtab" data-style="elegant">
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_80%_at_45%_60%,#122030,#06080c_70%)]">
-        <Water still={still} paused={covered} />
+        <Water still={still} paused={covered} tint={settings.elegantTint} />
       </div>
       <div className="absolute left-4 top-3 z-10 select-none sm:left-6 sm:top-4"><span className="flex items-center gap-2"><Logo line className="h-7 w-7 text-fg/85" /><span className="nx-serif text-[2rem] italic leading-none text-fg">Nebula</span></span></div>
       <ChangeButton elegant />
@@ -299,7 +315,7 @@ function ElegantNewTab({ tab }: { tab: Tab }) {
           <div className="w-full max-w-2xl">
             <Omnibox tab={tab} variant="hero" skin="pill" autoFocusKey={focusKey} />
             <EngineChips quiet />
-            <div className="mt-4 flex justify-center text-xs text-muted"><ModeSelect tab={tab} /></div>
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-x-6 gap-y-3 text-xs text-muted"><ModeSelect tab={tab} /><TintPicker /></div>
           </div>
           <div className="mt-[8vh] w-full space-y-6">
             <Tiles tab={tab} panel="nx-quiet" />

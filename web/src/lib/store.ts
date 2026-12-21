@@ -1,3 +1,4 @@
+import type { ElegantTint } from "./tints.ts";
 import { useRef, useSyncExternalStore } from "react";
 
 export type ProxyMode = "auto" | "fast" | "compat" | "remote";
@@ -64,6 +65,8 @@ export interface Settings {
   style: UIStyle;
   /** Set once the user picks a style themselves; until then the default (elegant) applies. */
   styleChosen?: boolean;
+  /** Accent colour of the elegant style. */
+  elegantTint: ElegantTint;
   /** Set once a theme is picked by hand; until then the default (Crimson Red) applies. */
   themeChosen?: boolean;
   fx: "high" | "low" | "off";
@@ -124,7 +127,7 @@ export interface State {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  language: "tr", theme: "crimson", style: "elegant", fx: "high", searchEngine: "google", homepage: "newtab", defaultMode: "auto", defaultEngine: "auto",
+  language: "tr", theme: "crimson", style: "elegant", elegantTint: "moon", fx: "high", searchEngine: "google", homepage: "newtab", defaultMode: "auto", defaultEngine: "auto",
   saveHistory: true, restoreTabs: true, lowPower: false, memorySaver: true, suspendAfterMin: 20, askDownloadLocation: false,
   httpsWarning: true, autoLearning: true, showClock: true,
 };

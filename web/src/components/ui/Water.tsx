@@ -1,3 +1,4 @@
+import { waterGrade, type ElegantTint } from "../../lib/tints.ts";
 import { useEffect, useRef } from "react";
 
 /*
@@ -30,6 +31,7 @@ precision mediump float;
 uniform vec2 r;      // drawing-buffer size in pixels
 uniform float t;     // seconds
 uniform float k;     // drawing-buffer pixels per CSS pixel
+uniform vec3 grade;  // colour grade for the chosen accent (1, 1, 1 = moonlight)
 
 float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float noise(vec2 p){
@@ -124,6 +126,7 @@ void main(){
   col = mix(col, shade, 0.45 * clamp((length(e2) - 0.45) / 0.55, 0.0, 1.0));
   col = mix(col, shade, 0.25 * clamp(1.0 - top / 0.25, 0.0, 1.0));
   col = mix(col, shade, 0.70 * clamp((top - 0.75) / 0.25, 0.0, 1.0));
+  col *= grade;
   col += (hash(gl_FragCoord.xy) - 0.5) / 255.0;
   gl_FragColor = vec4(col, 1.0);
 }`;
@@ -131,11 +134,14 @@ void main(){
 const SCALES = [1, 0.82, 0.66, 0.52, 0.4];
 
 /** `paused`: something covers the water (a sheet on a phone); keep the last frame and draw nothing until uncovered. */
-export function Water({ still = false, paused = false }: { still?: boolean; paused?: boolean }) {
+export function Water({ still = false, paused = false, tint = "moon" }: { still?: boolean; paused?: boolean; tint?: ElegantTint }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const pausedRef = useRef(paused);
   const kickRef = useRef<() => void>(() => {});
   useEffect(() => { pausedRef.current = paused; kickRef.current(); }, [paused]);
+  const gradeRef = useRef<(id: ElegantTint) => void>(() => {});
+  const tintRef = useRef(tint);
+  useEffect(() => { tintRef.current = tint; gradeRef.current(tint); }, [tint]);
 
   useEffect(() => {
     const canvas = ref.current;
@@ -164,6 +170,8 @@ export function Water({ still = false, paused = false }: { still?: boolean; paus
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     const uR = gl.getUniformLocation(prog, "r"), uT = gl.getUniformLocation(prog, "t"), uK = gl.getUniformLocation(prog, "k");
+    const uG = gl.getUniformLocation(prog, "grade");
+    gl.uniform3fv(uG, waterGrade(tintRef.current));
 
     // Resolution: up to 1.25 buffer pixels per CSS pixel, at most 1600 px wide, times the adaptive step.
     let level = 0, sizedLevel = -1;
@@ -193,10 +201,11 @@ export function Water({ still = false, paused = false }: { still?: boolean; paus
     const software = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(renderer);
     const reduce = still || software || matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduce) {
+      gradeRef.current = (id) => { gl.uniform3fv(uG, waterGrade(id)); draw(performance.now()); };
       draw(performance.now());
       const ro = new ResizeObserver(() => draw(performance.now()));
       ro.observe(canvas);
-      return () => { ro.disconnect(); gl.getExtension("WEBGL_lose_context")?.loseContext(); };
+      return () => { gradeRef.current = () => {}; ro.disconnect(); gl.getExtension("WEBGL_lose_context")?.loseContext(); };
     }
 
     // Up to 60 fps. Every 40 frames the average frame time is checked: under ~45 fps the resolution drops one
@@ -222,12 +231,13 @@ export function Water({ still = false, paused = false }: { still?: boolean; paus
     };
     const kick = () => { last = 0; frames = 0; spent = 0; if (!raf && !stopped && !document.hidden && onScreen && !pausedRef.current) raf = requestAnimationFrame(loop); };
     kickRef.current = kick;
+    gradeRef.current = (id) => { gl.uniform3fv(uG, waterGrade(id)); if (stopped || pausedRef.current) draw(performance.now()); };
     const io = new IntersectionObserver(([e]) => { onScreen = e.isIntersecting; kick(); });
     io.observe(canvas);
     document.addEventListener("visibilitychange", kick);
     kick();
     return () => {
-      kickRef.current = () => {};
+      kickRef.current = () => {}; gradeRef.current = () => {};
       cancelAnimationFrame(raf); io.disconnect(); document.removeEventListener("visibilitychange", kick);
       gl.getExtension("WEBGL_lose_context")?.loseContext();
     };

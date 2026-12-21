@@ -7,7 +7,7 @@ import { answerPermission } from "../lib/permissions.ts";
 import { capFor } from "../lib/actions.ts";
 import { remoteClient } from "../lib/remote.ts";
 import { getState, patchSettings, patchUI, useStore } from "../lib/store.ts";
-import { THEMES, toggleStyle } from "./views/NewTab.tsx";
+import { THEMES, TintPicker, toggleStyle } from "./views/NewTab.tsx";
 import { Button, Modal, cx } from "./ui/primitives.tsx";
 import { tr } from "../lib/i18n.ts";
 
@@ -120,6 +120,7 @@ export function Login({ onDone }: { onDone(): void }) {
         </label>
         {err && <p className="mb-3 text-sm text-red-300" role="alert">{err}</p>}
         <Button variant="primary" type="submit" disabled={busy || !pw} className="w-full justify-center">{tr("Unlock")}</Button>
+        {elegant && <TintPicker className="nx-anim-fade mt-4" />}
         {!elegant && (
           <div className="nx-anim-fade mt-4 flex flex-wrap items-center justify-center gap-2" role="radiogroup" aria-label={tr("Theme")}>
             {THEMES.map((t) => (
