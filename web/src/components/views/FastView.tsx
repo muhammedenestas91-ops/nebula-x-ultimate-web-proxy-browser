@@ -4,7 +4,7 @@ import { challengeRetryUrl, escalation, looksBroken, modeAvailable, recordOutcom
 import { startDownload } from "../../lib/downloads.ts";
 import { getState, patchUI, toast, updateTab, type Tab } from "../../lib/store.ts";
 import { darkFor } from "../../lib/pagetools.ts";
-import { refreshAdblockInfo } from "../../lib/adblock.ts";
+import { addOwnRule, refreshAdblockInfo } from "../../lib/adblock.ts";
 import { handlePermissionRequest } from "../../lib/permissions.ts";
 import { dispatchShortcut } from "../../lib/shortcuts.ts";
 import { tr } from "../../lib/i18n.ts";
@@ -84,6 +84,7 @@ export function FastView({ tab, visible }: { tab: Tab; visible: boolean }) {
     reader: () => post({ __nxcmd: "reader" }),
     dark: (on) => post({ __nxcmd: "dark", on }),
     mute: (on) => post({ __nxcmd: "mute", on }),
+    pick: () => post({ __nxcmd: "pick" }),
   }), [tab.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (tab.zoom !== 1 || shimAlive.current) post({ __nxcmd: "zoom", factor: tab.zoom }); }, [tab.zoom]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -105,6 +106,14 @@ export function FastView({ tab, visible }: { tab: Tab; visible: boolean }) {
           updateTab(t.id, { reader: false, audible: false });
           if (t.muted) post({ __nxcmd: "mute", on: true });
           break;
+        case "picked": {
+          const host = (() => { try { return new URL(t.url ?? "").hostname.replace(/^www\./, ""); } catch { return null; } })();
+          if (host && typeof d.selector === "string" && d.selector && d.selector.length < 500) {
+            addOwnRule(`${host}##${d.selector}`);
+            toast(tr("Element hidden on {host}. Undo it under My rules in the Privacy center.", { host }));
+          }
+          break;
+        }
         case "audio":
           updateTab(t.id, { audible: !!d.audible });
           break;

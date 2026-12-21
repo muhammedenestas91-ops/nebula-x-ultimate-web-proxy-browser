@@ -11,7 +11,7 @@ import { tr } from "./i18n.ts";
 export interface ViewHandle {
   back?(): void; forward?(): void; reload(): void; stop(): void;
   find(q: string, step: number): void; findClear(): void; zoom(f: number): void;
-  print?(): void; reader?(): void; dark?(on: boolean): void; mute?(on: boolean): void;
+  print?(): void; reader?(): void; dark?(on: boolean): void; mute?(on: boolean): void; pick?(): void;
 }
 const views = new Map<string, ViewHandle>();
 export function registerView(tabId: string, h: ViewHandle) { views.set(tabId, h); return () => { if (views.get(tabId) === h) views.delete(tabId); }; }

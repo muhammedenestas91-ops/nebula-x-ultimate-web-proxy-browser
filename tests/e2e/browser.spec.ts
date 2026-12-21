@@ -252,6 +252,24 @@ test.describe("Fast proxy browsing", () => {
     await expect(d).toContainText(`${FIX}/page2.html`);
   });
 
+  test("element picker hides what was clicked, also after a reload; My rules shows the rule", async ({ page }) => {
+    await openApp(page);
+    await go(page, `${FIX}/page2.html`, "omnibox-hero");
+    const target = frame(page).locator("#p2");
+    await expect(target).toBeVisible();
+    await page.getByTestId("main-menu").click();
+    await page.getByText("Hide an element on this page…").click();
+    await target.click();
+    await expect(target).toBeHidden();
+    await page.getByTestId("reload").click();
+    await expect(frame(page).locator("#p2")).toBeAttached();
+    await expect(frame(page).locator("#p2")).toBeHidden();
+    expect(await frame(page).locator("style[data-nx]").last().textContent()).toContain("#p2");
+    await page.getByTestId("sidebar-privacy").click();
+    await page.getByTestId("adblock-rules").locator("summary").click();
+    await expect(page.getByTestId("adblock-rules").locator("textarea")).toHaveValue("127.0.0.1###p2");
+  });
+
   test("games: open from the sidebar, play tic-tac-toe and Reflex Arena, close", async ({ page }) => {
     await openApp(page);
     await page.getByTestId("sidebar-games").click();

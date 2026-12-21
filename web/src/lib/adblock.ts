@@ -45,10 +45,10 @@ export function startAdblockSync() {
   const push = () => {
     const s = getState();
     if (!s.boot?.cap) return;
-    const key = JSON.stringify([s.settings.adblock, s.settings.adblockAllow, s.boot.cap]);
+    const key = JSON.stringify([s.settings.adblock, s.settings.adblockAllow, s.settings.adblockRules, s.boot.cap]);
     if (key === last) return;
     last = key;
-    void api.adblock(s.settings.adblock, s.settings.adblockAllow).then(() => refreshAdblockInfo(), () => { last = ""; });
+    void api.adblock(s.settings.adblock, s.settings.adblockAllow, s.settings.adblockRules ?? []).then(() => refreshAdblockInfo(), () => { last = ""; });
   };
   push();
   const un = subscribe(push);
@@ -77,4 +77,10 @@ export function countFor(i: AdblockInfo | null, url: string | null | undefined):
   let h: string;
   try { h = new URL(url).hostname; } catch { return 0; }
   return i.stats.byHost[h] ?? 0;
+}
+
+/** Adds a rule of the user's own (the element picker uses `site##selector`). */
+export function addOwnRule(rule: string) {
+  const rules = getState().settings.adblockRules ?? [];
+  if (!rules.includes(rule)) patchSettings({ adblockRules: [...rules, rule] });
 }

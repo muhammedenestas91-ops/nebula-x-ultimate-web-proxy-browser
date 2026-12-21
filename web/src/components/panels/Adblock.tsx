@@ -1,8 +1,10 @@
-import { ShieldBan, ShieldCheck, ShieldOff, X } from "lucide-react";
+import { useState } from "react";
+import { MousePointerClick, ShieldBan, ShieldCheck, ShieldOff, X } from "lucide-react";
+import { pageToolsAvailable, pickElement } from "../../lib/pagetools.ts";
 import { api } from "../../lib/api.ts";
 import { countFor, hostOfUrl, isAllowed, refreshAdblockInfo, toggleSite, useAdblockInfo } from "../../lib/adblock.ts";
 import { reload } from "../../lib/actions.ts";
-import { activeTab, patchSettings, toast, useStore } from "../../lib/store.ts";
+import { activeTab, patchSettings, patchUI, toast, useStore } from "../../lib/store.ts";
 import { locale, tr } from "../../lib/i18n.ts";
 import { Button, Toggle, cx } from "../ui/primitives.tsx";
 
@@ -77,10 +79,42 @@ export function AdblockSection() {
               </div>
             </div>
           )}
+          {tab.url && (
+            <Button variant="outline" className="w-full" disabled={!pageToolsAvailable(tab)} data-testid="adblock-pick"
+              onClick={() => { if (window.matchMedia("(max-width: 767px)").matches) patchUI({ sidebar: null }); pickElement(tab); }}>
+              <MousePointerClick size={13} /> {tr("Hide an element on this page…")}
+            </Button>
+          )}
+          <OwnRules />
           <button className="text-[11px] text-muted underline-offset-2 hover:underline" onClick={async () => { await api.adblockResetStats().catch(() => {}); refreshAdblockInfo(); }}>{tr("Reset counters")}</button>
         </div>
       )}
     </section>
+  );
+}
+
+/** "My rules": the user's own filter rules (AdGuard syntax), including the ones the element picker made. */
+function OwnRules() {
+  const rules = useStore((s) => s.settings.adblockRules ?? []);
+  const [text, setText] = useState<string | null>(null);
+  const value = text ?? rules.join("\n");
+  const save = () => {
+    const next = value.split("\n").map((l) => l.trim()).filter(Boolean).slice(0, 500);
+    patchSettings({ adblockRules: next });
+    setText(null);
+    toast(tr("Rules saved. Reload the page to see them."));
+  };
+  return (
+    <details className="rounded-lg border border-line p-2 text-xs" data-testid="adblock-rules">
+      <summary className="cursor-pointer select-none font-semibold text-fg/90">{tr("My rules")} ({rules.length})</summary>
+      <p className="my-1.5 text-muted">{tr("One rule per line, AdGuard syntax: ||ads.example.com^ blocks a host, example.com##.banner hides an element on a site.")}</p>
+      <textarea value={value} onChange={(e) => setText(e.target.value)} rows={5} spellCheck={false} aria-label={tr("My rules")}
+        className="w-full resize-y rounded-md border border-line bg-black/30 p-2 font-mono text-[11px] text-fg outline-none focus:border-primary/60" />
+      <div className="mt-1.5 flex justify-end gap-2">
+        {text !== null && <Button variant="ghost" onClick={() => setText(null)}>{tr("Cancel")}</Button>}
+        <Button variant="primary" onClick={save} disabled={text === null}>{tr("Save")}</Button>
+      </div>
+    </details>
   );
 }
 

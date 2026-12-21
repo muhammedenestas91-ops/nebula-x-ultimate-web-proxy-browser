@@ -93,6 +93,8 @@ export interface Settings {
   adblock: boolean;
   /** Sites where the blocker is off. */
   adblockAllow: string[];
+  /** The user's own filter rules ("My rules", element picker). */
+  adblockRules: string[];
   /** Sites shown with dark colours (the page's colours inverted, pictures kept). */
   darkSites: string[];
 }
@@ -143,7 +145,7 @@ export interface State {
 export const DEFAULT_SETTINGS: Settings = {
   language: "tr", theme: "crimson", style: "elegant", elegantTint: "moon", fx: "high", searchEngine: "google", homepage: "newtab", defaultMode: "auto", defaultEngine: "auto",
   saveHistory: true, restoreTabs: true, lowPower: false, memorySaver: true, suspendAfterMin: 20, askDownloadLocation: false,
-  httpsWarning: true, autoLearning: true, showClock: true, adblock: true, adblockAllow: [], darkSites: [],
+  httpsWarning: true, autoLearning: true, showClock: true, adblock: true, adblockAllow: [], adblockRules: [], darkSites: [],
 };
 
 export const DEFAULT_TILES: Tile[] = [

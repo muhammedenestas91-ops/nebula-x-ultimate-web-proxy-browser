@@ -564,4 +564,9 @@ export const TR: Record<string, string> = {
   "{n} ads and trackers blocked this session": "Bu oturumda {n} reklam ve izleyici engellendi",
   "Ad blocker is off": "Reklam engelleyici kapalı",
   "Print the page": "Sayfayı yazdır",
+  "Hide an element on this page…": "Bu sayfada bir öğeyi gizle…",
+  "Element hidden on {host}. Undo it under My rules in the Privacy center.": "Öğe {host} sitesinde gizlendi. Gizlilik merkezindeki Kurallarım bölümünden geri alabilirsin.",
+  "Rules saved. Reload the page to see them.": "Kurallar kaydedildi. Etkisini görmek için sayfayı yenile.",
+  "My rules": "Kurallarım",
+  "One rule per line, AdGuard syntax: ||ads.example.com^ blocks a host, example.com##.banner hides an element on a site.": "Her satıra bir kural, AdGuard sözdizimi: ||ads.example.com^ bir sunucuyu engeller, example.com##.banner bir sitede öğe gizler.",
 };

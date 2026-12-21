@@ -51,3 +51,9 @@ export function toggleMute(tab: Tab) {
   updateTab(tab.id, { muted: on });
   viewFor(tab.id)?.mute?.(on);
 }
+
+/** Element picker: the next click in the page hides that element on this site from now on. */
+export function pickElement(tab: Tab = activeTab()) {
+  if (unavailable()) return;
+  viewFor(tab.id)?.pick?.();
+}

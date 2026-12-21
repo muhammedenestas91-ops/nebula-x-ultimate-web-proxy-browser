@@ -371,6 +371,72 @@
     (document.head || document.documentElement).appendChild(st);
   }
 
+  // ---------- element picker: click something on the page to hide it for good (a rule of the user's own) ----------
+  const PICK_TEXT = { en: "Click an element to hide it · Esc to cancel", tr: "Gizlemek için bir öğeye dokun · Esc: iptal" };
+  const simpleName = (v) => /^[A-Za-z_-][\w-]*$/.test(v) && v.length < 48;
+  function selectorFor(el) {
+    if (el.id && simpleName(el.id)) return "#" + el.id;
+    const parts = [];
+    let n = el;
+    while (n && n.nodeType === 1 && n !== document.body && n !== document.documentElement && parts.length < 5) {
+      if (n.id && simpleName(n.id)) { parts.unshift("#" + n.id); break; }
+      let part = n.tagName.toLowerCase();
+      const cls = [...n.classList].filter(simpleName).slice(0, 2);
+      if (cls.length) part += "." + cls.join(".");
+      else if (n.parentElement) {
+        const same = [...n.parentElement.children].filter((c) => c.tagName === n.tagName);
+        if (same.length > 1) part += ":nth-of-type(" + (same.indexOf(n) + 1) + ")";
+      }
+      parts.unshift(part);
+      try { if (document.querySelectorAll(parts.join(" > ")).length === 1) break; } catch { /* keep going */ }
+      n = n.parentElement;
+    }
+    return parts.join(" > ");
+  }
+  function hideSelector(sel) {
+    let st = document.getElementById("__nx_picked");
+    if (!st) { st = document.createElement("style"); st.id = "__nx_picked"; (document.head || document.documentElement).appendChild(st); }
+    st.textContent += sel + "{display:none!important}\n";
+  }
+  function startPicker() {
+    if (document.getElementById("__nx_pick")) return;
+    const box = document.createElement("div");
+    box.id = "__nx_pick";
+    box.style.cssText = "position:fixed;pointer-events:none;z-index:2147483646;outline:2px solid #ef4444;background:rgba(239,68,68,.18);border-radius:4px;transition:all .06s;left:0;top:0;width:0;height:0";
+    const tip = document.createElement("div");
+    tip.style.cssText = "position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:2147483647;background:#111;color:#fff;font:13px/1.3 system-ui,sans-serif;padding:9px 14px;border-radius:999px;box-shadow:0 6px 24px rgba(0,0,0,.4);pointer-events:none";
+    tip.textContent = PICK_TEXT[(C.lang || navigator.language || "en").slice(0, 2)] || PICK_TEXT.en;
+    document.documentElement.append(box, tip);
+    let target = null;
+    const aim = (e) => {
+      const el = document.elementFromPoint(e.clientX, e.clientY);
+      if (!el || el === document.documentElement || el === document.body) return;
+      target = el;
+      const r = el.getBoundingClientRect();
+      Object.assign(box.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" });
+    };
+    const stop = (e) => { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); };
+    const done = () => {
+      removeEventListener("mousemove", aim, true); removeEventListener("pointerdown", down, true);
+      removeEventListener("click", click, true); removeEventListener("keydown", key, true);
+      box.remove(); tip.remove();
+    };
+    const down = (e) => { aim(e); stop(e); };
+    const click = (e) => {
+      stop(e);
+      aim(e);
+      if (!target) return;
+      const sel = selectorFor(target);
+      done();
+      if (!sel) return;
+      hideSelector(sel);
+      post({ __nx: "picked", selector: sel });
+    };
+    const key = (e) => { if (e.key === "Escape") { stop(e); done(); } };
+    addEventListener("mousemove", aim, true); addEventListener("pointerdown", down, true);
+    addEventListener("click", click, true); addEventListener("keydown", key, true);
+  }
+
   const READER_TEXT = {
     en: { min: "min read", smaller: "Smaller text", larger: "Larger text", theme: "Colours", listen: "Read aloud", close: "Close reading mode" },
     tr: { min: "dk okuma", smaller: "Yazıyı küçült", larger: "Yazıyı büyüt", theme: "Renkler", listen: "Sesli oku", close: "Okuma modunu kapat" },
@@ -520,6 +586,7 @@
       case "reader": toggleReader(); break;
       case "dark": setDark(!!d.on); break;
       case "mute": setMuted(!!d.on); break;
+      case "pick": startPicker(); break;
       case "info": reportNav(); break;
       case "perm-response": { const w = permWaiters.get(d.id); if (w) { permWaiters.delete(d.id); w(!!d.allow); } break; }
     }

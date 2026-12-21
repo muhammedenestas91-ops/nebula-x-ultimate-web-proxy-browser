@@ -12,7 +12,7 @@ const MAX_SESSIONS = 20_000;
 /** Counter key for Compatibility-mode blocks (the page is not known there). */
 export const COMPAT_KEY = "(compat)";
 
-export interface AdblockPrefs { enabled: boolean; allow: string[] }
+export interface AdblockPrefs { enabled: boolean; allow: string[]; rules?: string[] }
 export interface AdblockStatus { available: boolean; loading: boolean; updatedAt: number | null; lists: number; networkRules: number; cosmeticRules: number; error: string | null }
 
 /** Fetch-site style destination → filter-list resource type. */
@@ -37,7 +37,7 @@ export function resourceType(dest: string, navigation: boolean): ResourceType {
 export class AdblockService {
   engine: FilterEngine | null = null;
   private status: AdblockStatus = { available: false, loading: false, updatedAt: null, lists: 0, networkRules: 0, cosmeticRules: 0, error: null };
-  private prefs = new Map<string, { enabled: boolean; allow: Set<string> }>();
+  private prefs = new Map<string, { enabled: boolean; allow: Set<string>; custom: FilterEngine | null }>();
   private counts = new Map<string, Map<string, number>>();
   private cssVersion = "0";
   private timer: NodeJS.Timeout | null = null;
@@ -116,8 +116,12 @@ export class AdblockService {
 
   setPrefs(sid: string, p: AdblockPrefs): void {
     const allow = new Set(p.allow.map((h) => h.toLowerCase()).filter((h) => /^[a-z0-9.-]{1,253}$/.test(h)).slice(0, 500));
+    // The user's own rules ("My rules" and the element picker), same syntax as the lists; small and per session.
+    const lines = (p.rules ?? []).filter((r) => typeof r === "string" && r.length <= 1000).slice(0, 500);
+    let custom: FilterEngine | null = null;
+    if (lines.length) { custom = new FilterEngine(); custom.add(lines.join("\n")); }
     this.prefs.delete(sid);
-    this.prefs.set(sid, { enabled: p.enabled, allow });
+    this.prefs.set(sid, { enabled: p.enabled, allow, custom });
     if (this.prefs.size > MAX_SESSIONS) this.prefs.delete(this.prefs.keys().next().value!);
   }
 
@@ -136,7 +140,9 @@ export class AdblockService {
   check(sid: string, target: URL, type: ResourceType, pageHost: string | null): { redirect: boolean } | null {
     if (type === "document") return null; // top-level pages are never blocked
     if (!this.activeFor(sid, pageHost ?? target.hostname)) return null;
-    const r = this.engine!.match({ url: target.href, type, pageHost });
+    const req = { url: target.href, type, pageHost };
+    let r = this.engine!.match(req);
+    if (!r.blocked) r = this.prefs.get(sid)?.custom?.match(req) ?? r;
     if (!r.blocked) return null;
     this.count(sid, pageHost ?? target.hostname);
     return { redirect: r.redirect || type === "script" };
@@ -184,7 +190,10 @@ export class AdblockService {
     if (!e.pageException(pageHost, "generichide")) html += `<link rel="stylesheet" data-nx href="${this.genericCssPath}">`;
     const { css, unhide } = e.siteCss(pageHost);
     const extra = css + (unhide.length ? "\n" + unhide.map((s) => `${s}{display:revert!important}`).join("\n") : "");
-    if (extra.trim()) html += `<style data-nx>${extra.replace(/<\/style/gi, "<\\/style")}</style>`;
+    const own = this.prefs.get(sid)?.custom;
+    const mine = own ? own.genericCss() + "\n" + own.siteCss(pageHost).css : "";
+    const all = (extra + "\n" + mine).trim();
+    if (all) html += `<style data-nx>${all.replace(/<\/style/gi, "<\\/style")}</style>`;
     return html;
   }
 }

@@ -3,7 +3,7 @@ import { useInstall } from "./Install.tsx";
 import { useQrShare } from "./QrShare.tsx";
 import { useInstallable } from "../lib/install.ts";
 import {
-  BookOpen, MoonStar, Printer, QrCode, ArrowLeft, ArrowRight, Bookmark, Cpu, Download, EllipsisVertical, EyeOff, Gauge, History, Home, Lock, LockOpen, Maximize, Minus,
+  BookOpen, MoonStar, MousePointerClick, Printer, QrCode, ArrowLeft, ArrowRight, Bookmark, Cpu, Download, EllipsisVertical, EyeOff, Gauge, History, Home, Lock, LockOpen, Maximize, Minus,
   PanelLeft, Plus, RotateCw, Search, Settings, Shield, Star, X, Zap, Layers, MonitorSmartphone, MonitorDown,
 } from "lucide-react";
 import { goBack, goForward, goHome, openTab, reload, setTabEngine, setTabMode, stop, toggleBookmark } from "../lib/actions.ts";
@@ -14,7 +14,7 @@ import { getState, patchUI, useStore, type EngineChoice, type ProxyMode, type Ta
 import { Omnibox } from "./Omnibox.tsx";
 import { SiteInfo } from "./SiteInfo.tsx";
 import { AdblockBadge } from "./panels/Adblock.tsx";
-import { darkFor, pageToolsAvailable, printPage, toggleDarkSite, toggleReader } from "../lib/pagetools.ts";
+import { darkFor, pageToolsAvailable, pickElement, printPage, toggleDarkSite, toggleReader } from "../lib/pagetools.ts";
 import { ContextMenu, IconButton, cx, type MenuItem } from "./ui/primitives.tsx";
 import { MODE_COLOR } from "./TabStrip.tsx";
 import { tr } from "../lib/i18n.ts";
@@ -69,6 +69,7 @@ export function Toolbar({ tab }: { tab: Tab }) {
     { label: tr("Find in page"), icon: <Search size={14} />, hint: "Ctrl+F", onClick: () => patchUI({ findOpen: true }), disabled: !tab.url },
     { label: tab.reader ? tr("Close reading mode") : tr("Reading mode"), icon: <BookOpen size={14} />, hint: "F9", onClick: () => toggleReader(tab), disabled: !pageToolsAvailable(tab) },
     { label: tr("Dark colours on this site"), icon: <MoonStar size={14} />, onClick: () => toggleDarkSite(tab), disabled: !pageToolsAvailable(tab), checked: darkFor(tab.url) },
+    { label: tr("Hide an element on this page…"), icon: <MousePointerClick size={14} />, onClick: () => pickElement(tab), disabled: !pageToolsAvailable(tab) },
     { label: tr("Open on phone (QR)"), icon: <QrCode size={14} />, onClick: () => tab.url && qr.open(tab.url), disabled: !tab.url },
     { label: tr("Print…"), icon: <Printer size={14} />, hint: "Ctrl+P", onClick: () => printPage(tab), disabled: !pageToolsAvailable(tab) },
     { label: tr("Full screen"), icon: <Maximize size={14} />, hint: "F11", onClick: toggleFullscreen },

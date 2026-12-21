@@ -232,11 +232,12 @@ export async function createApp(config: AppConfig, opts: { dbFile?: string; webR
   });
 
   // Built-in ad blocker: the UI reports its switch and allowed sites; the counters show what was blocked.
-  fastify.post<{ Body: { enabled?: unknown; allow?: unknown } }>("/api/adblock", async (req, reply) => {
+  fastify.post<{ Body: { enabled?: unknown; allow?: unknown; rules?: unknown } }>("/api/adblock", async (req, reply) => {
     if (!apiLimiter(req, reply)) return;
-    const { enabled, allow } = req.body ?? {};
-    if (typeof enabled !== "boolean" || !Array.isArray(allow) || allow.some((h) => typeof h !== "string")) return reply.code(400).send({ error: "adblock" });
-    core.adblock.setPrefs(sessionFor(req.raw, reply.raw), { enabled, allow: allow as string[] });
+    const { enabled, allow, rules } = req.body ?? {};
+    const strings = (v: unknown) => Array.isArray(v) && v.every((h) => typeof h === "string");
+    if (typeof enabled !== "boolean" || !strings(allow) || (rules !== undefined && !strings(rules))) return reply.code(400).send({ error: "adblock" });
+    core.adblock.setPrefs(sessionFor(req.raw, reply.raw), { enabled, allow: allow as string[], rules: rules as string[] | undefined });
     return { ok: true, status: core.adblock.getStatus() };
   });
   fastify.get("/api/adblock", async (req, reply) => {
