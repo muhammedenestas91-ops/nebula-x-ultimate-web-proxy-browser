@@ -1,4 +1,4 @@
-import { Suspense } from "react";
+import { LoadBoundary } from "./ui/LoadBoundary.tsx";
 import { Bookmark, Download, Gauge, History, Home, Layers, Loader2, Search, Settings, Shield, X, Gamepad2 } from "lucide-react";
 import { LazyGamesPanel, LazyPerformancePanel, LazyPrivacyPanel, LazySettingsPanel } from "../lib/lazy.ts";
 import { Logo } from "./ui/Logo.tsx";
@@ -22,9 +22,9 @@ export const SECTIONS: { id: SidebarSection; label: string; icon: React.ReactNod
 
 export function SidebarPanel({ section }: { section: SidebarSection }) {
   return (
-    <Suspense fallback={<div className="grid h-32 place-items-center text-muted" role="status" aria-label={tr("Loading")}><Loader2 size={20} className="animate-spin" /></div>}>
+    <LoadBoundary key={section} fallback={<div className="grid h-32 place-items-center text-muted" role="status" aria-label={tr("Loading")}><Loader2 size={20} className="animate-spin" /></div>}>
       <PanelFor section={section} />
-    </Suspense>
+    </LoadBoundary>
   );
 }
 

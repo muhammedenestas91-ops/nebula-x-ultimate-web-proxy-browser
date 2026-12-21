@@ -125,6 +125,16 @@
   for (const fn of ["pushState", "replaceState"]) {
     const orig = history[fn];
     history[fn] = function (state, title, url) {
+      if (url != null && !String(url).startsWith("/fp/")) {
+        // Like a browser: a page may only put addresses of its own site into the history (the proxy path would
+        // otherwise let it show any site's address and borrow that site's permissions).
+        const here = targetLocation();
+        let u = null;
+        try { u = new URL(String(url), here.href); } catch { /* the browser reports bad URLs itself */ }
+        if (u && (u.protocol === "http:" || u.protocol === "https:") && u.origin !== here.origin) {
+          throw new DOMException(`Failed to execute '${fn}' on 'History': a history state object with URL '${u.href}' cannot be created in a document with origin '${here.origin}'.`, "SecurityError");
+        }
+      }
       const r = orig.call(this, state, title, url == null ? url : rw(url));
       queueMicrotask(reportNav);
       return r;
@@ -243,12 +253,16 @@
     return abs ? abs.href : new URL("/favicon.ico", targetLocation()).href;
   }
   let lastNav = "";
+  let lastNavUrl = null;
   function reportNav() {
     const url = targetLocation().href;
     const sig = url + "|" + document.title;
     if (sig === lastNav) return;
     lastNav = sig;
-    post({ __nx: "nav", url, title: document.title || "", favicon: favicon(), cls: C.cls });
+    // urlChanged: a new document or a new address (not only a new title), so the UI re-applies per-site settings.
+    const urlChanged = url !== lastNavUrl;
+    lastNavUrl = url;
+    post({ __nx: "nav", url, title: document.title || "", favicon: favicon(), cls: C.cls, urlChanged });
   }
   window.addEventListener("popstate", () => queueMicrotask(reportNav));
   window.addEventListener("hashchange", () => queueMicrotask(reportNav));
@@ -304,17 +318,36 @@
     });
   }
   const denied = (name) => new DOMException(name + " blocked by NEBULA X site permissions", "NotAllowedError");
-  if (navigator.geolocation) {
-    const g = navigator.geolocation;
-    const _get = g.getCurrentPosition.bind(g), _watch = g.watchPosition.bind(g);
-    g.getCurrentPosition = (ok, err, o) => { askPermission("geolocation").then((a) => (a ? _get(ok, err, o) : err && err({ code: 1, message: "User denied Geolocation", PERMISSION_DENIED: 1 }))); };
-    g.watchPosition = (ok, err, o) => { let id = 0; askPermission("geolocation").then((a) => { if (a) id = _watch(ok, err, o); else if (err) err({ code: 1, message: "User denied Geolocation", PERMISSION_DENIED: 1 }); }); return id; };
+  // The checks sit on the prototypes, so calling a method through its prototype cannot skip them.
+  const geoDenied = { code: 1, message: "User denied Geolocation", PERMISSION_DENIED: 1 };
+  if (window.Geolocation && Geolocation.prototype.getCurrentPosition) {
+    const GP = Geolocation.prototype;
+    const _get = GP.getCurrentPosition, _watch = GP.watchPosition, _clear = GP.clearWatch;
+    const watches = new Map();
+    let watchSeq = 0;
+    GP.getCurrentPosition = function (ok, err, o) { const self = this; askPermission("geolocation").then((a) => (a ? _get.call(self, ok, err, o) : err && err(geoDenied))); };
+    // The page gets its id at once; the real watch starts after the answer and stops with clearWatch(id).
+    GP.watchPosition = function (ok, err, o) {
+      const self = this, id = ++watchSeq;
+      watches.set(id, null);
+      askPermission("geolocation").then((a) => {
+        if (!watches.has(id)) return;
+        if (a) watches.set(id, _watch.call(self, ok, err, o));
+        else { watches.delete(id); if (err) err(geoDenied); }
+      });
+      return id;
+    };
+    GP.clearWatch = function (id) { const real = watches.get(id); watches.delete(id); if (real != null) _clear.call(this, real); };
   }
-  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-    const md = navigator.mediaDevices;
-    const _gum = md.getUserMedia.bind(md);
-    md.getUserMedia = (c) => askPermission(c && c.video ? (c.audio ? "camera+microphone" : "camera") : "microphone").then((a) => (a ? _gum(c) : Promise.reject(denied("Media"))));
-    if (md.getDisplayMedia) { const _gdm = md.getDisplayMedia.bind(md); md.getDisplayMedia = (c) => askPermission("screen-share").then((a) => (a ? _gdm(c) : Promise.reject(denied("Screen share")))); }
+  if (window.MediaDevices && MediaDevices.prototype.getUserMedia) {
+    const MP = MediaDevices.prototype;
+    const _gum = MP.getUserMedia;
+    MP.getUserMedia = function (c) { const self = this; return askPermission(c && c.video ? (c.audio ? "camera+microphone" : "camera") : "microphone").then((a) => (a ? _gum.call(self, c) : Promise.reject(denied("Media")))); };
+    if (MP.getDisplayMedia) { const _gdm = MP.getDisplayMedia; MP.getDisplayMedia = function (c) { const self = this; return askPermission("screen-share").then((a) => (a ? _gdm.call(self, c) : Promise.reject(denied("Screen share")))); }; }
+    // Old callback API: same path as the promise one.
+    for (const k of ["webkitGetUserMedia", "getUserMedia", "mozGetUserMedia"]) {
+      if (typeof Navigator.prototype[k] === "function") Navigator.prototype[k] = function (c, ok, err) { navigator.mediaDevices.getUserMedia(c).then(ok, err); };
+    }
   }
   if (window.Notification && Notification.requestPermission) {
     const _req = Notification.requestPermission.bind(Notification);
@@ -322,14 +355,24 @@
   }
 
   // Browser shortcuts typed while the page has focus are forwarded to NEBULA X.
+  // Keys that browsers keep for themselves (new/close tab, tab switching, reload, full screen) are taken at once;
+  // the others only when the page did not use the key and the focus is not in a text field or an editor.
+  const forward = (e) => { e.preventDefault(); post({ __nx: "shortcut", key: e.key, ctrl: e.ctrlKey, meta: e.metaKey, shift: e.shiftKey, alt: e.altKey }); };
+  const editing = (t) => !!t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ""));
   window.addEventListener("keydown", (e) => {
+    if (!isTabRoot) return;
     const mod = e.ctrlKey || e.metaKey;
     const k = e.key.toLowerCase();
-    const browserKey = (mod && ["t", "w", "l", "f", "r", "d", "h", "j", "p", "tab", "=", "+", "-", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9"].includes(k)) || (mod && e.shiftKey && ["t", "n", "a", "b"].includes(k)) || (e.altKey && (k === "arrowleft" || k === "arrowright")) || k === "f5" || k === "f9" || k === "f11";
-    if (!browserKey || !isTabRoot) return;
-    e.preventDefault();
-    post({ __nx: "shortcut", key: e.key, ctrl: e.ctrlKey, meta: e.metaKey, shift: e.shiftKey, alt: e.altKey });
+    const reserved = (mod && !e.altKey && ["t", "w", "r", "tab", "1", "2", "3", "4", "5", "6", "7", "8", "9"].includes(k)) || (mod && e.shiftKey && (k === "t" || k === "n")) || k === "f5" || k === "f11";
+    if (reserved) forward(e);
   }, true);
+  window.addEventListener("keydown", (e) => {
+    if (!isTabRoot || e.defaultPrevented || editing(e.target)) return;
+    const mod = e.ctrlKey || e.metaKey;
+    const k = e.key.toLowerCase();
+    const browserKey = (mod && !e.altKey && ["l", "f", "d", "h", "j", "p", "=", "+", "-", "0"].includes(k)) || (mod && e.shiftKey && (k === "a" || k === "b")) || (e.altKey && !mod && (k === "arrowleft" || k === "arrowright")) || k === "f9";
+    if (browserKey) forward(e);
+  });
 
   // ---------- sound: tell the tab strip when the page plays audio; mute on request ----------
   let tabMuted = false;
@@ -366,7 +409,7 @@
     st = document.createElement("style");
     st.id = "__nx_dark";
     st.textContent = "html{filter:invert(1) hue-rotate(180deg)!important;background:#fff!important}" +
-      "img,video,picture,canvas,embed,object,iframe,svg image,[style*='background-image']{filter:invert(1) hue-rotate(180deg)!important}" +
+      ":is(img,video,picture,canvas,embed,object,iframe,svg image,[style*='background-image']):not(:is(picture,[style*='background-image'],video) *){filter:invert(1) hue-rotate(180deg)!important}" +
       "#__nx_reader{filter:invert(1) hue-rotate(180deg)!important}";
     (document.head || document.documentElement).appendChild(st);
   }
@@ -626,7 +669,7 @@
   }
 
   window.addEventListener("message", (e) => {
-    if (!isTabRoot || e.source !== window.parent || !e.data || typeof e.data.__nxcmd !== "string") return;
+    if (!e.isTrusted || !isTabRoot || e.source !== window.parent || !e.data || typeof e.data.__nxcmd !== "string") return;
     const d = e.data;
     switch (d.__nxcmd) {
       case "reload": location.reload(); break;

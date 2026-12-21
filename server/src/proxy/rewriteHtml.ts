@@ -27,6 +27,8 @@ export interface HtmlRewriteOptions {
  * the attributes/elements that need rewriting, so it is both fast and does
  * not "repair" markup.
  */
+const MAX_INLINE = 4 * 1024 * 1024;
+
 export function createHtmlRewriter(opts: HtmlRewriteOptions): RewritingStream {
   const rw = new RewritingStream();
   let base = opts.url;
@@ -108,8 +110,16 @@ export function createHtmlRewriter(opts: HtmlRewriteOptions): RewritingStream {
   });
 
   rw.on("text", (_t, raw) => {
-    if (inStyle) { styleBuf += raw; return; }
-    if (inImportMap) { importMapBuf += raw; return; }
+    // Inline styles and import maps are rewritten whole; one larger than 4 MB is passed on unchanged instead of
+    // being held in memory (a page could otherwise send an endless <style>).
+    if (inStyle) {
+      if (styleBuf.length + raw.length > MAX_INLINE) { rw.emitRaw(styleBuf + raw); styleBuf = ""; inStyle = false; return; }
+      styleBuf += raw; return;
+    }
+    if (inImportMap) {
+      if (importMapBuf.length + raw.length > MAX_INLINE) { rw.emitRaw(importMapBuf + raw); importMapBuf = ""; inImportMap = false; return; }
+      importMapBuf += raw; return;
+    }
     rw.emitRaw(raw);
   });
 

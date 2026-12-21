@@ -38,12 +38,20 @@ function escalateForChallenge(t: Tab, url: string | null | undefined) {
   updateTab(t.id, (x) => ({ status: { ...x.status, notice: tr("AUTO: the site asked for human verification, so this page was reopened in Compatibility mode, where you can complete the check yourself.") } }));
 }
 
+function hostOf(url: string | null): string {
+  try { return new URL(url ?? "").hostname; } catch { return ""; }
+}
+
 export function FastView({ tab, visible }: { tab: Tab; visible: boolean }) {
   const ref = useRef<HTMLIFrameElement>(null);
   const cap = capFor(tab);
   const [initialSrc] = useState(() => (cap && tab.url ? fastProxyUrl(cap, tab.url) : "about:blank"));
   const firstNav = useRef(tab.navNonce);
   const shimAlive = useRef(false);
+  /** Set when the user starts the element picker: a "picked" message is accepted only then (once). */
+  const pickPending = useRef(false);
+  /** Recent tab openings requested by the page, to stop a page from opening tabs in a loop. */
+  const opens = useRef<number[]>([]);
   const tabRef = useRef(tab);
   tabRef.current = tab;
   const crossOrigin = !!getState().boot?.contentOrigin;
@@ -58,10 +66,11 @@ export function FastView({ tab, visible }: { tab: Tab; visible: boolean }) {
     const ifr = ref.current;
     if (!ifr || !cap || !tab.url) return;
     const target = fastProxyUrl(cap, tab.url);
+    const alive = shimAlive.current;
     shimAlive.current = false;
     if (tab.navKind === "reload") {
       // On a separate content origin the page reloads itself (a reload keeps a POST result, like a browser).
-      if (crossOrigin && shimAlive.current) { post({ __nxcmd: "reload" }); return; }
+      if (crossOrigin && alive) { post({ __nxcmd: "reload" }); return; }
       try { ifr.contentWindow!.location.reload(); return; } catch { /* cross-origin */ }
     }
     try {
@@ -84,7 +93,7 @@ export function FastView({ tab, visible }: { tab: Tab; visible: boolean }) {
     reader: () => post({ __nxcmd: "reader" }),
     dark: (on) => post({ __nxcmd: "dark", on }),
     mute: (on) => post({ __nxcmd: "mute", on }),
-    pick: () => post({ __nxcmd: "pick" }),
+    pick: () => { pickPending.current = true; post({ __nxcmd: "pick" }); },
   }), [tab.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (tab.zoom !== 1 || shimAlive.current) post({ __nxcmd: "zoom", factor: tab.zoom }); }, [tab.zoom]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -96,8 +105,13 @@ export function FastView({ tab, visible }: { tab: Tab; visible: boolean }) {
       if (!d || typeof d.__nx !== "string") return;
       const t = tabRef.current;
       shimAlive.current = true;
+      // Messages come from the page's window, which the site's own scripts share: requests that act outside the
+      // page (shortcuts, new tabs) count only while this tab is the one on screen.
+      const onScreen = getState().activeId === t.id && !document.hidden;
       switch (d.__nx) {
-        case "nav":
+        case "nav": {
+          if (typeof d.url !== "string") break;
+          const urlChanged = d.urlChanged !== false;
           onPageNav(t.id, { url: d.url, title: d.title, favicon: d.favicon });
           updateTab(t.id, (x) => ({ status: { ...x.status, cls: d.cls, challenge: x.status.challenge || d.cls === "captcha" } }));
           if (d.cls === "captcha") escalateForChallenge(t, d.url);
@@ -107,11 +121,15 @@ export function FastView({ tab, visible }: { tab: Tab; visible: boolean }) {
             if (z !== t.zoom) updateTab(t.id, { zoom: z });
             if (z !== 1) post({ __nxcmd: "zoom", factor: z });
           }
+          if (!urlChanged) break; // only the title changed: the page, its sound and reading mode stay as they are
           if (darkFor(d.url)) post({ __nxcmd: "dark", on: true });
           updateTab(t.id, { reader: false, audible: false });
           if (t.muted) post({ __nxcmd: "mute", on: true });
           break;
+        }
         case "picked": {
+          if (!pickPending.current) break;
+          pickPending.current = false;
           const host = (() => { try { return new URL(t.url ?? "").hostname.replace(/^www\./, ""); } catch { return null; } })();
           if (host && typeof d.selector === "string" && d.selector && d.selector.length < 500) {
             addOwnRule(`${host}##${d.selector}`);
@@ -146,9 +164,15 @@ export function FastView({ tab, visible }: { tab: Tab; visible: boolean }) {
           }
           break;
         }
-        case "open":
+        case "open": {
+          if (!onScreen || typeof d.url !== "string") break;
+          const now = Date.now();
+          opens.current = opens.current.filter((x) => now - x < 10_000);
+          if (opens.current.length >= 5) break; // at most 5 new tabs per 10 s from one page
+          opens.current.push(now);
           void openTab({ url: d.url, incognito: t.incognito, background: !!d.background, afterId: t.id });
           break;
+        }
         case "download":
           void startDownload(d.url, { incognito: t.incognito, filename: d.filename || undefined });
           break;
@@ -165,10 +189,11 @@ export function FastView({ tab, visible }: { tab: Tab; visible: boolean }) {
           patchUI({ findResult: { count: d.count, index: d.index } });
           break;
         case "perm-request":
-          handlePermissionRequest(t, d.id, d.perm, d.host, (allow) => post({ __nxcmd: "perm-response", id: d.id, allow }));
+          // The site asking is the one this tab shows, whatever the message claims.
+          handlePermissionRequest(t, d.id, d.perm, hostOf(t.url), (allow) => post({ __nxcmd: "perm-response", id: d.id, allow }));
           break;
         case "shortcut":
-          dispatchShortcut(d);
+          if (onScreen) dispatchShortcut(d);
           break;
       }
     };

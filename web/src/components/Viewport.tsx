@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { useStore } from "../lib/store.ts";
 import { TAB_GRID, hasPreview, tabGridLayout } from "../lib/tabGrid.ts";
 import { CompatView } from "./views/CompatView.tsx";
@@ -8,6 +8,7 @@ import { LazyRemoteView } from "../lib/lazy.ts";
 import { FindBar } from "./FindBar.tsx";
 import { useIsMobile } from "./Mobile.tsx";
 import { cx } from "./ui/primitives.tsx";
+import { LoadBoundary } from "./ui/LoadBoundary.tsx";
 
 function motionAllowed() {
   return document.documentElement.dataset.fx !== "off" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -116,7 +117,7 @@ export function Viewport() {
         return (
           <div key={`${t.id}:${t.effectiveMode}`} ref={(n) => { if (n) els.current.set(t.id, n); else els.current.delete(t.id); }}
             data-preview={overview ? t.id : undefined} className={cx("absolute inset-0", overview && !visible && "nx-anim-card")} style={style} aria-hidden={overview || !visible}>
-            <Suspense fallback={null}><View tab={t} visible={visible || overview} /></Suspense>
+            <LoadBoundary><View tab={t} visible={visible || overview} /></LoadBoundary>
           </div>
         );
       })}

@@ -124,3 +124,23 @@ test("plain ||host^ rules: packed host sets keep rule semantics", () => {
   assert.equal(f.blocksHost("unlisted.example"), false);
   assert.equal(f.stats().networkRules, 10); // 8 list rules (duplicates counted) + 2 DNS hosts
 });
+
+test("patterns: anchors and separators; no rule can make matching slow", () => {
+  const f = new FilterEngine();
+  f.add("|https://start.example/x\n/tail.js|\n/sep^\n||dom.example/path^\n*a*a*a*a*a*b");
+  const m = (url: string) => f.match({ url, type: "script", pageHost: "p.test" }).blocked;
+  assert.equal(m("https://start.example/x1"), true);
+  assert.equal(m("http://other.test/?u=https://start.example/x"), false, "| anchors at the start");
+  assert.equal(m("https://a.test/lib/tail.js"), true);
+  assert.equal(m("https://a.test/lib/tail.js?v=1"), false, "| anchors at the end");
+  assert.equal(m("https://a.test/sep/x"), true);
+  assert.equal(m("https://a.test/sep"), true, "^ matches the end of the URL");
+  assert.equal(m("https://a.test/separate"), false, "^ does not match a letter");
+  assert.equal(m("https://cdn.dom.example/path?q"), true, "|| matches subdomains");
+  assert.equal(m("https://notdom.example/path?q"), false, "|| starts at a label");
+  assert.equal(m("https://x.test/?r=dom.example/path?q"), false, "|| only in the host part");
+  // With regular expressions this rule took about 15 s on a 100-character URL; here it must stay instant.
+  const t0 = performance.now();
+  for (let i = 0; i < 50; i++) m("https://e.test/" + "a".repeat(8000) + i);
+  assert.ok(performance.now() - t0 < 500, `took ${performance.now() - t0} ms`);
+});

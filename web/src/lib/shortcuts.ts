@@ -75,7 +75,12 @@ export function dispatchShortcut(k: KeyLike): boolean {
 }
 
 export function installGlobalShortcuts() {
+  const mac = /Mac|iPhone|iPad/.test(navigator.platform);
   const onKey = (e: KeyboardEvent) => {
+    // In text fields Alt+arrows move by word, and on a Mac Ctrl+letters are editing keys (Ctrl+H, Ctrl+D, …).
+    const t = e.target as HTMLElement | null;
+    const editable = !!t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+    if (editable && (e.altKey || (mac && e.ctrlKey && !e.metaKey))) return;
     if (dispatchShortcut({ key: e.key, ctrl: e.ctrlKey, meta: e.metaKey, shift: e.shiftKey, alt: e.altKey })) e.preventDefault();
   };
   window.addEventListener("keydown", onKey);

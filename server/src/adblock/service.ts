@@ -9,6 +9,9 @@ export const DEFAULT_LISTS = [`${REGISTRY}/2_optimized.txt`, `${REGISTRY}/13_opt
 const REFRESH_MS = 24 * 3600_000;
 const MAX_LIST_BYTES = 32 * 1024 * 1024;
 const MAX_SESSIONS = 20_000;
+/** Own rules: at most 32 000 characters per session, kept for the 2 000 most recently active sessions. */
+const MAX_RULE_CHARS = 32_000;
+const MAX_RULE_SESSIONS = 2_000;
 /** Counter key for Compatibility-mode blocks (the page is not known there). */
 export const COMPAT_KEY = "(compat)";
 
@@ -39,6 +42,7 @@ export class AdblockService {
   private status: AdblockStatus = { available: false, loading: false, updatedAt: null, lists: 0, networkRules: 0, cosmeticRules: 0, error: null };
   private prefs = new Map<string, { enabled: boolean; allow: Set<string>; custom: FilterEngine | null }>();
   private counts = new Map<string, Map<string, number>>();
+  private withRules = new Set<string>();
   private cssVersion = "0";
   private timer: NodeJS.Timeout | null = null;
 
@@ -117,12 +121,29 @@ export class AdblockService {
   setPrefs(sid: string, p: AdblockPrefs): void {
     const allow = new Set(p.allow.map((h) => h.toLowerCase()).filter((h) => /^[a-z0-9.-]{1,253}$/.test(h)).slice(0, 500));
     // The user's own rules ("My rules" and the element picker), same syntax as the lists; small and per session.
-    const lines = (p.rules ?? []).filter((r) => typeof r === "string" && r.length <= 1000).slice(0, 500);
+    const lines: string[] = [];
+    let chars = 0;
+    for (const r of p.rules ?? []) {
+      if (typeof r !== "string" || r.length > 1000 || lines.length >= 500 || chars + r.length > MAX_RULE_CHARS) continue;
+      lines.push(r);
+      chars += r.length;
+    }
     let custom: FilterEngine | null = null;
     if (lines.length) { custom = new FilterEngine(); custom.add(lines.join("\n")); }
     this.prefs.delete(sid);
     this.prefs.set(sid, { enabled: p.enabled, allow, custom });
     if (this.prefs.size > MAX_SESSIONS) this.prefs.delete(this.prefs.keys().next().value!);
+    // Own rules are kept for the most recently active sessions only (they are sent again by the UI anyway).
+    this.withRules.delete(sid);
+    if (custom) {
+      this.withRules.add(sid);
+      if (this.withRules.size > MAX_RULE_SESSIONS) {
+        const old = this.withRules.values().next().value!;
+        this.withRules.delete(old);
+        const e = this.prefs.get(old);
+        if (e) e.custom = null;
+      }
+    }
   }
 
   /** Whether blocking applies to a page for this session (on by default; off globally or for allowed sites). */
@@ -165,6 +186,7 @@ export class AdblockService {
       this.counts.set(sid, m);
       if (this.counts.size > MAX_SESSIONS) this.counts.delete(this.counts.keys().next().value!);
     }
+    host = host.slice(0, 253);
     m.set(host, (m.get(host) ?? 0) + 1);
     if (m.size > 500) m.delete(m.keys().next().value!);
   }

@@ -303,7 +303,7 @@ export async function createApp(config: AppConfig, opts: { dbFile?: string; webR
 
   fastify.post<{ Params: { cap: string }; Body: { url?: string; cookie?: string } }>("/fc/:cap", async (req, reply) => {
     if (!core.rateLimiter.take(`cap:${req.params.cap}`)) return reply.code(429).send({ error: "rate_limited" });
-    return handleCookieWrite(core, req.params.cap, req.body ?? {});
+    return handleCookieWrite(core, req.params.cap, req.body ?? {}, req.raw);
   });
 
   fastify.get<{ Params: { id: string }; Querystring: { cap?: string } }>("/rb/download/:id", async (req, reply) => {

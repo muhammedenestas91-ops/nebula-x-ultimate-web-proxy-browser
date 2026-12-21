@@ -4,6 +4,7 @@ import type { Duplex } from "node:stream";
 import { server as wisp, logging } from "@mercuryworkshop/wisp-js/server";
 import type { Hypercore } from "./hypercore.js";
 import { clientIp } from "./net/clientIp.js";
+import { isBlockedIp } from "./security/ip.js";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -21,7 +22,8 @@ try {
 
 function sidOf(req: IncomingMessage): string | undefined {
   const m = /(?:^|;\s*)nx_sid=([^;]+)/.exec(req.headers.cookie ?? "");
-  return m ? decodeURIComponent(m[1]) : undefined;
+  if (!m) return undefined;
+  try { return decodeURIComponent(m[1]); } catch { return undefined; }
 }
 
 /**
@@ -58,11 +60,15 @@ export function handleWispUpgrade(core: Hypercore, req: IncomingMessage, socket:
   core.metrics.totals.wsTotal++;
   const sid = sidOf(req);
   const Base = BaseSocket;
-  if (!Base || !core.adblock.enabled) return wisp.routeRequest(req, socket, head);
-  // Refuse tunnels to ad and tracker hosts before any connection is made (the stream closes with an error).
+  if (!Base) return wisp.routeRequest(req, socket, head);
+  // Checked on every tunnel before any connection is made (the stream closes with an error):
+  // - the address it would reach, with the same private-network rules as Fast mode (wisp-js's own list misses
+  //   some ranges, e.g. NAT64 addresses that embed a private IPv4 address);
+  // - the ad blocker's host rules.
   class FilteredSocket extends Base {
     async connect(ip?: string | null) {
-      if (core.adblock.blocksConnection(sid, this.hostname)) throw new Error("blocked by the NEBULA X ad blocker");
+      if (ip && !core.config.allowPrivateTargets && isBlockedIp(ip)) throw new Error("blocked: private or reserved address");
+      if (core.adblock.enabled && core.adblock.blocksConnection(sid, this.hostname)) throw new Error("blocked by the NEBULA X ad blocker");
       return super.connect(ip);
     }
   }

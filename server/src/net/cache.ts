@@ -86,7 +86,19 @@ export class SharedCache {
     let done!: (e: CacheEntry | null) => void;
     const p = new Promise<CacheEntry | null>((r) => (done = r));
     this.inflight.set(key, p);
-    return { leader: true, done: (e) => { this.inflight.delete(key); done(e); } };
+    // Settled once; a late second call must not remove a newer request's entry. Followers stop waiting after
+    // 30 s at most and fetch on their own.
+    let settled = false;
+    const timer = setTimeout(() => finish(null), 30_000);
+    timer.unref?.();
+    const finish = (e: CacheEntry | null) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (this.inflight.get(key) === p) this.inflight.delete(key);
+      done(e);
+    };
+    return { leader: true, done: finish };
   }
 
   clear() { this.map.clear(); this.bytes = 0; }

@@ -244,7 +244,9 @@ export function useStore<T>(selector: (s: State) => T): T {
   return useSyncExternalStore(subscribe, get, get);
 }
 
+let persistOff = false;
 function persist() {
+  if (persistOff) return;
   const s = state;
   const changed = <K extends keyof State>(k: K) => lastPersisted[k] !== s[k];
   if (changed("settings")) save(KEYS.settings, s.settings);
@@ -264,7 +266,10 @@ function persist() {
 }
 window.addEventListener("pagehide", persist);
 
+/** "Delete everything": nothing in memory may be written back before the page reloads. */
 export function clearPersistedUserData() {
+  persistOff = true;
+  window.clearTimeout(persistTimer);
   for (const k of Object.values(KEYS)) localStorage.removeItem(k);
 }
 

@@ -32,10 +32,14 @@ export function downloadProxyUrl(cap: string, url: string): string {
 }
 
 // ---------------- tabs ----------------
-async function ensureIncognitoCap() {
-  if (getState().incognitoCap) return;
-  const { cap } = await api.incognito();
-  setState((s) => ({ ...s, incognitoCap: cap }));
+let incognitoPending: Promise<void> | null = null;
+/** One incognito context at a time, even when two incognito tabs are asked for at once. */
+function ensureIncognitoCap(): Promise<void> {
+  if (getState().incognitoCap) return Promise.resolve();
+  incognitoPending ??= api.incognito()
+    .then(({ cap }) => { setState((s) => ({ ...s, incognitoCap: cap })); })
+    .finally(() => { incognitoPending = null; });
+  return incognitoPending;
 }
 
 /**
@@ -207,11 +211,15 @@ export function navigate(tabId: string, input: string, opts: { mode?: EffectiveM
   const url = parsed.url;
   const { mode, reason } = opts.mode ? { mode: opts.mode, reason: opts.reason ?? tr("switched") } : resolveMode(tab.mode, url, tab.incognito);
   updateTab(tabId, (t) => {
-    const entries = opts.keepHistory && t.history.entries[t.history.index] === url ? t.history.entries : [...t.history.entries.slice(0, t.history.index + 1), url];
+    // Reloading the same entry in another mode keeps the whole history and the position in it (forward pages too).
+    const keep = !!opts.keepHistory && t.history.entries[t.history.index] === url;
+    const entries = keep ? t.history.entries : [...t.history.entries.slice(0, t.history.index + 1), url];
+    const at = keep ? t.history.index : entries.length - 1;
+    const drop = Math.max(0, entries.length - 100);
     return {
       url, effectiveMode: mode, modeReason: reason, title: hostOf(url) || url, favicon: null,
       status: { loading: true, error: null, cls: undefined, challenge: false, notice: null },
-      history: { entries: entries.slice(-100), index: Math.min(entries.length, 100) - 1 },
+      history: { entries: entries.slice(drop), index: Math.max(0, at - drop) },
       navNonce: t.navNonce + 1, navKind: "push", timing: { navStart: performance.now() }, suspended: false,
       autoEscalated: opts.mode ? t.autoEscalated : false, pendingNav: true,
     };
@@ -223,7 +231,8 @@ function historyStep(tabId: string, delta: number) {
   const t = getState().tabs.find((x) => x.id === tabId);
   if (!t) return;
   if (t.effectiveMode === "remote") { (delta < 0 ? viewFor(tabId)?.back : viewFor(tabId)?.forward)?.(); return; }
-  const index = t.history.index + delta;
+  // On the New Tab page after "Home", Back returns to the page that was open, not the one before it.
+  const index = !t.url && delta < 0 ? t.history.index : t.history.index + delta;
   const url = t.history.entries[index];
   if (!url) return;
   const { mode, reason } = resolveMode(t.mode, url, t.incognito);

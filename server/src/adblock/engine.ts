@@ -20,7 +20,7 @@ const TYPE_ALIAS: Record<string, ResourceType> = { css: "stylesheet", xhr: "xmlh
 const IGNORED_OPTS = new Set(["match-case"]);
 
 interface NetRule {
-  re: RegExp | null; // null: host-anchored rule that matches the whole host (`||host^`)
+  re: Matcher | null; // null: host-anchored rule that matches the whole host (`||host^`)
   host: string | null;
   exception: boolean;
   important: boolean;
@@ -42,23 +42,93 @@ export interface MatchRequest {
 
 export interface MatchResult { blocked: boolean; redirect: boolean; rule?: string }
 
-const SEP = "(?:[^\\w.%-]|$)";
+/**
+ * Filter patterns (`*` wildcards, `^` separators, `|` anchors) are matched by a small glob matcher instead of
+ * regular expressions: every pattern runs in time proportional to the URL length times the pattern length, so no
+ * rule (and no crafted URL) can make the server backtrack for seconds.
+ */
+interface Matcher { test(s: string): boolean }
 
-function patternToRegExp(p: string): RegExp {
-  let src = "";
-  let i = 0;
-  if (p.startsWith("|")) { src += "^"; i = 1; }
-  let end = p.length;
-  let tailAnchor = false;
-  if (p.endsWith("|") && end > i) { tailAnchor = true; end--; }
-  for (; i < end; i++) {
-    const c = p[i];
-    if (c === "*") src += ".*";
-    else if (c === "^") src += SEP;
-    else src += c.replace(/[.+?${}()|[\]\\/]/g, "\\$&");
+const CARET = 94; // `^` in a pattern part: one character that is not a letter, digit, _ . % - ; or the end of the URL
+
+/** Characters a `^` separator may not match: [A-Za-z0-9_.%-]. */
+function isWordish(c: number): boolean {
+  return (c >= 97 && c <= 122) || (c >= 65 && c <= 90) || (c >= 48 && c <= 57) || c === 95 || c === 46 || c === 37 || c === 45;
+}
+
+/** Tries one `*`-free part of a pattern at position p; returns where it ends, or -1. */
+function matchSegment(seg: string, s: string, p: number): number {
+  let i = p;
+  for (let k = 0; k < seg.length; k++) {
+    const a = seg.charCodeAt(k);
+    if (i >= s.length) {
+      if (a !== CARET) return -1; // only `^` may match the end of the URL
+      continue;
+    }
+    const c = s.charCodeAt(i);
+    if (a === CARET) { if (isWordish(c)) return -1; }
+    else if (c !== a) return -1;
+    i++;
   }
-  if (tailAnchor) src += "$";
-  return new RegExp(src);
+  return i;
+}
+
+/** Leftmost place from `from` where the part matches; returns where that match ends, or -1. */
+function findSegment(seg: string, s: string, from: number): number {
+  if (seg.indexOf("^") < 0) { const i = s.indexOf(seg, from); return i < 0 ? -1 : i + seg.length; }
+  for (let q = from; q <= s.length; q++) { const e = matchSegment(seg, s, q); if (e >= 0) return e; }
+  return -1;
+}
+
+/** One compiled pattern: its `*`-free parts and anchors (a plain object per rule, no closures). */
+class Pattern implements Matcher {
+  constructor(private readonly segs: string[], private readonly startAnchor: boolean, private readonly endAnchor: boolean, private readonly domainAnchor: boolean) {}
+
+  /** Whole pattern from position `at`; `anchored`: the first part must start exactly there. */
+  private from(s: string, at: number, anchored: boolean): boolean {
+    const segs = this.segs, last = segs.length - 1;
+    let cur = at;
+    for (let n = 0; n <= last; n++) {
+      const seg = segs[n];
+      const mustStartHere = n === 0 && anchored;
+      if (n === last && this.endAnchor) {
+        // The last part has to reach the end of the URL.
+        if (mustStartHere) return matchSegment(seg, s, cur) === s.length;
+        for (let q = cur; q <= s.length; q++) if (matchSegment(seg, s, q) === s.length) return true;
+        return false;
+      }
+      // Otherwise the leftmost match of each part: with fixed-length parts, the earliest end is always the best one.
+      const e = mustStartHere ? matchSegment(seg, s, cur) : findSegment(seg, s, cur);
+      if (e < 0) return false;
+      cur = e;
+    }
+    return true;
+  }
+
+  test(s: string): boolean {
+    if (!this.domainAnchor) return this.from(s, 0, this.startAnchor);
+    // `||pattern`: starts at the host name or at one of its labels (scheme://[sub.]pattern).
+    const sep = s.indexOf("://");
+    if (sep <= 0) return false;
+    for (let i = 0; i < sep; i++) { const c = s.charCodeAt(i); if (!((c >= 97 && c <= 122) || c === 45)) return false; }
+    const hostStart = sep + 3;
+    if (this.from(s, hostStart, true)) return true;
+    for (let i = hostStart; i < s.length; i++) {
+      const c = s.charCodeAt(i);
+      if (c === 47 || c === 63 || c === 35) break; // / ? #: end of the host part
+      if (c === 46 && this.from(s, i + 1, true)) return true;
+    }
+    return false;
+  }
+}
+
+function compilePattern(pattern: string, domainAnchor = false): Matcher {
+  let p = pattern;
+  const startAnchor = p.startsWith("|");
+  if (startAnchor) p = p.slice(1);
+  const endAnchor = p.endsWith("|") && p.length > 0;
+  if (endAnchor) p = p.slice(0, -1);
+  return new Pattern(p.split("*").map(own), startAnchor, endAnchor, domainAnchor);
 }
 
 /** A token for indexing: a run of [a-z0-9%] that the URL must contain as a whole token. */
@@ -294,15 +364,11 @@ export class FilterEngine {
       const rest = hostM[2];
       rule.host = host;
       if (rest === "" || rest === "^" || rest === "^|") rule.re = null;
-      else rule.re = patternToRegExp("|" + rest.replace(/^\^/, "^"));
+      else rule.re = compilePattern("|" + rest);
       const list = this.byHost.get(host);
       if (list) list.push(rule); else this.byHost.set(host, [rule]);
     } else {
-      try {
-        rule.re = lower.startsWith("||")
-          ? new RegExp("^[a-z-]+://(?:[^/?#]*\\.)?" + patternToRegExp(lower.slice(2)).source)
-          : patternToRegExp(lower);
-      } catch { return; }
+      rule.re = lower.startsWith("||") ? compilePattern(lower.slice(2), true) : compilePattern(lower);
       const tok = lower.startsWith("||") ? bestToken("|" + lower.slice(2)) : bestToken(lower);
       if (tok) { const l = this.byToken.get(tok); if (l) l.push(rule); else this.byToken.set(own(tok), [rule]); }
       else this.generic.push(rule);

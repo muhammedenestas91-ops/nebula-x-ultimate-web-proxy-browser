@@ -1,4 +1,5 @@
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { LoadBoundary } from "./components/ui/LoadBoundary.tsx";
 import { LazyGameHost, prefetchLazyParts } from "./lib/lazy.ts";
 import { BookmarksBar } from "./components/BookmarksBar.tsx";
 import { startAdblockSync } from "./lib/adblock.ts";
@@ -221,7 +222,7 @@ export function App() {
       {tabSearch && <TabSearch />}
       <PermissionPrompt />
       <RemoteDialog />
-      {gameOpen && <Suspense fallback={null}><LazyGameHost /></Suspense>}
+      {gameOpen && <LoadBoundary><LazyGameHost /></LoadBoundary>}
       <Toast />
     </div>
   );

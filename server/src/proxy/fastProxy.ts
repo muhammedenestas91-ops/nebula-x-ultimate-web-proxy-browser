@@ -1,3 +1,4 @@
+import { getDomain } from "tldts";
 import { resourceType } from "../adblock/service.js";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { Transform, pipeline, type Readable } from "node:stream";
@@ -178,6 +179,8 @@ export async function handleFastProxy(core: Hypercore, req: IncomingMessage, res
   // The concurrency permit is released in `finally`, unless a streaming pipeline
   // took ownership of it (then `done` releases it when the stream ends).
   let handedOff = false;
+  /** Set while this request leads a de-duplicated fetch: it must always be settled, also when an error is thrown. */
+  let inflightDone: ((e: CacheEntry | null) => void) | null = null;
   try {
     target = validateTargetUrl(target, { allowPrivate: core.config.allowPrivateTargets, allowedPorts: core.config.allowedPorts });
     // Built-in ad and tracker blocker (AdGuard filter lists): answered here, before anything is sent upstream.
@@ -227,8 +230,11 @@ export async function handleFastProxy(core: Hypercore, req: IncomingMessage, res
     const staticDest = ["script", "style", "image", "font"].includes(dest);
     const acceptsEnc = String(req.headers["accept-encoding"] ?? "");
     const encClass = /br/.test(acceptsEnc) ? "br" : /gzip/.test(acceptsEnc) ? "gzip" : "id";
-    const cacheKey = method === "GET" && staticDest && !req.headers.range && !req.headers.authorization && !isDownload ? `${target.href}|${encClass}` : null;
-    let inflightDone: ((e: CacheEntry | null) => void) | null = null;
+    // Only requests without the session's cookies use the shared cache: a response to a request that carried
+    // cookies may be personal and is never stored for, or served to, other sessions. Origin is part of the key
+    // because responses may vary by it (CORS headers).
+    const cacheKey = method === "GET" && staticDest && !cookie && !req.headers.range && !req.headers.authorization && !isDownload
+      ? `${target.href}|${encClass}|${headerStr(req.headers.origin ?? "")}` : null;
     if (cacheKey) {
       let entry = core.cache.get(cacheKey);
       if (!entry) {
@@ -405,7 +411,7 @@ export async function handleFastProxy(core: Hypercore, req: IncomingMessage, res
       const src: Readable = decoder ? upstream.body.pipe(decoder) : upstream.body;
       let overflow = false;
       try {
-        for await (const c of src) {
+        for await (const c of src.iterator({ destroyOnReturn: false })) {
           size += (c as Buffer).length;
           if (size > core.config.limits.maxCssRewriteBytes) { overflow = true; chunks.push(c as Buffer); break; }
           chunks.push(c as Buffer);
@@ -467,6 +473,7 @@ export async function handleFastProxy(core: Hypercore, req: IncomingMessage, res
     res.writeHead(status, out);
     handedOff = true; (pipeline as any)(upstream.body, countBytes, res, done);
   } catch (err) {
+    inflightDone?.(null);
     fail(err);
   } finally {
     if (!handedOff) { release?.(); release = null; }
@@ -483,10 +490,16 @@ function sanitizeForCache(h: Record<string, string | string[]>): Record<string, 
 }
 
 /** document.cookie writes from the runtime shim (JS-visible cookies only). */
-export async function handleCookieWrite(core: Hypercore, cap: string, body: { url?: string; cookie?: string }) {
+export async function handleCookieWrite(core: Hypercore, cap: string, body: { url?: string; cookie?: string }, req: IncomingMessage) {
   if (!core.sessions.resolveCap(cap)) throw new ProxyError("invalid_url", "Unknown context", 404);
   if (typeof body.url !== "string" || typeof body.cookie !== "string" || body.cookie.length > 8192) throw new ProxyError("invalid_url", "Bad cookie request", 400);
   const url = validateTargetUrl(body.url, { allowPrivate: core.config.allowPrivateTargets, allowedPorts: core.config.allowedPorts });
+  // A page may only set cookies of its own site (as document.cookie in a browser): the page is the one the
+  // request comes from, not the one named in the body.
+  const from = initiatorOf(req);
+  if (!from || (getDomain(from.hostname) ?? from.hostname) !== (getDomain(url.hostname) ?? url.hostname)) {
+    throw new ProxyError("blocked_target", "Cookies can only be set for the page's own site", 403);
+  }
   const jar = core.sessions.jar(cap);
   try { jar.setCookieSync(body.cookie, url.href, { http: false, ignoreError: true } as any); } catch { /* ignore invalid */ }
   core.sessions.markDirty(cap);

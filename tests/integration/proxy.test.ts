@@ -24,7 +24,9 @@ function makeConfig(overrides: Partial<AppConfig> = {}): AppConfig {
 
 const H = (extra: Record<string, string> = {}) => ({ "x-nebula-client": "1", cookie: sidCookie, ...extra });
 const nav = { "sec-fetch-dest": "iframe", "sec-fetch-mode": "navigate" };
-const fp = (p: string) => `${base}/fp/${cap}/http/127.0.0.1:${site.port}${p}`;
+const fp = (p: string, c = cap) => `${base}/fp/${c}/http/127.0.0.1:${site.port}${p}`;
+/** A new browsing context with an empty cookie jar (only cookie-free requests use the shared cache). */
+const freshCap = async () => (await (await fetch(`${base}/api/context/incognito`, { method: "POST", headers: H() })).json()).cap as string;
 
 before(async () => {
   dataDir = mkdtempSync(path.join(os.tmpdir(), "nebula-it-"));
@@ -128,17 +130,31 @@ test("429 and challenge pages are classified separately from network errors", as
 });
 
 test("static resources: shared cache hit + request de-duplication", async () => {
+  const c = await freshCap();
   const before = site.hits.get("/static.js") ?? 0;
   const hdr = { "sec-fetch-dest": "script", "accept-encoding": "gzip, br" };
-  const results = await Promise.all(Array.from({ length: 10 }, () => fetch(fp("/static.js"), { headers: hdr }).then(async (r) => ({ cache: r.headers.get("x-nebula-cache"), body: await r.text() }))));
+  const results = await Promise.all(Array.from({ length: 10 }, () => fetch(fp("/static.js", c), { headers: hdr }).then(async (r) => ({ cache: r.headers.get("x-nebula-cache"), body: await r.text() }))));
   assert.equal((site.hits.get("/static.js") ?? 0) - before, 1, "10 concurrent requests => 1 upstream fetch");
   assert.ok(results.every((r) => r.body.includes("STATIC_OK")));
-  const again = await fetch(fp("/static.js"), { headers: hdr });
+  const again = await fetch(fp("/static.js", c), { headers: hdr });
   assert.equal(again.headers.get("x-nebula-cache"), "HIT");
   assert.equal((site.hits.get("/static.js") ?? 0) - before, 1);
-  const css = await fetch(fp("/style.css"), { headers: { "sec-fetch-dest": "style" } });
+  const css = await fetch(fp("/style.css", c), { headers: { "sec-fetch-dest": "style" } });
   await css.text();
-  assert.equal((await fetch(fp("/style.css"), { headers: { "sec-fetch-dest": "style" } })).headers.get("x-nebula-cache"), "HIT");
+  assert.equal((await fetch(fp("/style.css", c), { headers: { "sec-fetch-dest": "style" } })).headers.get("x-nebula-cache"), "HIT");
+});
+
+test("requests that carry the session's cookies never use the shared cache", async () => {
+  const c = await freshCap();
+  const set = await fetch(`${base}/fc/${c}`, { method: "POST", headers: { "content-type": "application/json", referer: fp("/", c) }, body: JSON.stringify({ url: `http://127.0.0.1:${site.port}/`, cookie: "mine=1; path=/" }) });
+  assert.equal(set.status, 200);
+  const before = site.hits.get("/static.js") ?? 0;
+  for (let i = 0; i < 3; i++) {
+    const r = await fetch(fp("/static.js", c), { headers: { "sec-fetch-dest": "script", "accept-encoding": "gzip, br" } });
+    await r.text();
+    assert.equal(r.headers.get("x-nebula-cache"), null, "not served from or stored in the shared cache");
+  }
+  assert.equal((site.hits.get("/static.js") ?? 0) - before, 3);
 });
 
 test("downloads stream with filename; navigations to attachments go to the download manager", async () => {
@@ -164,8 +180,13 @@ test("WebSocket bridge relays messages", async () => {
 });
 
 test("document.cookie writes from the runtime reach the jar", async () => {
-  const r = await fetch(`${base}/fc/${cap}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: `http://127.0.0.1:${site.port}/`, cookie: "jsset=42; path=/" }) });
+  const r = await fetch(`${base}/fc/${cap}`, { method: "POST", headers: { "content-type": "application/json", referer: fp("/") }, body: JSON.stringify({ url: `http://127.0.0.1:${site.port}/`, cookie: "jsset=42; path=/" }) });
   assert.match((await r.json()).cookies, /jsset=42/);
+  // A page may not write (or read back) another site's cookies, nor write without saying which page it is.
+  const other = await fetch(`${base}/fc/${cap}`, { method: "POST", headers: { "content-type": "application/json", referer: fp("/") }, body: JSON.stringify({ url: "https://bank.example/", cookie: "sid=evil" }) });
+  assert.equal(other.status, 403);
+  const anon = await fetch(`${base}/fc/${cap}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: `http://127.0.0.1:${site.port}/`, cookie: "x=1" }) });
+  assert.equal(anon.status, 403);
   assert.match(await (await fetch(fp("/show-cookie"), { headers: nav })).text(), /jsset=42/);
 });
 
@@ -196,9 +217,10 @@ test("service worker registration by proxied sites is refused", async () => {
 
 test("concurrency permits are always released (cache hits, HEAD, 304, download stub)", async () => {
   const script = { "sec-fetch-dest": "script", "accept-encoding": "gzip" };
+  const c = await freshCap();
   // more requests than the per-session limit (96): a leaked permit would hang here
   for (let i = 0; i < 150; i++) {
-    const r = await fetch(fp("/static.js"), { headers: script });
+    const r = await fetch(fp("/static.js", c), { headers: script });
     await r.arrayBuffer();
   }
   for (let i = 0; i < 20; i++) await fetch(fp("/page2.html"), { method: "HEAD" });

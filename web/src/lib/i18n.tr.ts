@@ -560,6 +560,7 @@ export const TR: Record<string, string> = {
   "Scan with your phone's camera: the page opens in NEBULA X there (sign in with the same password if asked).": "Telefonunun kamerasıyla tara: sayfa orada NEBULA X içinde açılır (sorulursa aynı şifreyle giriş yap).",
   "Link copied": "Bağlantı kopyalandı",
   "Loading": "Yükleniyor",
+  "This part could not be loaded. Check the connection and reload.": "Bu bölüm yüklenemedi. Bağlantıyı kontrol edip yeniden yükleyin.",
   "About": "Hakkında",
   "Version {v}": "Sürüm {v}",
   "What's new in {v}": "{v} sürümündeki yenilikler",
