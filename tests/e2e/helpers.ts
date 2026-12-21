@@ -9,7 +9,8 @@ export async function openApp(page: Page, lang: "tr" | "en" = "en") {
     sessionStorage.setItem("nx.e2e.lang", l);
     let cur: Record<string, unknown> = {};
     try { cur = JSON.parse(localStorage.getItem("nx.settings") ?? "{}"); } catch { /* start fresh */ }
-    localStorage.setItem("nx.settings", JSON.stringify({ ...cur, language: l }));
+    // The one-time "what's new" note has its own test; other tests start with it already seen.
+    localStorage.setItem("nx.settings", JSON.stringify({ whatsNewSeen: "2.0.0", ...cur, language: l }));
   }, lang);
   await page.goto("/");
   await expect(page.getByTestId("newtab")).toBeVisible();

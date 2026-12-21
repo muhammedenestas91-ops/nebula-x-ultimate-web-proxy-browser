@@ -23,7 +23,7 @@ import { setSessionLang } from "./session/lang.js";
 const ROOT = path.resolve(PUBLIC_DIR, "../..");
 const pkgDir = (name: string) => path.join(ROOT, "node_modules", name);
 
-export const VERSION = "1.0.0";
+export const VERSION = "2.0.0";
 const SID = "nx_sid";
 const AUTH = "nx_auth";
 

@@ -68,6 +68,23 @@ test.describe("Fast proxy browsing", () => {
     await expect(frame(page).locator("#h")).toBeVisible();
   });
 
+  test("what's new: shown once per release, opens Settings > About", async ({ page }) => {
+    await page.addInitScript(() => {
+      if (sessionStorage.getItem("nx.e2e.wn")) return;
+      sessionStorage.setItem("nx.e2e.wn", "1");
+      localStorage.setItem("nx.settings", JSON.stringify({ language: "en" }));
+    });
+    await page.goto("/");
+    await expect(page.getByTestId("whatsnew")).toBeVisible();
+    await page.getByTestId("whatsnew").getByRole("button").first().click();
+    await expect(page.getByTestId("about-whatsnew").locator("li")).toHaveCount(8);
+    await expect(page.getByTestId("about-version")).toContainText("2.0.0");
+    await expect(page.getByTestId("whatsnew")).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByTestId("newtab")).toBeVisible();
+    await expect(page.getByTestId("whatsnew")).toHaveCount(0);
+  });
+
   test("target=_blank links open a real NEBULA tab", async ({ page }) => {
     await openApp(page);
     await go(page, `${FIX}/`, "omnibox-hero");

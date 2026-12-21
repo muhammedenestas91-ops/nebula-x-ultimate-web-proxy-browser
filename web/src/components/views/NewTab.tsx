@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ShieldCheck, ShieldOff } from "lucide-react";
 import { useAdblockInfo } from "../../lib/adblock.ts";
+import { APP_VERSION } from "../../lib/whatsnew.ts";
 import { ELEGANT_TINTS } from "../../lib/tints.ts";
 import { InstallButton } from "../Install.tsx";
 import { Nebula } from "../ui/Nebula.tsx";
@@ -102,6 +103,22 @@ function BlockedStat({ quiet }: { quiet?: boolean }) {
       {on ? <ShieldCheck size={13} className="text-emerald-300" /> : <ShieldOff size={13} />}
       {on ? tr("{n} ads and trackers blocked this session", { n: n.toLocaleString(locale()) }) : tr("Ad blocker is off")}
     </button>
+  );
+}
+
+/** Shown once per release: opens Settings → About with the list of what changed. */
+function WhatsNewChip() {
+  const seen = useStore((s) => s.settings.whatsNewSeen);
+  if (seen === APP_VERSION) return null;
+  const v = APP_VERSION.replace(/\.0$/, "");
+  return (
+    <div className="nx-anim-fade mx-auto flex items-center rounded-full border border-primary/40 bg-primary/10 text-xs text-fg" data-testid="whatsnew">
+      <button type="button" className="flex items-center gap-1.5 py-1 pl-3 pr-1" onClick={() => { patchSettings({ whatsNewSeen: APP_VERSION }); patchUI({ sidebar: "settings", settingsCat: "About" }); }}>
+        <Sparkles size={13} className="text-primary" /> {tr("New in NEBULA X {v}: see what changed", { v })}
+      </button>
+      <button type="button" aria-label={tr("Close")} title={tr("Close")} data-testid="whatsnew-close" onClick={() => patchSettings({ whatsNewSeen: APP_VERSION })}
+        className="grid h-7 w-7 place-items-center rounded-full text-muted hover:text-fg"><X size={13} /></button>
+    </div>
   );
 }
 
@@ -282,7 +299,7 @@ function FuturisticNewTab({ tab }: { tab: Tab }) {
         <div className="w-full max-w-2xl">
           <div className="nx-hud"><div className="nx-frame"><div className="bg-surface"><Omnibox tab={tab} variant="hero" autoFocusKey={focusKey} /></div></div></div>
           <EngineChips />
-          <div className="mt-2 flex justify-center"><BlockedStat /></div>
+          <div className="mt-2 flex flex-col items-center gap-2"><BlockedStat /><WhatsNewChip /></div>
           <div className="nx-panel neon-border mt-3 flex flex-wrap items-center justify-center gap-x-5 gap-y-3 rounded-2xl px-4 py-3 text-xs text-muted">
             <ModeSelect tab={tab} />
             <div className="flex items-center gap-2">
@@ -332,7 +349,7 @@ function ElegantNewTab({ tab }: { tab: Tab }) {
           <div className="w-full max-w-2xl">
             <Omnibox tab={tab} variant="hero" skin="pill" autoFocusKey={focusKey} />
             <EngineChips quiet />
-            <div className="mt-2 flex justify-center"><BlockedStat quiet /></div>
+            <div className="mt-2 flex flex-col items-center gap-2"><BlockedStat quiet /><WhatsNewChip /></div>
             <div className="mt-4 flex flex-wrap items-center justify-center gap-x-6 gap-y-3 text-xs text-muted"><ModeSelect tab={tab} /><TintPicker /></div>
           </div>
           <div className="mt-[8vh] w-full space-y-6">

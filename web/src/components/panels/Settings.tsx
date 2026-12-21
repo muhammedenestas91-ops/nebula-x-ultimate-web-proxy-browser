@@ -1,4 +1,6 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { APP_VERSION, WHATS_NEW } from "../../lib/whatsnew.ts";
+import { Logo } from "../ui/Logo.tsx";
 import { api } from "../../lib/api.ts";
 import { compatSupported } from "../../lib/auto.ts";
 import { SEARCH_PROVIDERS } from "../../lib/search.ts";
@@ -11,7 +13,7 @@ import { MonitorDown } from "lucide-react";
 import { useInstall } from "../Install.tsx";
 import { useInstallable } from "../../lib/install.ts";
 
-const CATEGORIES = ["General", "Appearance", "Search", "Browser engine", "Proxy", "Privacy", "Security", "Downloads", "Performance", "Advanced"] as const;
+const CATEGORIES = ["General", "Appearance", "Search", "Browser engine", "Proxy", "Privacy", "Security", "Downloads", "Performance", "Advanced", "About"] as const;
 type Cat = (typeof CATEGORIES)[number];
 
 const SHORTCUTS: [string, string][] = [
@@ -22,7 +24,11 @@ const SHORTCUTS: [string, string][] = [
 ];
 
 export function SettingsPanel() {
-  const [cat, setCat] = useState<Cat>("General");
+  const [cat, setCat] = useState<Cat>(() => {
+    const want = getState().ui.settingsCat;
+    return (CATEGORIES as readonly string[]).includes(want ?? "") ? (want as Cat) : "General";
+  });
+  useEffect(() => { if (getState().ui.settingsCat) patchUI({ settingsCat: null }); }, []);
   const installable = useInstallable();
   const install = useInstall();
   const s = useStore((st) => st.settings);
@@ -200,6 +206,22 @@ export function SettingsPanel() {
             {tr("Server version")} {boot?.version ?? "—"} · runtime {boot?.runtimeVersion ?? "—"} · {tr("features")}: {Object.entries(boot?.features ?? {}).filter(([, v]) => v).map(([k]) => k).join(", ")}
           </div>
           <Button variant="ghost" onClick={async () => { try { const e = await api.metrics(); toast(tr("Server reachable · {n} requests served", { n: e.proxy.totals.requests })); } catch (err) { toast(tr("Server check failed: {msg}", { msg: (err as Error).message }), "error"); } }}>{tr("Check server connection")}</Button>
+        </>}
+        {cat === "About" && <>
+          <div className="flex items-center gap-3 rounded-xl border border-line bg-white/[0.03] p-3">
+            <Logo tile size={44} title="NEBULA X" />
+            <div>
+              <div className="font-display text-sm tracking-[0.2em] text-fg">NEBULA X</div>
+              <div className="text-xs text-muted" data-testid="about-version">{tr("Version {v}", { v: APP_VERSION })} · {tr("Server version")} {boot?.version ?? "—"}</div>
+            </div>
+          </div>
+          <div>
+            <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-muted">{tr("What's new in {v}", { v: APP_VERSION.replace(/\.0$/, "") })}</h3>
+            <ul className="space-y-1.5" data-testid="about-whatsnew">
+              {WHATS_NEW.map((w) => <li key={w} className="flex gap-2 text-[13px] leading-snug text-fg/90"><span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />{tr(w)}</li>)}
+            </ul>
+          </div>
+          <p className="text-xs text-muted">{tr("Open source: proxy engines, browser interface and the Android app. Ad blocking uses AdGuard's filter lists (GPL-3.0), downloaded by the server.")}</p>
         </>}
       </div>
     </div>

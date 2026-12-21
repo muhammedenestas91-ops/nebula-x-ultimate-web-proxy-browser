@@ -101,6 +101,8 @@ export interface Settings {
   siteZoom: Record<string, number>;
   /** Bookmarks bar under the toolbar (desktop). */
   bookmarksBar: boolean;
+  /** Release whose "what's new" note the user has already seen or closed. */
+  whatsNewSeen: string;
 }
 
 export interface Bootstrap {
@@ -125,6 +127,8 @@ export interface UIState {
   fullscreen: boolean;
   /** The game open full screen (Games section), if any. */
   game: string | null;
+  /** Settings category to show the next time the Settings panel opens. */
+  settingsCat: string | null;
 }
 
 export interface ClosedTab { url: string | null; title: string; mode: ProxyMode; engine: EngineChoice; history: Tab["history"]; closedAt: number }
@@ -149,7 +153,7 @@ export interface State {
 export const DEFAULT_SETTINGS: Settings = {
   language: "tr", theme: "crimson", style: "elegant", elegantTint: "moon", fx: "high", searchEngine: "google", homepage: "newtab", defaultMode: "auto", defaultEngine: "auto",
   saveHistory: true, restoreTabs: true, lowPower: false, memorySaver: true, suspendAfterMin: 20, askDownloadLocation: false,
-  httpsWarning: true, autoLearning: true, showClock: true, adblock: true, adblockAllow: [], adblockRules: [], darkSites: [], siteZoom: {}, bookmarksBar: true,
+  httpsWarning: true, autoLearning: true, showClock: true, adblock: true, adblockAllow: [], adblockRules: [], darkSites: [], siteZoom: {}, bookmarksBar: true, whatsNewSeen: "",
 };
 
 export const DEFAULT_TILES: Tile[] = [
@@ -200,7 +204,7 @@ function initialState(): State {
     bookmarks: load(KEYS.bookmarks, []), history: load(KEYS.history, []), tiles: load(KEYS.tiles, DEFAULT_TILES),
     downloads: load<DownloadItem[]>(KEYS.downloads, []).map((d) => (d.state === "active" || d.state === "remote-progress" ? { ...d, state: "failed", error: "Interrupted (page was closed)" } : d)),
     hostProfiles: load(KEYS.hostProfiles, {}), permissions: load(KEYS.permissions, {}), boot: null, incognitoCap: null,
-    ui: { sidebar: null, findOpen: false, findQuery: "", findResult: null, omniboxFocus: 0, tabSearchOpen: false, mobileTabsOpen: false, toast: null, permissionPrompt: null, dialog: null, fullscreen: false, game: null },
+    ui: { sidebar: null, findOpen: false, findQuery: "", findResult: null, omniboxFocus: 0, tabSearchOpen: false, mobileTabsOpen: false, toast: null, permissionPrompt: null, dialog: null, fullscreen: false, game: null, settingsCat: null },
   };
 }
 
