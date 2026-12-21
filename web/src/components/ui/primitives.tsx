@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type ButtonHTMLAttributes } from "react";
+import { bundledIcon } from "../../lib/engineIcons.ts";
 import { createPortal } from "react-dom";
 import { Globe, X } from "lucide-react";
 import { getState } from "../../lib/store.ts";
@@ -6,6 +7,8 @@ import { locale, tr } from "../../lib/i18n.ts";
 
 /** Favicons are fetched through the proxy (never directly from the site). */
 function proxiedIcon(src: string, incognito?: boolean): string | null {
+  const local = bundledIcon(src);
+  if (local) return local;
   const s = getState();
   const cap = incognito ? s.incognitoCap : s.boot?.cap;
   if (!cap) return null;

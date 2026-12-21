@@ -84,6 +84,8 @@ test("response classification separates challenges, rate limits and errors", () 
   assert.equal(classifyResponse(429, u, {}), "rate_limited");
   assert.equal(classifyResponse(403, u, { "cf-mitigated": "challenge" }), "captcha");
   assert.equal(classifyResponse(403, u, {}), "forbidden");
+  assert.equal(sniffChallenge('<div class="anomaly-modal__title">Unfortunately, bots use DuckDuckGo too.</div>'), true);
+  assert.equal(sniffChallenge("<title>captcha at DuckDuckGo</title>"), false); // a search for the word is not a challenge
   assert.equal(classifyResponse(503, u, {}), "server_error");
   assert.equal(classifyResponse(200, u, {}), "ok");
   assert.equal(sniffChallenge('<div class="g-recaptcha" data-sitekey="x">'), true);

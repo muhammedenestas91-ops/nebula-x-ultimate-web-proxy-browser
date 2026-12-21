@@ -22,5 +22,5 @@ export function classifyResponse(status: number, url: URL, headers: Record<strin
 
 /** Sniff the beginning of an HTML body for challenge markers. */
 export function sniffChallenge(htmlHead: string): boolean {
-  return /g-recaptcha|www\.google\.com\/recaptcha|hcaptcha\.com\/1\/api|challenges\.cloudflare\.com\/turnstile|cf-challenge|id="captcha-form"|unusual traffic from your computer network/i.test(htmlHead);
+  return /g-recaptcha|www\.google\.com\/recaptcha|hcaptcha\.com\/1\/api|challenges\.cloudflare\.com\/turnstile|cf-challenge|id="captcha-form"|unusual traffic from your computer network|anomaly-modal|bots use DuckDuckGo too/i.test(htmlHead);
 }
