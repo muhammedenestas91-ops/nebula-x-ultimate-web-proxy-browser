@@ -29,6 +29,8 @@ export const TR: Record<string, string> = {
   "avg TTFB": "ort. TTFB",
   "Back": "Geri",
   "Copy": "Kopyala",
+  "Show password": "Şifreyi göster",
+  "Hide password": "Şifreyi gizle",
   "Find": "Bul",
   "Back (Alt+Left)": "Geri (Alt+Sol)",
   "Between your device and NEBULA X, security depends on how the server is deployed": "Cihazınız ile NEBULA X arasındaki güvenlik, sunucunun nasıl kurulduğuna bağlıdır",

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Nebula } from "../ui/Nebula.tsx";
-import { Logo } from "../ui/Logo.tsx";
+import { Logo, LogoEmblem } from "../ui/Logo.tsx";
 import { flushSync } from "react-dom";
 import { motion } from "motion/react";
 import { Check, Cpu, EyeOff, Palette, Pencil, Plus, Settings2, ShieldAlert, Sparkles, WandSparkles, X, Zap } from "lucide-react";
@@ -83,17 +83,6 @@ function Mark() {
   return <Logo line className="h-16 w-16 text-fg/90" />;
 }
 
-/** Animated emblem: a spinning gradient ring around the NEBULA X logo. */
-function Emblem() {
-  return (
-    <div className="relative grid h-20 w-20 place-items-center sm:h-24 sm:w-24" aria-hidden>
-      <div className="nx-ring absolute inset-0 rounded-full" />
-      <div className="nx-ring-dash absolute inset-2.5 rounded-full" />
-      <div className="absolute inset-5 rounded-full bg-primary/25 blur-xl" />
-      <Logo className="relative h-[3.75rem] w-[3.75rem] drop-shadow-[0_0_12px_var(--nx-primary)] sm:h-[4.5rem] sm:w-[4.5rem]" />
-    </div>
-  );
-}
 
 function EngineChip({ p, active, onPick, quiet }: { p: SearchProvider; active: boolean; onPick(): void; quiet?: boolean }) {
   return (
@@ -243,7 +232,7 @@ function FuturisticNewTab({ tab }: { tab: Tab }) {
       <div className="relative mx-auto flex min-h-full max-w-4xl flex-col items-center gap-6 px-4 pb-24 pt-[7vh] sm:gap-8 sm:px-5 sm:pt-[8vh]">
         {settings.showClock && <Clock />}
         <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }} className="flex flex-col items-center gap-3">
-          <Emblem />
+          <LogoEmblem />
           <h1 className="font-display text-3xl font-bold tracking-[0.22em] sm:text-4xl"><span className="text-gradient">NEBULA X</span></h1>
           <p className="flex items-center gap-2 text-[10px] uppercase tracking-[0.4em] text-muted sm:text-xs"><span className="h-px w-6 bg-gradient-to-r from-transparent to-secondary" />{tr("Hypercore Edition")}<span className="h-px w-6 bg-gradient-to-l from-transparent to-secondary" /></p>
         </motion.div>

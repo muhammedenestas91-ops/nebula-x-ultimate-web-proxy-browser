@@ -55,3 +55,15 @@ export function Logo({ size = 32, tile = false, line = false, className, title }
     </svg>
   );
 }
+
+/** Animated emblem: spinning gradient rings and a soft glow around the logo. */
+export function LogoEmblem({ className = "h-20 w-20 sm:h-24 sm:w-24", logo = "h-[3.75rem] w-[3.75rem] sm:h-[4.5rem] sm:w-[4.5rem]" }: { className?: string; logo?: string }) {
+  return (
+    <div className={`relative grid place-items-center ${className}`} aria-hidden>
+      <div className="nx-ring absolute inset-0 rounded-full" />
+      <div className="nx-ring-dash absolute inset-2.5 rounded-full" />
+      <div className="absolute inset-5 rounded-full bg-primary/25 blur-xl" />
+      <Logo className={`relative drop-shadow-[0_0_12px_var(--nx-primary)] ${logo}`} />
+    </div>
+  );
+}

@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Logo } from "./ui/Logo.tsx";
+import { LogoEmblem } from "./ui/Logo.tsx";
 import { AnimatePresence, motion } from "motion/react";
-import { AlertTriangle, Info, KeyRound, MapPin, Mic, Monitor, Bell, Video, XCircle } from "lucide-react";
+import { AlertTriangle, Eye, EyeOff, Info, KeyRound, MapPin, Mic, Monitor, Bell, Video, XCircle } from "lucide-react";
 import { api } from "../lib/api.ts";
 import { answerPermission } from "../lib/permissions.ts";
 import { capFor } from "../lib/actions.ts";
@@ -85,6 +85,7 @@ export function Login({ onDone }: { onDone(): void }) {
   const [pw, setPw] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [show, setShow] = useState(false);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true); setErr(null);
@@ -94,15 +95,21 @@ export function Login({ onDone }: { onDone(): void }) {
   };
   return (
     <div className="starfield grid h-full place-items-center p-4">
-      <form onSubmit={submit} className="glass neon-border w-full max-w-sm rounded-2xl p-6" data-testid="login">
-        <Logo tile size={56} className="mb-3" />
-        <h1 className="text-gradient mb-1 text-2xl font-black tracking-widest">NEBULA X</h1>
+      <form onSubmit={submit} className="nx-anim-dialog glass neon-border flex w-full max-w-sm flex-col items-center rounded-2xl p-6 text-center" data-testid="login">
+        <LogoEmblem className="mb-3 h-24 w-24" logo="h-[4.25rem] w-[4.25rem]" />
+        <h1 className="text-gradient mb-1 font-display text-2xl font-black tracking-[0.22em]">NEBULA X</h1>
         <p className="mb-4 text-sm text-muted">{tr("This instance is password protected.")}</p>
-        <label className="mb-3 flex items-center gap-2 rounded-xl border border-line bg-black/30 px-3 py-2">
-          <KeyRound size={15} className="text-muted" />
-          <input type="password" autoFocus value={pw} onChange={(e) => setPw(e.target.value)} placeholder={tr("Access password")} aria-label={tr("Access password")} className="w-full bg-transparent outline-none" />
+        <label className="neon-focus mb-3 flex w-full items-center gap-2 rounded-xl border border-line bg-black/30 py-1 pl-3 pr-1 text-left">
+          <KeyRound size={15} className="shrink-0 text-muted" />
+          <input type={show ? "text" : "password"} autoFocus value={pw} onChange={(e) => setPw(e.target.value)} placeholder={tr("Access password")} aria-label={tr("Access password")}
+            autoComplete="current-password" autoCapitalize="off" autoCorrect="off" spellCheck={false} className="min-w-0 flex-1 bg-transparent py-1 outline-none" />
+          <button type="button" data-testid="toggle-password" onClick={() => setShow((v) => !v)} aria-pressed={show}
+            aria-label={show ? tr("Hide password") : tr("Show password")} title={show ? tr("Hide password") : tr("Show password")}
+            className="nx-press grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted hover:bg-white/10 hover:text-fg">
+            {show ? <EyeOff size={16} /> : <Eye size={16} />}
+          </button>
         </label>
-        {err && <p className="mb-3 text-sm text-red-300">{err}</p>}
+        {err && <p className="mb-3 text-sm text-red-300" role="alert">{err}</p>}
         <Button variant="primary" type="submit" disabled={busy || !pw} className="w-full justify-center">{tr("Unlock")}</Button>
       </form>
     </div>
