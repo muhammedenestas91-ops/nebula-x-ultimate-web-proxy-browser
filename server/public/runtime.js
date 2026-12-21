@@ -325,7 +325,7 @@
   window.addEventListener("keydown", (e) => {
     const mod = e.ctrlKey || e.metaKey;
     const k = e.key.toLowerCase();
-    const browserKey = (mod && ["t", "w", "l", "f", "r", "d", "h", "j", "p", "tab", "=", "+", "-", "0"].includes(k)) || (mod && e.shiftKey && ["t", "n", "a"].includes(k)) || (e.altKey && (k === "arrowleft" || k === "arrowright")) || k === "f5" || k === "f9" || k === "f11";
+    const browserKey = (mod && ["t", "w", "l", "f", "r", "d", "h", "j", "p", "tab", "=", "+", "-", "0"].includes(k)) || (mod && e.shiftKey && ["t", "n", "a", "b"].includes(k)) || (e.altKey && (k === "arrowleft" || k === "arrowright")) || k === "f5" || k === "f9" || k === "f11";
     if (!browserKey || !isTabRoot) return;
     e.preventDefault();
     post({ __nx: "shortcut", key: e.key, ctrl: e.ctrlKey, meta: e.metaKey, shift: e.shiftKey, alt: e.altKey });

@@ -92,6 +92,7 @@ export function SettingsPanel() {
           {s.homepage !== "newtab" && <input aria-label={tr("Home page URL")} defaultValue={s.homepage} onBlur={(e) => set({ homepage: e.target.value || "newtab" })} className="w-full rounded-lg border border-line bg-black/30 px-2 py-1.5 outline-none" />}
           <Toggle checked={s.restoreTabs} onChange={(v) => set({ restoreTabs: v })} label={tr("Restore tabs on startup")} description={tr("Incognito tabs are never restored.")} />
           <Toggle checked={s.showClock} onChange={(v) => set({ showClock: v })} label={tr("Show clock on New Tab")} />
+          <Toggle checked={s.bookmarksBar} onChange={(v) => set({ bookmarksBar: v })} label={tr("Show bookmarks bar")} description={tr("Under the address bar on wide screens (Ctrl+Shift+B).")} />
           {installable && (
             <div className="flex items-center justify-between gap-4 py-1">
               <span className="text-sm text-fg">{tr("Install NEBULA X")}<span className="block text-xs text-muted">{tr("Its own window and icon on your desktop or home screen.")}</span></span>

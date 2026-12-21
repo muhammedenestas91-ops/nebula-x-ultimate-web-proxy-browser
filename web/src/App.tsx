@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { GameHost } from "./components/games/GameHost.tsx";
+import { BookmarksBar } from "./components/BookmarksBar.tsx";
 import { startAdblockSync } from "./lib/adblock.ts";
 import { Minimize } from "lucide-react";
 import { api } from "./lib/api.ts";
@@ -23,6 +24,7 @@ const mobileNow = () => window.matchMedia("(max-width: 767px)").matches;
 
 export function App() {
   const [phase, setPhase] = useState<Phase>("loading");
+  const bookmarksBar = useStore((s) => s.settings.bookmarksBar);
   const [bootError, setBootError] = useState<string | null>(null);
   // Automatic retries while the server is unreachable (a free host waking up takes up to about a minute).
   // Bounded: after MAX_AUTO_RETRIES only the Retry button remains.
@@ -201,6 +203,7 @@ export function App() {
           <header className="border-b border-line bg-surface/70">
             <TabStrip />
             <Toolbar tab={tab} />
+            {bookmarksBar && <BookmarksBar />}
           </header>
         )}
         {!fullscreen && <StatusBanner tab={tab} />}

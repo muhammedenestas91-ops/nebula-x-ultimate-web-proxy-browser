@@ -569,4 +569,10 @@ export const TR: Record<string, string> = {
   "Rules saved. Reload the page to see them.": "Kurallar kaydedildi. Etkisini görmek için sayfayı yenile.",
   "My rules": "Kurallarım",
   "One rule per line, AdGuard syntax: ||ads.example.com^ blocks a host, example.com##.banner hides an element on a site.": "Her satıra bir kural, AdGuard sözdizimi: ||ads.example.com^ bir sunucuyu engeller, example.com##.banner bir sitede öğe gizler.",
+  "Open": "Aç",
+  "Open in new tab": "Yeni sekmede aç",
+  "Open in incognito tab": "Gizli sekmede aç",
+  "More bookmarks": "Diğer yer imleri",
+  "Show bookmarks bar": "Yer imleri çubuğunu göster",
+  "Under the address bar on wide screens (Ctrl+Shift+B).": "Geniş ekranlarda adres çubuğunun altında (Ctrl+Shift+B).",
 };

@@ -45,6 +45,7 @@ export function dispatchShortcut(k: KeyLike): boolean {
   const t = activeTab();
   if (mod && k.shift && key === "t") { reopenClosed(); return true; }
   if (mod && k.shift && key === "n") { void openTab({ incognito: true }); return true; }
+  if (mod && k.shift && key === "b") { patchSettings({ bookmarksBar: !getState().settings.bookmarksBar }); return true; }
   if (mod && k.shift && key === "a") { patchUI({ tabSearchOpen: true }); return true; }
   if (mod && key === "t") { void openTab(); return true; }
   if (mod && key === "w") { closeTab(t.id); return true; }

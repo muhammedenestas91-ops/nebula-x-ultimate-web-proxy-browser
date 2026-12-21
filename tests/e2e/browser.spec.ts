@@ -283,6 +283,21 @@ test.describe("Fast proxy browsing", () => {
     await expect.poll(() => frame(page).locator("html").evaluate((h) => h.style.zoom)).toBe("1.1");
   });
 
+  test("bookmarks bar shows bookmarks and opens them; Ctrl+Shift+B hides it", async ({ page }) => {
+    await openApp(page);
+    await go(page, `${FIX}/page2.html`, "omnibox-hero");
+    await expect(frame(page).locator("#p2")).toBeVisible();
+    await page.getByTestId("bookmark").click();
+    const bar = page.getByTestId("bookmarks-bar");
+    await expect(bar).toContainText("Page Two");
+    await go(page, `${FIX}/article.html`, "omnibox");
+    await expect(frame(page).locator("article h1")).toBeVisible();
+    await bar.getByText("Page Two").click();
+    await expect(frame(page).locator("#p2")).toBeVisible();
+    await page.keyboard.press("Control+Shift+B");
+    await expect(bar).toHaveCount(0);
+  });
+
   test("games: open from the sidebar, play tic-tac-toe and Reflex Arena, close", async ({ page }) => {
     await openApp(page);
     await page.getByTestId("sidebar-games").click();
