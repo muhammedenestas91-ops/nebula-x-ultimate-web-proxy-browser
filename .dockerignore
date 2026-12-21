@@ -7,3 +7,4 @@ playwright-report
 tests/perf/results
 .git
 .env
+android/

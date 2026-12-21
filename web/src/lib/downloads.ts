@@ -73,6 +73,8 @@ export async function startDownload(url: string, opts: { incognito: boolean; fil
       const blobUrl = URL.createObjectURL(new Blob(chunks as BlobPart[]));
       const a = document.createElement("a");
       a.href = blobUrl; a.download = filename; a.rel = "noopener";
+      // The Android app saves blob downloads itself and reads the file name from here.
+      ((window as any).__nxBlobNames ??= new Map<string, string>()).set(blobUrl, filename);
       document.body.appendChild(a); a.click(); a.remove();
       window.setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
     }

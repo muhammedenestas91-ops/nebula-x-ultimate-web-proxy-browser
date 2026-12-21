@@ -171,6 +171,13 @@ test.describe("Fast proxy browsing", () => {
     expect(rewrites).toBe(2);
   });
 
+  test("?open= (Share → NEBULA X on Android) opens the address in a tab once", async ({ page }) => {
+    await openApp(page);
+    await page.goto(`/?open=${encodeURIComponent(`${FIX}/page2.html`)}`);
+    await expect(frame(page).locator("#p2")).toHaveText("second page");
+    expect(new URL(page.url()).search).toBe("");
+  });
+
   test("blocked / failed targets show a classified error", async ({ page }) => {
     await openApp(page);
     await go(page, "http://127.0.0.1:1/", "omnibox-hero"); // port not allowed

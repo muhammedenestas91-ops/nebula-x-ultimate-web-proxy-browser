@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">NEBULA X</string>
+    <string name="offline_title">Bağlantı kurulamadı</string>
+    <string name="offline_body">İnternet bağlantını kontrol et. Sunucu uykudaysa uyanması 30–60 saniye sürebilir.</string>
+    <string name="retry">Tekrar dene</string>
+    <string name="download_started">İndiriliyor: %1$s</string>
+    <string name="download_done">İndirilenler klasörüne kaydedildi: %1$s</string>
+    <string name="download_failed">İndirme başarısız: %1$s</string>
+    <string name="no_app">Bu bağlantıyı açacak uygulama yok</string>
+</resources>

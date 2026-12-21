@@ -174,3 +174,24 @@ web/src/           React 19 + Tailwind 4 + motion UI (desktop + mobile)
 tests/             unit, integration, e2e (Playwright), perf (bench.ts), fixtures
 deploy/nginx.conf  TLS + WebSocket reverse proxy
 ```
+
+## Android app (APK)
+
+`android/` is a small native shell (no third-party libraries) that opens the NEBULA X web app full-screen in
+Android's WebView. It adds what a WebView lacks: downloads into the Downloads folder, file uploads,
+full-screen video, the back button (goes back in the tab, closes the tab grid / menu), **Share → NEBULA X**
+for links from other apps (opens `/?open=<link>`), and an offline screen. HTTPS only; TLS errors are never
+bypassed; camera, microphone and location are not granted to proxied sites. Android 10 or newer.
+
+Build (JDK 17+, Gradle 8.9+, Android SDK with `platforms;android-35` and `build-tools;34.0.0`):
+
+```bash
+cd android
+echo "sdk.dir=$ANDROID_HOME" > local.properties
+# Your own signing key — never commit it:
+export NEBULA_KEYSTORE=/path/to/key.jks NEBULA_KEYSTORE_PASSWORD=… NEBULA_KEY_ALIAS=… NEBULA_KEY_PASSWORD=…
+gradle assembleRelease -Pnebula.url=https://your-nebula-host/
+# → app/build/outputs/apk/release/app-release.apk
+```
+
+An update installs over the previous version only when it is signed with the same key.

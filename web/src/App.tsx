@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Minimize } from "lucide-react";
 import { api } from "./lib/api.ts";
-import { activate, navigate } from "./lib/actions.ts";
+import { activate, navigate, openTab } from "./lib/actions.ts";
 import { onRemotePopup } from "./lib/remote.ts";
 import { installGlobalShortcuts } from "./lib/shortcuts.ts";
 import { activeTab, getState, newTab, patchUI, setState, subscribe, updateTab, useStore } from "./lib/store.ts";
@@ -93,6 +93,17 @@ export function App() {
   useEffect(() => {
     if (phase === "ready" && getState().boot?.contentOrigin) void api.lang(language).catch(() => { /* English fallback */ });
   }, [phase, language]);
+
+  // "?open=<address or words>" (Share → NEBULA X on Android, or a link) opens it in a new tab once.
+  useEffect(() => {
+    if (phase !== "ready") return;
+    const params = new URLSearchParams(location.search);
+    const target = params.get("open")?.trim().slice(0, 2048);
+    if (!target) return;
+    params.delete("open");
+    history.replaceState(history.state, "", location.pathname + (params.size ? `?${params}` : "") + location.hash);
+    void openTab({ url: target });
+  }, [phase]);
 
   useEffect(() => { document.title = tab.url ? `${tab.title} — NEBULA X` : "NEBULA X"; }, [tab.title, tab.url]);
 

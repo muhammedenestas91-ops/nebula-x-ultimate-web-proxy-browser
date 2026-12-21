@@ -1,0 +1,40 @@
+plugins { id "com.android.application" }
+
+def nebulaUrl = (project.findProperty("nebula.url") ?: "https://nebula-x-6kuw.onrender.com/").toString()
+
+android {
+    namespace "app.nebulax.browser"
+    compileSdk 35
+    defaultConfig {
+        applicationId "app.nebulax.browser"
+        minSdk 29
+        targetSdk 35
+        versionCode 1
+        versionName "1.0"
+        buildConfigField "String", "NEBULA_URL", "\"${nebulaUrl}\""
+    }
+    buildFeatures { buildConfig true }
+    // The signing key is never committed. Pass it through environment variables:
+    // NEBULA_KEYSTORE (path), NEBULA_KEYSTORE_PASSWORD, NEBULA_KEY_ALIAS, NEBULA_KEY_PASSWORD.
+    signingConfigs {
+        release {
+            def ks = System.getenv("NEBULA_KEYSTORE")
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv("NEBULA_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("NEBULA_KEY_ALIAS")
+                keyPassword System.getenv("NEBULA_KEY_PASSWORD")
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (System.getenv("NEBULA_KEYSTORE")) signingConfig signingConfigs.release
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
