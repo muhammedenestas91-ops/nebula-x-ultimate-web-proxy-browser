@@ -1,0 +1,695 @@
+<body class="min-h-screen flex flex-col overflow-x-hidden selection:bg-red-500/20">
+
+    <a href="#icerik" class="skip-link" data-i18n="skip">İçeriğe geç</a>
+    {{noscript}}
+    <div id="page" class="flex flex-col flex-1 min-h-screen">
+    {{env}}
+    <div id="offlineBar" class="hidden w-full bg-amber-100 dark:bg-amber-500/20 text-amber-900 dark:text-amber-100 text-xs font-semibold py-2 px-4 text-center" role="status"></div>
+    <!-- ==================== 1. EDITABLE ANNOUNCEMENT BAR ==================== -->
+    <div id="announcementBar" class="hidden w-full max-w-full overflow-hidden bg-gray-900 dark:bg-[#090C10] text-white text-xs font-medium py-2 px-4 text-center border-b border-white/10">
+        <div class="max-w-7xl w-full min-w-0 mx-auto flex items-center justify-center gap-2">
+            <span class="inline-block w-1.5 h-1.5 rounded-full bg-brand-static animate-pulse shrink-0"></span>
+            <span id="announcementText" class="truncate sm:whitespace-normal">Alışveriş siteleri, kampanyalar ve mağaza karşılaştırma tek platformda!</span>
+        </div>
+    </div>
+
+    <!-- ==================== 2. CLEAN STICKY HEADER ==================== -->
+    <header class="sticky top-0 z-40 w-full max-w-full bg-white/95 dark:bg-[#161B22]/95 backdrop-blur-md border-b v-border">
+        <div class="max-w-7xl w-full min-w-0 mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-4">
+            <!-- Brand Logo -->
+            <a href="/" data-action="reset-filters" class="flex items-center gap-2 shrink-0 group">
+                <div class="w-9 h-9 rounded-xl bg-brand-static flex items-center justify-center text-white shadow-sm group-hover:scale-105 transition-transform">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/>
+                        <path d="M3 6h18"/>
+                        <path d="M16 10a4 4 0 0 1-8 0"/>
+                    </svg>
+                </div>
+                <span id="headerSiteName" class="text-lg sm:text-xl font-extrabold tracking-tight v-text">VitrinTR</span>
+            </a>
+
+            <!-- Desktop Smart Search with Keyboard Autocomplete -->
+            <div class="hidden md:block flex-1 max-w-md relative" id="headerSearchWrap">
+                <form data-form="search" data-input-id="headerSearch" class="relative" role="search">
+                    <i data-lucide="search" class="w-4 h-4 v-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                    <input id="headerSearch" name="q" type="text" enterkeyhint="search" aria-label="Ürün, kategori veya mağaza ara" maxlength="100" autocomplete="off"
+                           data-search-source="header"
+                           role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="headerAutocomplete"
+                           class="w-full pl-10 pr-16 py-2 text-sm v-elev border border-transparent rounded-xl focus:outline-none ring-brand transition-all v-text"
+                           placeholder="Ürün, kategori veya mağaza ara...">
+                    <kbd class="hidden xl:inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-semibold v-muted v-card border v-border rounded-md absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none">Ctrl+K</kbd>
+                </form>
+                <div id="headerAutocomplete" role="listbox" aria-label="Öneriler" class="hidden absolute left-0 right-0 top-full mt-2 rounded-2xl border autocomplete-panel z-50 overflow-hidden max-h-[440px] overflow-y-auto"></div>
+            </div>
+
+            <!-- Desktop Nav -->
+            <nav class="hidden lg:flex items-center gap-0.5 text-sm font-medium v-sub" aria-label="Ana Menü">
+                <a href="/#categoriesSection" data-action="go-section" data-value="categoriesSection" class="px-2.5 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-[#1F2630] hover:text-gray-900 dark:hover:text-white transition-colors" data-i18n="nav_categories">Kategoriler</a>
+                <a href="/magazalar" data-action="go-section" data-value="storesSection" class="px-2.5 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-[#1F2630] hover:text-gray-900 dark:hover:text-white transition-colors" data-i18n="nav_stores">Mağazalar</a>
+                <a href="/firsatlar" data-action="go-section" data-value="dealsSection" class="px-2.5 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-[#1F2630] hover:text-gray-900 dark:hover:text-white transition-colors inline-flex items-center gap-1">
+                    <i data-lucide="ticket-percent" class="w-3.5 h-3.5 text-brand"></i>
+                    <span data-i18n="nav_deals">Fırsatlar</span>
+                </a>
+                <button type="button" data-action="nav-favorites" class="px-2.5 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-[#1F2630] hover:text-gray-900 dark:hover:text-white transition-colors" data-i18n="nav_favorites">Favoriler</button>
+                <button type="button" data-action="open-contact" class="px-2.5 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-[#1F2630] hover:text-gray-900 dark:hover:text-white transition-colors" data-i18n="nav_contact">İletişim</button>
+            </nav>
+
+            <!-- Right Actions -->
+            <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                <!-- PWA Install Button (Shown when installable) -->
+                <button type="button" id="pwaInstallBtn" data-action="install-pwa" class="hidden items-center gap-1.5 px-2.5 py-2 rounded-xl border border-brand/40 bg-brand-soft text-brand text-xs font-semibold hover:opacity-90 transition-opacity" title="Uygulamayı Yükle">
+                    <i data-lucide="smartphone" class="w-3.5 h-3.5"></i>
+                    <span class="hidden xl:inline" data-i18n="btn_install_app">Uygulamayı Yükle</span>
+                </button>
+
+                <!-- Dark / Light Theme Toggle -->
+                <button type="button" id="themeToggleBtn" data-action="toggle-theme" class="p-2 rounded-xl v-elev hover:opacity-85 border v-border v-sub transition-colors" title="Tema Değiştir" aria-label="Tema Değiştir">
+                    <i id="themeIconSun" data-lucide="sun" class="w-4 h-4 hidden"></i>
+                    <i id="themeIconMoon" data-lucide="moon" class="w-4 h-4"></i>
+                </button>
+
+                <!-- TR | EN Switcher -->
+                <div class="inline-flex items-center v-elev p-0.5 rounded-xl border v-border text-xs font-semibold">
+                    <button type="button" id="langBtnTR" data-action="set-lang" data-value="tr" class="px-2 py-1 rounded-lg bg-white dark:bg-[#0D1117] text-gray-900 dark:text-white shadow-sm transition-colors">TR</button>
+                    <button type="button" id="langBtnEN" data-action="set-lang" data-value="en" class="px-2 py-1 rounded-lg v-muted hover:text-gray-900 dark:hover:text-white transition-colors">EN</button>
+                </div>
+
+                <!-- Admin Shortcut (Visible if logged in as admin) -->
+                <button type="button" id="headerAdminBtn" data-action="open-admin" class="hidden items-center gap-1.5 px-3 py-2 rounded-xl bg-gray-900 dark:bg-white text-white dark:text-gray-900 hover:opacity-90 text-xs font-semibold transition-opacity">
+                    <i data-lucide="layout-dashboard" class="w-3.5 h-3.5"></i>
+                    <span class="hidden sm:inline" data-i18n="admin_short">Panel</span>
+                </button>
+
+                <!-- Guest Buttons -->
+                <div id="guestControls" class="flex items-center gap-1.5">
+                    <button type="button" data-action="open-auth" data-tab="login" class="hidden sm:inline-flex px-2.5 sm:px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold v-sub hover:bg-gray-100 dark:hover:bg-[#1F2630] transition-colors" data-i18n="btn_login">Giriş Yap</button>
+                    <button type="button" data-action="open-auth" data-tab="register" class="px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-brand text-white shadow-sm transition-colors" data-i18n="btn_register">Üye Ol</button>
+                </div>
+
+                <!-- Member Dropdown -->
+                <div id="memberControls" class="hidden relative">
+                    <button type="button" data-action="toggle-user-dropdown" id="userMenuBtn" aria-label="Hesap menüsü" class="flex items-center gap-2 pl-1.5 pr-2.5 py-1.5 rounded-xl border v-border v-card hover:opacity-90 transition-opacity" aria-expanded="false" aria-controls="userDropdown">
+                        <span id="userAvatarBadge" class="w-7 h-7 rounded-lg bg-brand-static text-white text-xs font-bold flex items-center justify-center">VT</span>
+                        <span id="userNameLabel" class="hidden sm:inline text-xs font-semibold v-text max-w-[100px] truncate">Üye</span>
+                        <i data-lucide="chevron-down" class="w-3.5 h-3.5 v-muted"></i>
+                    </button>
+                    <div id="userDropdown" class="hidden absolute right-0 mt-2 w-56 v-card rounded-2xl border v-border shadow-xl py-1.5 z-50">
+                        <div class="px-4 py-2.5 border-b v-border">
+                            <div id="ddFullName" class="text-xs font-bold v-text truncate"></div>
+                            <div id="ddEmail" class="text-[11px] v-muted truncate"></div>
+                        </div>
+                        <button type="button" id="ddAdminBtn" data-action="open-admin" class="hidden w-full text-left px-4 py-2 text-xs font-semibold text-brand hover:bg-gray-50 dark:hover:bg-[#1F2630] flex items-center gap-2">
+                            <i data-lucide="layout-dashboard" class="w-3.5 h-3.5"></i>
+                            <span data-i18n="admin_panel_btn">Yönetici Paneli</span>
+                        </button>
+                        <button type="button" data-action="open-profile" data-tab="favorites" class="w-full text-left px-4 py-2 text-xs font-medium v-sub hover:bg-gray-50 dark:hover:bg-[#1F2630] flex items-center gap-2">
+                            <i data-lucide="heart" class="w-3.5 h-3.5 v-muted"></i>
+                            <span data-i18n="menu_favorites">Favorilerim</span>
+                        </button>
+                        <button type="button" data-action="open-profile" data-tab="reviews" class="w-full text-left px-4 py-2 text-xs font-medium v-sub hover:bg-gray-50 dark:hover:bg-[#1F2630] flex items-center gap-2">
+                            <i data-lucide="message-square" class="w-3.5 h-3.5 v-muted"></i>
+                            <span data-i18n="menu_reviews">Değerlendirmelerim</span>
+                        </button>
+                        <a href="/hesap" id="ddAccountLink" class="w-full text-left px-4 py-2 text-xs font-medium v-sub hover:bg-gray-50 dark:hover:bg-[#1F2630] flex items-center gap-2">
+                            <i data-lucide="user" class="w-3.5 h-3.5 v-muted"></i>
+                            <span data-i18n="menu_account">Hesap ve güvenlik</span>
+                        </a>
+                        <div class="border-t v-border mt-1 pt-1">
+                            <button type="button" data-action="logout" class="w-full text-left px-4 py-2 text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 flex items-center gap-2">
+                                <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+                                <span data-i18n="menu_logout">Çıkış Yap</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main id="icerik" tabindex="-1" class="flex-1 flex flex-col outline-none">
+    <!-- ==================== 3. HERO & SMART FUZZY SEARCH ==================== -->
+    <section id="top" class="v-card border-b v-border">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-7 sm:py-10">
+            <div class="max-w-3xl mx-auto text-center">
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-soft text-brand text-xs font-semibold mb-3">
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                    <span id="heroStatsBadge">Mağaza rehberi</span>
+                </div>
+                <h1 id="heroTitleEl" class="text-2xl sm:text-4xl font-extrabold v-text tracking-tight leading-tight">
+                    Aradığın ürünü satan doğru mağazayı anında bul.
+                </h1>
+                <p id="heroSubEl" class="mt-2.5 text-sm sm:text-base v-muted">
+                    Alışveriş sitelerini kategorilere göre keşfet, karşılaştır, yorumları incele ve tek tıkla mağazaya git.
+                </p>
+
+                <!-- Main Smart Search Box + Keyboard Autocomplete -->
+                <div class="mt-5 relative text-left" id="heroSearchWrap">
+                    <form data-form="search" data-input-id="heroSearch" class="relative flex items-center v-input border-2 v-border rounded-2xl shadow-sm ring-brand transition-all" role="search">
+                        <i data-lucide="search" class="w-5 h-5 v-muted ml-4 shrink-0"></i>
+                        <input id="heroSearch" name="q" type="text" enterkeyhint="search" aria-label="Ürün, kategori veya mağaza ara" maxlength="100" autocomplete="off"
+                               data-search-source="hero"
+                               role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="heroAutocomplete"
+                               class="w-full px-3 py-3.5 text-sm sm:text-base bg-transparent v-text placeholder:text-gray-400 focus:outline-none"
+                               placeholder="Ürün, kategori veya mağaza ara (örn. televizyon, koltuk, telefon, Bellona)...">
+                        <kbd class="hidden sm:inline-flex items-center px-2 py-0.5 text-[11px] font-semibold v-muted v-elev border v-border rounded-lg mr-1 shrink-0 pointer-events-none">/</kbd>
+                        <button type="button" id="heroClearBtn" data-action="clear-search" class="hidden p-2 v-muted hover:text-gray-900 dark:hover:text-white" aria-label="Aramayı Temizle">
+                            <i data-lucide="x" class="w-4 h-4"></i>
+                        </button>
+                        <button type="submit" class="m-1.5 px-5 py-2.5 rounded-xl bg-brand text-white text-sm font-semibold transition-colors shrink-0" data-i18n="btn_search">Ara</button>
+                    </form>
+                    <div id="heroAutocomplete" role="listbox" aria-label="Öneriler" class="hidden absolute left-0 right-0 top-full mt-2 rounded-2xl border autocomplete-panel z-40 overflow-hidden max-h-[460px] overflow-y-auto"></div>
+                </div>
+
+                <!-- Quick Product Chips -->
+                <div id="quickChipsContainer" class="mt-3.5 flex flex-wrap items-center justify-center gap-1.5"></div>
+            </div>
+
+            <!-- Live Meta-Search Direct Store & Price Comparison Bar -->
+            <div id="directSearchBar" class="hidden mt-5 max-w-5xl mx-auto p-3.5 sm:p-4 rounded-2xl v-elev border v-border space-y-3">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <div id="directSearchLabel" class="text-xs sm:text-sm font-semibold v-text shrink-0"></div>
+                    <div id="directSearchLinks" class="flex flex-wrap items-center gap-1.5"></div>
+                </div>
+                <div class="pt-2.5 border-t v-border flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div class="inline-flex items-center gap-1.5 text-xs font-bold v-sub shrink-0">
+                        <i data-lucide="trending-down" class="w-3.5 h-3.5 text-brand"></i>
+                        <span data-i18n="price_compare_label">Tek Tıkla Fiyat Karşılaştır:</span>
+                    </div>
+                    <div id="priceCompareLinks" class="flex flex-wrap items-center gap-1.5"></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== 4. RECENTLY VIEWED STRIP ==================== -->
+    <section id="recentlyViewedSection" class="hidden max-w-7xl mx-auto w-full px-4 sm:px-6 pt-6">
+        <div class="flex items-center justify-between gap-2 mb-3">
+            <div class="flex items-center gap-2">
+                <i data-lucide="history" class="w-4 h-4 text-brand"></i>
+                <h2 class="text-sm sm:text-base font-extrabold v-text" data-i18n="recent_title">Son İnceledikleriniz</h2>
+            </div>
+            <button type="button" data-action="clear-recent" class="text-xs font-semibold v-muted hover:text-brand transition-colors" data-i18n="btn_clear">Temizle</button>
+        </div>
+        <div id="recentlyViewedList" class="w-full max-w-full min-w-0 flex items-center gap-3 overflow-x-auto no-scrollbar pb-1"></div>
+    </section>
+
+    <!-- ==================== 5. DEALS & VERIFIED COUPON CODES SECTION ==================== -->
+    <section id="dealsSection" class="max-w-7xl mx-auto w-full px-4 sm:px-6 pt-7">
+        <div class="flex flex-wrap items-end justify-between gap-3 mb-4">
+            <div>
+                <div class="flex items-center gap-2">
+                    <span class="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-brand-soft text-brand">
+                        <i data-lucide="ticket-percent" class="w-3.5 h-3.5"></i>
+                    </span>
+                    <h2 class="text-lg sm:text-xl font-extrabold v-text" data-i18n="deals_title">Güncel Kampanyalar & Kuponlar</h2>
+                </div>
+                <p class="text-xs sm:text-sm v-muted mt-0.5" data-i18n="deals_sub">Kupon kodunu tek tıkla kopyala, çalışıp çalışmadığını oyla ve mağazada kullan.</p>
+            </div>
+            <div class="flex items-center gap-2.5 flex-wrap">
+                <button type="button" id="toggleExpiredDealsBtn" data-action="toggle-expired-deals" class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border v-border v-card hover:border-brand text-xs font-semibold v-sub transition-colors"></button>
+                <button type="button" id="toggleAllDealsBtn" data-action="toggle-deals-expanded" class="text-xs sm:text-sm font-semibold text-brand hover:underline shrink-0" data-i18n="deals_show_all">Tüm Fırsatlar</button>
+            </div>
+        </div>
+        <div id="dealsGrid" class="w-full max-w-full min-w-0 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5"></div>
+    </section>
+
+    <!-- ==================== 6. CATEGORIES FRONT & CENTER ==================== -->
+    <section id="categoriesSection" class="max-w-7xl mx-auto w-full px-4 sm:px-6 pt-8 pb-2">
+        <div class="flex items-end justify-between gap-3 mb-4">
+            <div>
+                <h2 class="text-lg sm:text-xl font-extrabold v-text" data-i18n="cat_section_title">Alışveriş Kategorileri</h2>
+                <p class="text-xs sm:text-sm v-muted mt-0.5" data-i18n="cat_section_sub">İhtiyacına göre kategori seç, ilgili tüm mağazaları hemen listele.</p>
+            </div>
+            <button type="button" data-action="select-category" data-id="all" data-scroll="true" class="text-xs sm:text-sm font-semibold text-brand hover:underline shrink-0" data-i18n="show_all_cats">Tüm Mağazalar</button>
+        </div>
+
+        <!-- 12 Visual Category Cards -->
+        <div id="categoryGrid" class="w-full max-w-full min-w-0 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4"></div>
+    </section>
+
+    <!-- ==================== 7. STORES DIRECTORY & ADVANCED MULTI-FILTERS ==================== -->
+    <section id="storesSection" aria-labelledby="storesHeading" class="max-w-7xl mx-auto w-full px-4 sm:px-6 py-7 flex-1">
+        <!-- Horizontal Category Pills -->
+        <div id="catPillBar" class="w-full max-w-full min-w-0 flex items-center gap-2 overflow-x-auto no-scrollbar pb-3 mb-4 border-b v-border"></div>
+
+        <!-- Directory Toolbar -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+            <div class="flex items-center gap-2.5 flex-wrap">
+                <h2 id="storesHeading" class="text-lg sm:text-xl font-extrabold v-text">Tüm Mağazalar</h2>
+                <span id="storesCountPill" role="status" aria-label="102 mağaza" class="px-2.5 py-0.5 rounded-full v-elev border v-border v-sub text-xs font-bold">102</span>
+                <span id="fuzzyNoticeBadge" class="hidden px-2.5 py-0.5 rounded-full bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 text-amber-700 dark:text-amber-300 text-[11px] font-semibold"></span>
+                <button type="button" id="resetCatBtn" data-action="select-category" data-id="all" data-scroll="false" class="hidden text-xs font-semibold text-brand hover:underline" data-i18n="show_all_cats_btn">Tümünü Göster</button>
+            </div>
+
+            <div class="flex items-center gap-2 flex-wrap">
+                <!-- Quick Active Coupon Filter Shortcut -->
+                <button type="button" id="couponQuickBtn" data-action="toggle-coupon-filter" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border v-border v-card hover:opacity-90 text-xs font-semibold v-sub transition-colors">
+                    <i data-lucide="ticket-percent" class="w-3.5 h-3.5"></i>
+                    <span data-i18n="f_active_coupon_short">Kuponlu</span>
+                </button>
+
+                <!-- Advanced Filters Toggle -->
+                <button type="button" id="advFilterToggleBtn" data-action="toggle-adv-filters" aria-expanded="false" aria-controls="advancedFilterPanel" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border v-border v-card hover:opacity-90 text-xs font-semibold v-sub transition-colors">
+                    <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+                    <span data-i18n="filter_advanced">Filtreler</span>
+                    <span id="advFilterCountBadge" class="hidden px-1.5 py-0.5 rounded-full bg-brand-static text-white text-[10px] font-bold">0</span>
+                </button>
+
+                <!-- Favorites Toggle -->
+                <button type="button" id="favFilterBtn" data-action="toggle-fav-filter" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border v-border v-card hover:opacity-90 text-xs font-semibold v-sub transition-colors">
+                    <i data-lucide="heart" class="w-3.5 h-3.5"></i>
+                    <span data-i18n="filter_favs">Favorilerim</span>
+                </button>
+
+                <!-- Sort Select -->
+                <select id="sortSelect" data-change-action="sort-stores" aria-label="Sıralama" class="px-3 py-2 rounded-xl border v-border v-input text-xs font-semibold focus:outline-none ring-brand cursor-pointer">
+                    <option value="popular" data-i18n="sort_popular">Önerilen</option>
+                    <option value="rating" data-i18n="sort_rating">VitrinTR Puanı (Yüksek)</option>
+                    <option value="returns" data-i18n="sort_returns">İade Süresi (Uzun)</option>
+                    <option value="reviews" data-i18n="sort_reviews">En Çok Yorum</option>
+                    <option value="az" data-i18n="sort_az">A - Z</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Collapsible Advanced Multi-Filter Panel -->
+        <div id="advancedFilterPanel" role="group" aria-label="Filtreler" class="hidden mb-4 p-4 rounded-2xl v-card border v-border shadow-sm">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3.5">
+                <div>
+                    <label for="fMinVitrin" class="block text-[11px] font-bold uppercase tracking-wider v-muted mb-1.5" data-i18n="f_min_vitrin">Min. VitrinTR Puanı</label>
+                    <select id="fMinVitrin" data-filter-key="minVitrin" data-filter-type="float" class="w-full px-3 py-2 rounded-xl border v-border v-input text-xs font-semibold">
+                        <option value="0" data-i18n="f_all">Tümü</option>
+                        <option value="3">3.0+</option>
+                        <option value="4">4.0+</option>
+                        <option value="4.5">4.5+</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="fDelivery" class="block text-[11px] font-bold uppercase tracking-wider v-muted mb-1.5" data-i18n="f_delivery">Hızlı Teslimat</label>
+                    <select id="fDelivery" data-filter-key="delivery" class="w-full px-3 py-2 rounded-xl border v-border v-input text-xs font-semibold">
+                        <option value="all" data-i18n="f_all">Tümü</option>
+                        <option value="same-day" data-i18n="f_del_sameday">Aynı Gün Teslimat</option>
+                        <option value="fast" data-i18n="f_del_fast">Aynı Gün / 1-2 Gün</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="fReturns" class="block text-[11px] font-bold uppercase tracking-wider v-muted mb-1.5" data-i18n="f_returns">İade Süresi</label>
+                    <select id="fReturns" data-filter-key="returns" class="w-full px-3 py-2 rounded-xl border v-border v-input text-xs font-semibold">
+                        <option value="all" data-i18n="f_all">Tümü</option>
+                        <option value="14" data-i18n="f_ret_14">14 gün ve üzeri</option>
+                        <option value="30" data-i18n="f_ret_30">30 gün ve üzeri</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="fPayment" class="block text-[11px] font-bold uppercase tracking-wider v-muted mb-1.5" data-i18n="f_payment">Ödeme Yöntemi</label>
+                    <select id="fPayment" data-filter-key="payment" class="w-full px-3 py-2 rounded-xl border v-border v-input text-xs font-semibold">
+                        <option value="all" data-i18n="f_all">Tümü</option>
+                        <option value="card" data-i18n="pay_card">Kredi / Banka Kartı</option>
+                        <option value="troy" data-i18n="pay_troy">TROY</option>
+                        <option value="cod" data-i18n="pay_cod">Kapıda Ödeme</option>
+                        <option value="wallet" data-i18n="pay_wallet">Dijital Cüzdan</option>
+                        <option value="bank" data-i18n="pay_bank">Havale / EFT</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="fFreeShip" class="block text-[11px] font-bold uppercase tracking-wider v-muted mb-1.5" data-i18n="f_free_ship">Ücretsiz Kargo</label>
+                    <select id="fFreeShip" data-filter-key="freeShipping" class="w-full px-3 py-2 rounded-xl border v-border v-input text-xs font-semibold">
+                        <option value="all" data-i18n="f_all">Tümü</option>
+                        <option value="always" data-i18n="f_ship_always">Koşulsuz Ücretsiz</option>
+                        <option value="lte500" data-i18n="f_ship_500">500 TL ve Altı</option>
+                    </select>
+                </div>
+            </div>
+            <div class="mt-3.5 pt-3.5 border-t v-border flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-5">
+                    <label class="inline-flex items-center gap-2 text-xs font-semibold v-sub cursor-pointer">
+                        <input id="fActiveCoupon" type="checkbox" data-filter-key="hasActiveCoupon" data-filter-type="bool" class="rounded accent-brand w-4 h-4">
+                        <span data-i18n="f_active_coupon">Aktif Kuponu Olanlar</span>
+                    </label>
+                    <label class="inline-flex items-center gap-2 text-xs font-semibold v-sub cursor-pointer">
+                        <input id="fFeatured" type="checkbox" data-filter-key="featuredOnly" data-filter-type="bool" class="rounded accent-brand w-4 h-4">
+                        <span data-i18n="f_featured_only">Yalnızca Editör Seçimleri</span>
+                    </label>
+                    <label class="inline-flex items-center gap-2 text-xs font-semibold v-sub cursor-pointer">
+                        <input id="fVerified" type="checkbox" data-filter-key="verifiedOnly" data-filter-type="bool" class="rounded accent-brand w-4 h-4">
+                        <span data-i18n="f_verified_only">Resmî Adresi Kontrol Edilenler</span>
+                    </label>
+                </div>
+                <button type="button" data-action="reset-filters" class="text-xs font-semibold text-brand hover:underline" data-i18n="btn_reset">Filtreleri Temizle</button>
+            </div>
+        </div>
+
+        <!-- Active Filter Chips Bar -->
+        <div id="activeFilterChips" class="hidden flex-wrap items-center gap-2 mb-4"></div>
+
+        <!-- Store Cards Grid -->
+        <div id="storesGrid" class="w-full max-w-full min-w-0 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"></div>
+
+        <p id="unknownNote" class="hidden mt-4 p-3 rounded-xl v-elev border v-border text-xs v-sub"></p>
+
+        <!-- Load More / Pagination -->
+        <div id="loadMoreWrap" class="hidden mt-7 flex flex-wrap items-center justify-center gap-3">
+            <button type="button" data-action="load-more" class="px-5 py-2.5 rounded-xl v-card border v-border hover:border-brand text-xs sm:text-sm font-semibold v-text transition-colors inline-flex items-center gap-2">
+                <i data-lucide="plus-circle" class="w-4 h-4 text-brand"></i>
+                <span id="loadMoreLabel">Daha Fazla Göster</span>
+            </button>
+            <button type="button" data-action="show-all-remaining" class="px-4 py-2.5 rounded-xl v-elev border v-border text-xs font-semibold v-sub hover:v-text transition-colors" data-i18n="show_all_remaining">Tümünü Listele</button>
+        </div>
+
+        <!-- Empty State -->
+        <div id="emptyState" class="hidden v-card border v-border rounded-2xl p-10 sm:p-12 text-center">
+            <div class="w-12 h-12 rounded-2xl v-elev mx-auto flex items-center justify-center v-muted mb-3">
+                <i data-lucide="search-x" class="w-6 h-6"></i>
+            </div>
+            <h3 class="text-base font-bold v-text" data-i18n="empty_title">Sonuç bulunamadı</h3>
+            <p class="text-xs sm:text-sm v-muted mt-1" data-i18n="empty_sub">Farklı bir ürün veya mağaza adı deneyebilir, filtreleri temizleyebilirsiniz.</p>
+            <button type="button" data-action="reset-filters" class="mt-4 px-4 py-2.5 rounded-xl bg-brand text-white text-xs font-semibold" data-i18n="btn_reset">Filtreleri Temizle</button>
+        </div>
+    </section>
+    </main>
+
+    <!-- ==================== FLOATING COMPARE BAR ==================== -->
+    <div id="compareBar" class="hidden fixed bottom-16 md:bottom-5 left-1/2 -translate-x-1/2 z-40 w-[94%] max-w-[calc(100vw-1rem)] md:max-w-3xl">
+        <div class="w-full max-w-full min-w-0 v-card border-2 border-brand/40 rounded-2xl shadow-2xl px-3.5 py-2.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5">
+            <div id="compareBarItems" class="flex items-center gap-2 overflow-x-auto no-scrollbar flex-1 min-w-0"></div>
+            <div class="flex items-center gap-2 shrink-0 ml-auto">
+                <button type="button" data-action="clear-compare" class="px-2.5 py-2 rounded-xl v-elev text-xs font-semibold v-sub hover:opacity-80" data-i18n="btn_clear">Temizle</button>
+                <button type="button" data-action="open-compare" class="px-4 py-2 rounded-xl bg-brand text-white text-xs font-bold shadow-sm inline-flex items-center gap-1.5">
+                    <i data-lucide="scale" class="w-3.5 h-3.5"></i>
+                    <span id="compareBarBtnText">Karşılaştır (0/4)</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 8. FOOTER ==================== -->
+    <footer class="v-card border-t v-border mt-10">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-8 grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
+            <div>
+                <div class="flex items-center gap-2">
+                    <div class="w-7 h-7 rounded-lg bg-brand-static flex items-center justify-center text-white">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+                    </div>
+                    <span id="footerSiteName" class="text-base font-extrabold v-text">VitrinTR</span>
+                </div>
+                <p class="text-xs v-muted mt-2 leading-relaxed max-w-xs" data-i18n="footer_desc">
+                    Alışveriş sitelerini tek çatı altında keşfetmeni sağlayan mağaza rehberi. Satış yapmaz, canlı fiyat göstermez.
+                </p>
+            </div>
+
+            <div>
+                <h2 class="text-xs font-bold uppercase tracking-wider v-muted mb-2.5" data-i18n="footer_contact_title">İletişim & Öneri</h2>
+                <div data-email-box class="hidden items-center gap-2 flex-wrap">
+                    <a data-email-link class="text-sm font-semibold v-text hover:text-brand transition-colors"></a>
+                    <button type="button" data-action="copy-contact-email" class="px-2.5 py-1 rounded-lg v-elev hover:opacity-80 text-[11px] font-semibold v-sub transition-opacity" data-i18n="btn_copy">Kopyala</button>
+                </div>
+                <p class="text-xs v-muted mt-1.5" data-i18n="footer_contact_sub">İstek, öneri ve mağaza başvurularınız için bize her zaman yazabilirsiniz.</p>
+            </div>
+
+            <div class="flex flex-wrap md:justify-end items-center gap-3 text-xs font-medium v-sub">
+                <a href="/#categoriesSection" data-action="go-section" data-value="categoriesSection" class="hover:text-brand transition-colors" data-i18n="nav_categories">Kategoriler</a>
+                <a href="/magazalar" data-action="go-section" data-value="storesSection" class="hover:text-brand transition-colors" data-i18n="nav_stores">Mağazalar</a>
+                <a href="/firsatlar" data-action="go-section" data-value="dealsSection" class="hover:text-brand transition-colors" data-i18n="nav_deals">Fırsatlar</a>
+                <button type="button" data-action="open-contact" class="hover:text-brand transition-colors" data-i18n="nav_contact">İletişim</button>
+                <a href="/nasil-calisir" data-local class="hover:text-brand transition-colors" data-i18n="footer_how">Bilgiler nasıl kontrol ediliyor?</a>
+                <a href="/gizlilik" data-local class="hover:text-brand transition-colors" data-i18n="footer_privacy">Gizlilik</a>
+                <a href="/takip" data-local class="hover:text-brand transition-colors" data-i18n="footer_track">Başvuru takibi</a>
+                <a href="/yonetim" class="px-3 py-1.5 rounded-lg border v-border hover:border-brand v-text font-semibold inline-flex items-center gap-1.5 transition-colors">
+                    <i data-lucide="layout-dashboard" class="w-3.5 h-3.5"></i>
+                    <span data-i18n="admin_panel_btn">Yönetici Paneli</span>
+                </a>
+            </div>
+        </div>
+        <div class="border-t v-border py-4 text-center text-[11px] v-muted">
+            &copy; 2026 <span id="footerCopyName">VitrinTR</span>. <span data-i18n="footer_rights">Tüm hakları saklıdır.</span>
+        </div>
+    </footer>
+
+    <!-- ==================== 9. MOBILE FIXED BOTTOM NAVIGATION BAR ==================== -->
+    <nav id="mobileBottomNav" aria-label="Mobil Menü" class="md:hidden fixed bottom-0 inset-x-0 w-full max-w-full z-40 v-card border-t v-border px-1.5 py-1 grid grid-cols-5 gap-1 shadow-[0_-4px_16px_rgba(0,0,0,0.06)]">
+        <button type="button" data-action="mobile-tab" data-mob-tab="explore" class="mob-nav-active relative flex flex-col items-center justify-center py-1.5 text-[10px] font-semibold v-sub transition-colors">
+            <span class="mob-indicator absolute top-0 left-3 right-3 h-0.5 rounded-full bg-brand-static"></span>
+            <i data-lucide="compass" class="w-5 h-5 mb-0.5"></i>
+            <span data-i18n="mob_explore">Keşfet</span>
+        </button>
+        <button type="button" data-action="mobile-tab" data-mob-tab="categories" class="relative flex flex-col items-center justify-center py-1.5 text-[10px] font-semibold v-sub transition-colors">
+            <span class="mob-indicator absolute top-0 left-3 right-3 h-0.5 rounded-full bg-brand-static"></span>
+            <i data-lucide="grid-2x2" class="w-5 h-5 mb-0.5"></i>
+            <span data-i18n="nav_categories">Kategoriler</span>
+        </button>
+        <button type="button" data-action="mobile-tab" data-mob-tab="deals" class="relative flex flex-col items-center justify-center py-1.5 text-[10px] font-semibold v-sub transition-colors">
+            <span class="mob-indicator absolute top-0 left-3 right-3 h-0.5 rounded-full bg-brand-static"></span>
+            <i data-lucide="ticket-percent" class="w-5 h-5 mb-0.5"></i>
+            <span data-i18n="nav_deals">Fırsatlar</span>
+        </button>
+        <button type="button" data-action="mobile-tab" data-mob-tab="favorites" class="relative flex flex-col items-center justify-center py-1.5 text-[10px] font-semibold v-sub transition-colors">
+            <span class="mob-indicator absolute top-0 left-3 right-3 h-0.5 rounded-full bg-brand-static"></span>
+            <i data-lucide="heart" class="w-5 h-5 mb-0.5"></i>
+            <span data-i18n="nav_favorites">Favoriler</span>
+        </button>
+        <button type="button" data-action="mobile-tab" data-mob-tab="account" class="relative flex flex-col items-center justify-center py-1.5 text-[10px] font-semibold v-sub transition-colors">
+            <span class="mob-indicator absolute top-0 left-3 right-3 h-0.5 rounded-full bg-brand-static"></span>
+            <i data-lucide="user" class="w-5 h-5 mb-0.5"></i>
+            <span data-i18n="mob_account">Hesap</span>
+        </button>
+    </nav>
+
+    </div><!-- /#page -->
+
+    <!-- ==================== FULL-SCREEN STORE DETAIL VIEW ==================== -->
+    <div id="storeModal" class="fixed inset-0 w-full h-full z-[900] hidden overflow-y-auto v-page" role="dialog" aria-modal="true" aria-label="Mağaza Detayı">
+        <div id="storeModalBody" class="min-h-full flex flex-col"></div>
+    </div>
+
+    <!-- ==================== MODAL: SIDE-BY-SIDE STORE COMPARISON ==================== -->
+    <div id="compareModal" data-backdrop-close="compareModal" class="fixed inset-0 z-[950] hidden items-center justify-center p-2 sm:p-4 bg-gray-900/60 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="compareModalTitle">
+        <div class="v-card w-full max-w-[calc(100vw-1rem)] sm:max-w-5xl rounded-2xl shadow-2xl border v-border overflow-hidden max-h-[90vh] flex flex-col">
+            <div class="px-5 py-4 border-b v-border flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="scale" class="w-5 h-5 text-brand"></i>
+                    <h2 id="compareModalTitle" class="text-base font-extrabold v-text" data-i18n="compare_modal_title">Mağaza Karşılaştırma</h2>
+                </div>
+                <button type="button" data-action="close-modal" data-modal="compareModal" aria-label="Kapat" class="p-1.5 rounded-lg v-muted hover:v-text v-elev"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <div id="compareModalBody" class="p-4 sm:p-5 overflow-auto flex-1"></div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: REPORT BROKEN LINK / WRONG INFO ==================== -->
+    <div id="reportModal" data-backdrop-close="reportModal" class="fixed inset-0 z-[960] hidden items-center justify-center p-4 bg-gray-900/60 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="reportModalTitle">
+        <div class="v-card w-full max-w-[calc(100vw-2rem)] sm:max-w-md rounded-2xl shadow-2xl border v-border overflow-hidden">
+            <div class="px-5 py-4 border-b v-border flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="flag" class="w-4 h-4 text-brand"></i>
+                    <h2 id="reportModalTitle" class="text-base font-bold v-text" data-i18n="report_title">Hatalı Bilgi / Kırık Link Bildir</h2>
+                </div>
+                <button type="button" data-action="close-modal" data-modal="reportModal" aria-label="Kapat" class="p-1.5 rounded-lg v-muted hover:v-text v-elev"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <form id="reportForm" data-form="report" class="p-5 space-y-3.5" novalidate>
+                <input type="text" id="repHp" tabindex="-1" autocomplete="off" class="hp-field" aria-hidden="true">
+                <input type="hidden" id="repStoreId">
+                <div class="p-3 rounded-xl v-elev border v-border text-xs">
+                    <div class="v-muted font-medium" data-i18n="report_store_lbl">Bildirilen Mağaza</div>
+                    <div id="repStoreName" class="font-bold v-text text-sm mt-0.5"></div>
+                </div>
+                <div>
+                    <label for="repReason" class="block text-xs font-semibold v-sub mb-1" data-i18n="report_reason_lbl">Sorun Türü</label>
+                    <select id="repReason" class="w-full px-3.5 py-2.5 rounded-xl border v-border v-input text-sm">
+                        <option value="Kırık veya açılmayan bağlantı" data-i18n="rep_broken">Kırık veya açılmayan bağlantı</option>
+                        <option value="Yanlış teslimat / iade bilgisi" data-i18n="rep_info">Yanlış teslimat / iade bilgisi</option>
+                        <option value="Yanlış kategori veya açıklama" data-i18n="rep_cat">Yanlış kategori veya açıklama</option>
+                        <option value="Mağaza faaliyetini durdurdu" data-i18n="rep_closed">Mağaza faaliyetini durdurdu</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="repNote" class="block text-xs font-semibold v-sub mb-1" data-i18n="report_note_lbl">Açıklama</label>
+                    <textarea id="repNote" rows="3" required minlength="10" maxlength="2000" placeholder="Kısa bir detay paylaşın..." class="w-full px-3.5 py-2.5 rounded-xl border v-border v-input text-sm ring-brand"></textarea>
+                </div>
+                <div>
+                    <label for="repEmail" class="block text-xs font-semibold v-sub mb-1" data-i18n="lbl_email_opt">E-posta (isteğe bağlı)</label>
+                    <input id="repEmail" type="email" maxlength="100" placeholder="ornek@gmail.com" class="w-full px-3.5 py-2.5 rounded-xl border v-border v-input text-sm ring-brand">
+                </div>
+                <p id="reportErr" role="alert" class="hidden p-3 rounded-xl bg-red-50 dark:bg-red-500/15 text-xs text-red-600 dark:text-red-400 font-medium"></p>
+                <div class="flex justify-end gap-2 pt-1">
+                    <button type="button" data-action="close-modal" data-modal="reportModal" class="px-4 py-2 rounded-xl border v-border text-xs font-semibold v-sub" data-i18n="btn_cancel">İptal</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-brand text-white text-xs font-semibold" data-i18n="btn_report_send">Bildirimi Gönder</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: AUTH (LOGIN / REGISTER) ==================== -->
+    <div id="authModal" data-backdrop-close="authModal" class="fixed inset-0 z-[950] hidden items-center justify-center p-4 bg-gray-900/60 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+        <div class="v-card w-full max-w-[calc(100vw-2rem)] sm:max-w-md rounded-2xl shadow-2xl border v-border overflow-hidden max-h-[92vh] flex flex-col">
+            <div class="px-5 py-4 border-b v-border flex items-center justify-between">
+                <h2 id="authTitle" class="text-base font-bold v-text">Giriş Yap</h2>
+                <button type="button" data-action="close-modal" data-modal="authModal" aria-label="Kapat" class="p-1.5 rounded-lg v-muted hover:v-text v-elev"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <div class="grid grid-cols-2 border-b v-border text-xs font-semibold">
+                <button type="button" id="authTabLogin" data-action="switch-auth-tab" data-tab="login" class="py-3 text-brand border-b-2 border-brand" data-i18n="btn_login">Giriş Yap</button>
+                <button type="button" id="authTabReg" data-action="switch-auth-tab" data-tab="register" class="py-3 v-muted" data-i18n="btn_register">Üye Ol</button>
+            </div>
+            <div class="p-5 overflow-y-auto">
+                <!-- Login Form -->
+                <form id="loginForm" data-form="login" class="space-y-3.5" novalidate>
+                    <input type="text" id="loginHp" tabindex="-1" autocomplete="off" class="hp-field" aria-hidden="true">
+                    <div id="loginErr" role="alert" class="hidden p-3 rounded-xl bg-red-50 dark:bg-red-500/15 border border-red-200 dark:border-red-500/30 text-xs text-red-600 dark:text-red-400 font-medium"></div>
+                    <div>
+                        <label for="loginEmail" class="block text-xs font-semibold v-sub mb-1" data-i18n="lbl_email">E-posta</label>
+                        <input id="loginEmail" type="email" required autocomplete="email" placeholder="ornek@gmail.com" class="w-full px-3.5 py-2.5 rounded-xl border v-border v-input text-sm ring-brand">
+                    </div>
+                    <div>
+                        <label for="loginPass" class="block text-xs font-semibold v-sub mb-1" data-i18n="lbl_password">Şifre</label>
+                        <div class="relative">
+                            <input id="loginPass" type="password" required autocomplete="current-password" class="w-full px-3.5 py-2.5 pr-10 rounded-xl border v-border v-input text-sm ring-brand">
+                            <button type="button" data-action="toggle-pass" data-target="loginPass" aria-label="Şifreyi Göster" class="absolute right-3 top-1/2 -translate-y-1/2 v-muted hover:v-text"><i data-lucide="eye" class="w-4 h-4"></i></button>
+                        </div>
+                    </div>
+                    <button type="submit" class="w-full py-2.5 rounded-xl bg-brand text-white text-sm font-semibold transition-colors" data-i18n="btn_login">Giriş Yap</button>
+                    <p class="text-center"><a href="/parola" data-local class="text-xs font-semibold text-brand hover:underline" data-i18n="forgot_pass">Şifremi unuttum</a></p>
+                </form>
+
+                <!-- İki adımlı doğrulama -->
+                <form id="totpForm" data-form="totp" class="hidden space-y-3.5" novalidate>
+                    <div id="totpErr" role="alert" class="hidden p-3 rounded-xl bg-red-50 dark:bg-red-500/15 border border-red-200 dark:border-red-500/30 text-xs text-red-600 dark:text-red-400 font-medium"></div>
+                    <div>
+                        <label for="totpCode" class="block text-xs font-semibold v-sub mb-1" data-i18n="lbl_totp">Doğrulama uygulamasındaki kod</label>
+                        <input id="totpCode" type="text" required inputmode="numeric" autocomplete="one-time-code" class="w-full px-3.5 py-2.5 rounded-xl border v-border v-input text-sm ring-brand">
+                    </div>
+                    <label class="flex items-center gap-2 text-xs v-sub cursor-pointer"><input id="totpBackup" type="checkbox" class="rounded accent-brand"><span data-i18n="lbl_backup">Yedek kod kullanıyorum</span></label>
+                    <button type="submit" class="w-full py-2.5 rounded-xl bg-brand text-white text-sm font-semibold transition-colors" data-i18n="btn_verify">Doğrula</button>
+                </form>
+
+                <p id="signupClosed" class="hidden text-sm v-sub" data-i18n="signup_closed">Yeni üyelik şu anda kapalı. Keşif, karşılaştırma ve favoriler üyelik gerektirmez.</p>
+                <div id="registerDone" class="hidden p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-sm text-emerald-800 dark:text-emerald-300" role="status" data-i18n="register_done">Bu adresle hesap açılabiliyorsa doğrulama bağlantısı gönderdik. E-postanızı kontrol edin.</div>
+
+                <!-- Register Form -->
+                <form id="registerForm" data-form="register" class="hidden space-y-3" novalidate>
+                    <input type="text" id="regHp" tabindex="-1" autocomplete="off" class="hp-field" aria-hidden="true">
+                    <div id="regErr" role="alert" class="hidden p-3 rounded-xl bg-red-50 dark:bg-red-500/15 border border-red-200 dark:border-red-500/30 text-xs text-red-600 dark:text-red-400 font-medium"></div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label for="regFirst" class="block text-xs font-semibold v-sub mb-1" data-i18n="lbl_first">Ad</label>
+                            <input id="regFirst" type="text" required autocomplete="given-name" maxlength="40" class="w-full px-3 py-2.5 rounded-xl border v-border v-input text-sm ring-brand">
+                        </div>
+                        <div>
+                            <label for="regLast" class="block text-xs font-semibold v-sub mb-1" data-i18n="lbl_last">Soyad</label>
+                            <input id="regLast" type="text" required autocomplete="family-name" maxlength="40" class="w-full px-3 py-2.5 rounded-xl border v-border v-input text-sm ring-brand">
+                        </div>
+                    </div>
+                    <div>
+                        <label for="regEmail" class="block text-xs font-semibold v-sub mb-1" data-i18n="lbl_email">E-posta</label>
+                        <input id="regEmail" type="email" required autocomplete="email" maxlength="100" placeholder="ad.soyad@gmail.com" class="w-full px-3.5 py-2.5 rounded-xl border v-border v-input text-sm ring-brand">
+                    </div>
+                    <div>
+                        <label for="regPass" class="block text-xs font-semibold v-sub mb-1" data-i18n="lbl_password">Şifre</label>
+                        <div class="relative">
+                            <input id="regPass" type="password" required minlength="10" maxlength="128" autocomplete="new-password" data-input-action="pass-strength" class="w-full px-3.5 py-2.5 pr-10 rounded-xl border v-border v-input text-sm ring-brand">
+                            <button type="button" data-action="toggle-pass" data-target="regPass" aria-label="Şifreyi Göster" class="absolute right-3 top-1/2 -translate-y-1/2 v-muted hover:v-text"><i data-lucide="eye" class="w-4 h-4"></i></button>
+                        </div>
+                        <div class="grid grid-cols-4 gap-1 mt-1.5">
+                            <div id="sb1" class="h-1 rounded bg-gray-200 dark:bg-gray-700"></div>
+                            <div id="sb2" class="h-1 rounded bg-gray-200 dark:bg-gray-700"></div>
+                            <div id="sb3" class="h-1 rounded bg-gray-200 dark:bg-gray-700"></div>
+                            <div id="sb4" class="h-1 rounded bg-gray-200 dark:bg-gray-700"></div>
+                        </div>
+                        <p class="text-[11px] v-muted mt-1" data-i18n="pass_hint">En az 10 karakter kullanın.</p>
+                    </div>
+                    <div>
+                        <label for="regPass2" class="block text-xs font-semibold v-sub mb-1" data-i18n="lbl_pass2">Şifre Tekrar</label>
+                        <input id="regPass2" type="password" required maxlength="128" autocomplete="new-password" class="w-full px-3.5 py-2.5 rounded-xl border v-border v-input text-sm ring-brand">
+                    </div>
+                    <label class="flex items-start gap-2 text-xs v-sub cursor-pointer pt-1">
+                        <input id="regTerms" type="checkbox" required class="mt-0.5 rounded accent-brand">
+                        <span><a href="/gizlilik" data-local target="_blank" class="text-brand font-semibold hover:underline" data-i18n="lbl_privacy">Gizlilik metnini</a> <span data-i18n="lbl_terms">okudum.</span></span>
+                    </label>
+                    <button type="submit" class="w-full py-2.5 rounded-xl bg-brand text-white text-sm font-semibold transition-colors" data-i18n="btn_register">Üye Ol</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: USER PROFILE (TABBED) ==================== -->
+    <div id="profileModal" data-backdrop-close="profileModal" class="fixed inset-0 z-[950] hidden items-center justify-center p-4 bg-gray-900/60 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="profileModalTitle">
+        <div class="v-card w-full max-w-[calc(100vw-2rem)] sm:max-w-2xl rounded-2xl shadow-2xl border v-border overflow-hidden max-h-[88vh] flex flex-col">
+            <div class="px-5 py-4 border-b v-border flex items-center justify-between">
+                <h2 id="profileModalTitle" class="text-base font-bold v-text" data-i18n="profile_title">Hesabım</h2>
+                <button type="button" data-action="close-modal" data-modal="profileModal" aria-label="Kapat" class="p-1.5 rounded-lg v-muted hover:v-text v-elev"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <div id="profileModalBody" class="p-5 overflow-y-auto flex-1"></div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: CONTACT & SUGGESTIONS ==================== -->
+    <div id="contactModal" data-backdrop-close="contactModal" class="fixed inset-0 z-[950] hidden items-center justify-center p-4 bg-gray-900/60 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="contactModalTitle">
+        <div class="v-card w-full max-w-[calc(100vw-2rem)] sm:max-w-lg rounded-2xl shadow-2xl border v-border overflow-hidden max-h-[92vh] flex flex-col">
+            <div class="px-5 py-4 border-b v-border flex items-center justify-between">
+                <h2 id="contactModalTitle" class="text-base font-bold v-text" data-i18n="contact_modal_title">İletişim, İstek & Öneri</h2>
+                <button type="button" data-action="close-modal" data-modal="contactModal" aria-label="Kapat" class="p-1.5 rounded-lg v-muted hover:v-text v-elev"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <div class="p-5 overflow-y-auto space-y-4">
+                <div data-email-box class="hidden p-3.5 rounded-2xl v-elev border v-border flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-9 h-9 rounded-xl bg-brand-soft text-brand flex items-center justify-center shrink-0">
+                            <i data-lucide="mail" class="w-4 h-4"></i>
+                        </div>
+                        <div>
+                            <div class="text-[11px] v-muted font-medium" data-i18n="contact_direct_lbl">Doğrudan E-posta</div>
+                            <a data-email-link class="text-sm font-bold v-text hover:text-brand"></a>
+                        </div>
+                    </div>
+                    <button type="button" data-action="copy-contact-email" class="px-3 py-1.5 rounded-xl v-card border v-border hover:border-brand text-xs font-semibold v-text" data-i18n="btn_copy">Kopyala</button>
+                </div>
+
+                <form id="contactForm" data-form="contact" class="space-y-3" novalidate>
+                    <input type="text" id="cHp" tabindex="-1" autocomplete="off" class="hp-field" aria-hidden="true">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label for="cName" class="block text-xs font-semibold v-sub mb-1" data-i18n="lbl_name_opt">Ad Soyad (isteğe bağlı)</label>
+                            <input id="cName" type="text" maxlength="80" autocomplete="name" class="w-full px-3.5 py-2.5 rounded-xl border v-border v-input text-sm ring-brand">
+                        </div>
+                        <div>
+                            <label for="cEmail" class="block text-xs font-semibold v-sub mb-1" data-i18n="lbl_email_opt">E-posta (isteğe bağlı)</label>
+                            <input id="cEmail" type="email" autocomplete="email" maxlength="100" placeholder="ornek@gmail.com" class="w-full px-3.5 py-2.5 rounded-xl border v-border v-input text-sm ring-brand">
+                        </div>
+                    </div>
+                    <div>
+                        <label for="cType" class="block text-xs font-semibold v-sub mb-1" data-i18n="lbl_subject">Konu</label>
+                        <select id="cType" data-change-action="contact-type" class="w-full px-3.5 py-2.5 rounded-xl border v-border v-input text-sm ring-brand">
+                            <option value="suggestion" data-i18n="type_suggestion">İstek & Öneri</option>
+                            <option value="store" data-i18n="type_store">Yeni Mağaza Tavsiyesi</option>
+                            <option value="bug" data-i18n="type_bug">Hata Bildirimi</option>
+                            <option value="partner" data-i18n="type_partner">İş Birliği / Reklam</option>
+                        </select>
+                    </div>
+                    <div id="cStoreUrlWrap" class="hidden">
+                        <label for="cStoreUrl" class="block text-xs font-semibold v-sub mb-1" data-i18n="lbl_store_url">Önerilen Mağaza Adresi (https://)</label>
+                        <input id="cStoreUrl" type="url" placeholder="https://www.ornek.com.tr" class="w-full px-3.5 py-2.5 rounded-xl border v-border v-input text-sm ring-brand">
+                    </div>
+                    <div>
+                        <label for="cMsg" class="block text-xs font-semibold v-sub mb-1" data-i18n="lbl_message">Mesajınız</label>
+                        <textarea id="cMsg" rows="3" required minlength="10" maxlength="4000" class="w-full px-3.5 py-2.5 rounded-xl border v-border v-input text-sm ring-brand"></textarea>
+                    </div>
+                    <p id="contactErr" role="alert" class="hidden p-3 rounded-xl bg-red-50 dark:bg-red-500/15 text-xs text-red-600 dark:text-red-400 font-medium"></p>
+                    <button type="submit" class="w-full py-2.5 rounded-xl bg-brand text-white text-sm font-semibold transition-colors" data-i18n="btn_send_msg">Mesaj Gönder</button>
+                </form>
+
+                <div id="contactSuccessBox" role="status" class="hidden p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-center space-y-2.5">
+                    <div class="text-sm font-bold text-emerald-800 dark:text-emerald-300" data-i18n="contact_sent_ok">Mesajınız alındı.</div>
+                    <p class="text-xs text-emerald-800 dark:text-emerald-300"><span data-i18n="contact_ref">Takip numaranız:</span> <b id="contactRef" class="font-mono"></b></p>
+                    <div class="flex items-center justify-center gap-2 flex-wrap">
+                        <a id="contactTrackLink" href="/takip" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold" data-i18n="btn_track">Durumu Gör</a>
+                        <button type="button" data-action="reset-contact-form" class="px-4 py-2 rounded-xl v-card border v-border text-xs font-semibold v-text" data-i18n="btn_new_msg">Yeni Mesaj</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST -->
+    <div id="updateBar" role="status" class="hidden fixed bottom-20 md:bottom-6 left-4 z-[1100] max-w-[calc(100vw-2rem)] sm:max-w-sm v-card border v-border shadow-2xl rounded-2xl p-4 text-xs v-text"></div>
+    <div id="toast" role="status" aria-live="polite" class="fixed bottom-20 md:bottom-6 left-4 sm:left-auto right-4 sm:right-6 z-[1100] translate-y-24 opacity-0 pointer-events-none transition-all duration-200 max-w-[calc(100vw-2rem)] sm:max-w-sm">
+        <div id="toastBox" class="px-4 py-3 rounded-xl bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-xs font-semibold shadow-2xl flex items-center gap-2"></div>
+    </div>
+
+    {{catalog}}

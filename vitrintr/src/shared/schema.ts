@@ -12,6 +12,8 @@ const kurus = z.number().int().positive().max(MAX_KURUS);
 const bi = (max: number) => z.strictObject({ tr: text(max), en: text(max) });
 export const slugSchema = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'Yalnızca küçük harf, rakam ve tire kullanın.').max(80);
 
+export const photoSchema = z.union([z.literal(''), url.refine((s) => new URL(s).hostname === 'images.unsplash.com', 'Fotoğraf images.unsplash.com adresinde olmalı.')]);
+
 const termOf = <T extends z.ZodType>(value: T) => z.strictObject({
   value, sourceUrl: url, checkedAt: ms, checkedBy: text(120).min(1), recheckAt: ms, note: bi(400),
 }).refine((t) => t.recheckAt > t.checkedAt, 'Yeniden kontrol tarihi kontrol tarihinden sonra olmalı.');
@@ -34,7 +36,7 @@ export const termSchemas = {
 };
 export const storeSchema = z.strictObject({
   name: text(80).min(1, 'Ad gerekli.'), url, searchUrl: z.string().trim().max(600), categories: z.array(z.string().max(80)).min(1, 'En az bir kategori seçin.').max(4),
-  desc: bi(600), tags: z.array(text(40).min(1)).max(30), brandColor: z.string().regex(/^#[0-9a-fA-F]{6}$/), placement: z.enum(PLACEMENTS),
+  desc: bi(600), tags: z.array(text(40).min(1)).max(30), brandColor: z.string().regex(/^#[0-9a-fA-F]{6}$/), placement: z.enum(PLACEMENTS), photo: photoSchema.default(''),
   terms: z.strictObject(Object.fromEntries(Object.entries(termSchemas).map(([k, v]) => [k, v.optional()])) as { [K in keyof typeof termSchemas]: z.ZodOptional<(typeof termSchemas)[K]> }),
 }).refine((s) => !s.searchUrl || validSearchTemplate(s.searchUrl, s.url), { path: ['searchUrl'], message: 'Arama şablonu {q} içermeli ve mağazanın alan adında olmalı.' });
 

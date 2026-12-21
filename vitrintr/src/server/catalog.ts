@@ -1,12 +1,14 @@
 // Yayındaki kataloğun bellek görünümü. Tek süreç çalışır; her yazma işlemi invalidate() çağırır.
 import type { Db, Row } from './db.ts';
-import type { Category, Deal, Rating, Store, StoreStatus, Term, TermField, Terms, VoteSummary } from '../shared/types.ts';
+import type { Category, Deal, Rating, SiteSettings, Store, StoreStatus, Term, TermField, Terms, VoteSummary } from '../shared/types.ts';
 import { makeDoc, search, type SearchDoc } from '../shared/search.ts';
 import { filterChecks, type StoreFilters } from '../shared/terms.ts';
 import { dealPhase, isLive, endsToday, RECENT_VOTE_WINDOW } from '../shared/deals.ts';
 import { bareHost } from '../shared/urls.ts';
+import { compareStores, type StoreSort } from '../shared/sort.ts';
+import { loadSite } from './site.ts';
 
-export const toCategory = (r: Row): Category => ({ id: r.id, slug: r.slug, name: { tr: r.name_tr, en: r.name_en }, keywords: r.keywords, visible: !!r.visible, sort: r.sort });
+export const toCategory = (r: Row): Category => ({ id: r.id, slug: r.slug, name: { tr: r.name_tr, en: r.name_en }, keywords: r.keywords, visible: !!r.visible, sort: r.sort, photo: r.photo });
 export const toDeal = (r: Row): Deal => ({
   id: r.id, slug: r.slug, storeId: r.store_id, type: r.type, title: { tr: r.title_tr, en: r.title_en }, summary: { tr: r.summary_tr, en: r.summary_en }, code: r.code,
   sourceUrl: r.source_url, targetUrl: r.target_url, startsAt: r.starts_at, endsAt: r.ends_at, openEnded: !!r.open_ended, reviewAt: r.review_at,
@@ -17,11 +19,12 @@ export const toDeal = (r: Row): Deal => ({
 });
 const EMPTY_RATING: Rating = { count: 0, average: null, dist: [0, 0, 0, 0, 0] };
 
-export interface StoreQuery { q: string; category: string | null; filters: StoreFilters; hasDeal: boolean; sort: 'relevance' | 'az' | 'rating' | 'returns'; ids?: string[] | null }
+export interface StoreQuery { q: string; category: string | null; filters: StoreFilters; hasDeal: boolean; sort: StoreSort; ids?: string[] | null }
 export interface StoreListing { stores: Store[]; fuzzy: boolean; unknownExcluded: number }
 export interface DealQuery { storeId: string | null; category: string | null; kind: 'code' | 'nocode' | null; today: boolean; favs: string[] | null }
 
 interface Snapshot {
+  site: SiteSettings;
   categories: Category[]; stores: Map<string, Store>; published: Store[]; deals: Deal[]; dealsByStore: Map<string, Deal[]>;
   docs: Map<string, SearchDoc>; ratings: Map<string, Rating>; votes: Map<string, VoteSummary>;
 }
@@ -43,10 +46,10 @@ export class Catalog {
       (t as Record<string, Term>)[r.field as TermField] = { value: JSON.parse(r.value), sourceUrl: r.source_url, checkedAt: r.checked_at, checkedBy: r.checked_by, recheckAt: r.recheck_at, note: { tr: r.note_tr, en: r.note_en } };
     }
     const stores = new Map<string, Store>();
-    for (const r of db.all('SELECT * FROM store ORDER BY name COLLATE NOCASE')) {
+    for (const r of db.all("SELECT *, json_extract(legacy, '$.sikayetvarSlug') complaint FROM store ORDER BY name COLLATE NOCASE")) {
       stores.set(r.id, {
-        id: r.id, slug: r.slug, name: r.name, url: r.url, domain: bareHost(new URL(r.url).hostname), searchUrl: r.search_url, categories: cats.get(r.id) ?? [],
-        desc: { tr: r.desc_tr, en: r.desc_en }, tags: JSON.parse(r.tags), brandColor: r.brand_color, placement: r.placement, terms: terms.get(r.id) ?? {},
+        id: r.id, slug: r.slug, complaintSlug: r.complaint ?? '', name: r.name, url: r.url, domain: bareHost(new URL(r.url).hostname), searchUrl: r.search_url, categories: cats.get(r.id) ?? [],
+        desc: { tr: r.desc_tr, en: r.desc_en }, tags: JSON.parse(r.tags), brandColor: r.brand_color, photo: r.photo, placement: r.placement, terms: terms.get(r.id) ?? {},
         status: r.status, version: r.version, updatedAt: r.updated_at,
       });
     }
@@ -62,7 +65,7 @@ export class Catalog {
     const deals = db.all('SELECT * FROM deal ORDER BY ends_at IS NULL, ends_at, id').map(toDeal);
     const votes = new Map<string, VoteSummary>();
     for (const r of db.all('SELECT deal_id, sum(worked) w, sum(1 - worked) f, max(at) at FROM deal_vote GROUP BY deal_id')) votes.set(r.deal_id, { worked: r.w, failed: r.f, lastAt: r.at });
-    return { categories, stores, published, deals, dealsByStore: Map.groupBy(deals, (d) => d.storeId), docs, ratings, votes };
+    return { site: loadSite(db), categories, stores, published, deals, dealsByStore: Map.groupBy(deals, (d) => d.storeId), docs, ratings, votes };
   }
 
   store(id: string) { return this.data.stores.get(id); }
@@ -105,14 +108,7 @@ export class Catalog {
       if (c.includes(null)) { unknownExcluded++; return false; }
       return true;
     });
-    const az = (a: Store, b: Store) => a.name.localeCompare(b.name, 'tr');
-    const ret = (s: Store) => (s.terms.returns && now < s.terms.returns.recheckAt ? s.terms.returns.value.days : -1);
-    list = [...list].sort((a, b) => {
-      if (q.sort === 'rating') return (this.rating(b.id).average ?? -1) - (this.rating(a.id).average ?? -1) || az(a, b);
-      if (q.sort === 'returns') return ret(b) - ret(a) || az(a, b);
-      if (q.sort === 'relevance' && scores) return scores.get(b.id)! - scores.get(a.id)! || az(a, b);
-      return az(a, b); // Ödeme veya tıklama sıralamayı etkilemez.
-    });
+    list = [...list].sort(compareStores(q.sort, now, (id) => this.rating(id), scores, (id) => this.liveDeals(id).length > 0));
     return { stores: list, fuzzy, unknownExcluded };
   }
 }

@@ -15,7 +15,7 @@ export async function start(o: { seed?: 'demo' | 'import' | 'none'; env?: string
   const config = loadConfig({ APP_ENV: o.env ?? 'test', BASE_URL: base, AUTH_SECRET: 'x'.repeat(40), DATABASE_PATH: path.join(dir, 'db.sqlite'), OUTBOX_DIR: path.join(dir, 'out'), RATE_LIMITS: 'off', ...o.extra });
   const clock = { now: o.now ?? NOW }; config.now = () => clock.now;
   const S = await buildApp(config);
-  if (o.seed === 'demo') await seedDemo(S.db, S.auth, legacyFile(), clock.now);
+  if (o.seed === 'demo') await seedDemo(S.db, S.auth, legacyFile(), clock.now, 'kurallar');
   if (o.seed === 'import') importLegacy(S.db, legacyFile(), clock.now);
   S.catalog.invalidate();
   return { ...S, clock, dir, base, outbox: () => readdirSync(config.outboxDir).sort().map((f) => JSON.parse(readFileSync(path.join(config.outboxDir, f), 'utf8')) as { to: string; subject: string; text: string }),

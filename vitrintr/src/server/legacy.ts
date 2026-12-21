@@ -8,7 +8,7 @@ export interface LegacyStore {
   delivery: { tr: string; en: string }; installments: { tr: string; en: string }; returns: { tr: string; en: string };
   brandColor: string; freeShippingLimit?: { amount: number }; paymentMethods?: string[]; active: boolean; [k: string]: unknown;
 }
-export interface LegacyFile { schema: string; categories: { id: string; tr: string; en: string; kw?: string; visible?: boolean }[]; stores: LegacyStore[]; demoDeals: any[] }
+export interface LegacyFile { schema: string; categories: { id: string; tr: string; en: string; photo?: string; kw?: string; visible?: boolean }[]; stores: LegacyStore[]; demoDeals: any[] }
 
 /**
  * v3.2 metinlerinden editöre ÖNERİ çıkarır. Sonuç hiçbir zaman doğrulanmış sayılmaz; belirsiz metin öneri üretmez.
@@ -27,7 +27,7 @@ export function suggestTerms(s: LegacyStore): Partial<TermValues> {
 }
 
 export function legacyContent(s: LegacyStore): StoreContent {
-  return { name: s.name, url: s.url, searchUrl: s.searchUrl ?? '', categories: [s.category], desc: { tr: s.desc?.tr ?? '', en: s.desc?.en ?? '' }, tags: s.tags ?? [], brandColor: s.brandColor ?? '#4B5563', placement: 'none', terms: {} };
+  return { name: s.name, url: s.url, searchUrl: s.searchUrl ?? '', categories: [s.category], desc: { tr: s.desc?.tr ?? '', en: s.desc?.en ?? '' }, tags: s.tags ?? [], brandColor: s.brandColor ?? '#4B5563', photo: s.photo ?? '', placement: 'none', terms: {} };
 }
 
 export interface ImportReport { categories: { source: number; created: number; existing: number }; stores: { source: number; created: number; existing: number; rejected: number }; issues: { record: string; problem: string }[]; published: number }
@@ -43,7 +43,7 @@ export function importLegacy(db: Db, file: LegacyFile, now: number): ImportRepor
   db.tx(() => {
     file.categories.forEach((c, i) => {
       if (!slugSchema.safeParse(c.id).success || !c.tr || !c.en) return issue(`kategori:${c.id}`, 'Kimlik veya ad geçersiz');
-      const n = db.run('INSERT OR IGNORE INTO category (id, slug, name_tr, name_en, keywords, visible, sort) VALUES (?,?,?,?,?,?,?)', c.id, c.id, c.tr, c.en, c.kw ?? '', c.visible === false ? 0 : 1, i);
+      const n = db.run('INSERT OR IGNORE INTO category (id, slug, name_tr, name_en, keywords, visible, sort, photo) VALUES (?,?,?,?,?,?,?,?)', c.id, c.id, c.tr, c.en, c.kw ?? '', c.visible === false ? 0 : 1, i, c.photo ?? '');
       rep.categories[n ? 'created' : 'existing']++;
     });
     const cats = new Set(db.all('SELECT id FROM category').map((r) => r.id)), seen = new Set<string>(), urls = new Map<string, string>();
@@ -57,8 +57,8 @@ export function importLegacy(db: Db, file: LegacyFile, now: number): ImportRepor
       if (!p.success) { reject(problems(p.error).map((x) => `${x.field}: ${x.message}`).join('; ')); continue; }
       if (urls.has(s.url)) issue(`mağaza:${s.id}`, `Adres ${urls.get(s.url)} ile aynı`); else urls.set(s.url, s.id);
       const c = p.data;
-      const n = db.run(`INSERT OR IGNORE INTO store (id, slug, name, url, search_url, desc_tr, desc_en, tags, brand_color, status, updated_at, legacy) VALUES (?,?,?,?,?,?,?,?,?,'review',?,?)`,
-        s.id, s.id, c.name, c.url, c.searchUrl, c.desc.tr, c.desc.en, JSON.stringify(c.tags), c.brandColor, now, JSON.stringify(s));
+      const n = db.run(`INSERT OR IGNORE INTO store (id, slug, name, url, search_url, desc_tr, desc_en, tags, brand_color, photo, status, updated_at, legacy) VALUES (?,?,?,?,?,?,?,?,?,?,'review',?,?)`,
+        s.id, s.id, c.name, c.url, c.searchUrl, c.desc.tr, c.desc.en, JSON.stringify(c.tags), c.brandColor, c.photo, now, JSON.stringify(s));
       if (!n) { rep.stores.existing++; continue; }
       db.run('INSERT INTO store_category (store_id, category_id, sort) VALUES (?,?,0)', s.id, s.category);
       rep.stores.created++;

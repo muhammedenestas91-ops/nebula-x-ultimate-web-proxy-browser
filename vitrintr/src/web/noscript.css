@@ -1,0 +1,2 @@
+/* Betik kapalıyken özgün arayüz yerine <noscript> içindeki sunucu sayfası görünür. */
+#page, .skip-link, #storeModal, #toast, #updateBar, [role="dialog"] { display: none !important; }

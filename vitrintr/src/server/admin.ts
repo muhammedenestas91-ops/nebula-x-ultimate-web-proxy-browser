@@ -11,6 +11,8 @@ import { suggestTerms } from './legacy.ts';
 import * as A from './views/admin.ts';
 import * as V from './views/pages.ts';
 import { fold } from '../shared/search.ts';
+import { photoSchema } from '../shared/schema.ts';
+import { saveSite } from './site.ts';
 import { needsAttention, type DealPhase } from '../shared/deals.ts';
 import { freshness } from '../shared/terms.ts';
 import { DAY, istanbulDate } from '../shared/time.ts';
@@ -112,13 +114,22 @@ export function registerAdmin(S: Services) {
 
   route('GET', '/kategoriler', 'content.edit', ({ reply, a }) => S.page(reply, a.c, A.categoriesPage(a)));
   route('POST', '/kategoriler', 'content.edit', ({ reply, a, f, actor }) => {
-    const id = one(f, 'id'), tr = one(f, 'tr').slice(0, 80), en = one(f, 'en').slice(0, 80), kw = one(f, 'keywords').slice(0, 1000), sort = Number(one(f, 'sort')), vis = one(f, 'visible') ? 1 : 0;
+    const id = one(f, 'id'), tr = one(f, 'tr').slice(0, 80), en = one(f, 'en').slice(0, 80), kw = one(f, 'keywords').slice(0, 1000), sort = Number(one(f, 'sort')), vis = one(f, 'visible') ? 1 : 0, photo = one(f, 'photo');
+    if (!photoSchema.safeParse(photo).success) { a.error = 'Fotoğraf images.unsplash.com adresinde olmalı.'; return S.page(reply, a.c, A.categoriesPage(a), 422); }
     if (!tr || !en || !Number.isInteger(sort)) { a.error = 'Ad (TR), ad (EN) ve sıra gerekli.'; return S.page(reply, a.c, A.categoriesPage(a), 422); }
     const nid = id || slugify(tr);
-    if (id) db.run('UPDATE category SET name_tr=?, name_en=?, keywords=?, visible=?, sort=? WHERE id=?', tr, en, kw, vis, sort, id);
-    else if (!db.run('INSERT OR IGNORE INTO category (id, slug, name_tr, name_en, keywords, visible, sort) VALUES (?,?,?,?,?,?,?)', nid, nid, tr, en, kw, vis, sort)) { a.error = 'Bu kategori zaten var.'; return S.page(reply, a.c, A.categoriesPage(a), 409); }
+    if (id) db.run('UPDATE category SET name_tr=?, name_en=?, keywords=?, visible=?, sort=?, photo=? WHERE id=?', tr, en, kw, vis, sort, photo, id);
+    else if (!db.run('INSERT OR IGNORE INTO category (id, slug, name_tr, name_en, keywords, visible, sort, photo) VALUES (?,?,?,?,?,?,?,?)', nid, nid, tr, en, kw, vis, sort, photo)) { a.error = 'Bu kategori zaten var.'; return S.page(reply, a.c, A.categoriesPage(a), 409); }
     content.audit(actor, 'category.save', nid); catalog.invalidate();
     return go(reply, '/kategoriler', 'kaydedildi');
+  });
+
+  route('GET', '/site', 'site.edit', ({ reply, a }) => S.page(reply, a.c, A.sitePage(a, { ...catalog.data.site })));
+  route('POST', '/site', 'site.edit', ({ reply, a, f, actor }) => {
+    const bad = saveSite(db, (k) => one(f, k));
+    if (bad.length) { a.error = bad.join(' '); return S.page(reply, a.c, A.sitePage(a, f), 422); }
+    content.audit(actor, 'site.save', 'site'); catalog.invalidate();
+    return go(reply, '/site', 'kaydedildi');
   });
 
   route('GET', '/yorumlar', 'review.moderate', ({ reply, a }) => S.page(reply, a.c, A.reviewsPage(a, db.all(`SELECT r.*, u.name author FROM review r JOIN "user" u ON u.id = r.user_id ORDER BY r.status = 'pending' DESC, r.updated_at DESC LIMIT 200`))));

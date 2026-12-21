@@ -20,8 +20,8 @@ const dealVals = (d: DealContent) => [d.storeId, d.type, d.title.tr, d.title.en,
   d.currency, d.discountKind, d.discountValue, d.minBasketState, d.minBasket, d.capState, d.cap, d.stackable, d.newMember, d.appOnly, d.bank, d.membership, d.scope.tr, d.scope.en, d.exclusions.tr, d.exclusions.en];
 
 export function storeContent(s: Store): StoreContent {
-  const { name, url, searchUrl, categories, desc, tags, brandColor, placement, terms } = s;
-  return { name, url, searchUrl, categories, desc, tags, brandColor, placement, terms };
+  const { name, url, searchUrl, categories, desc, tags, brandColor, photo, placement, terms } = s;
+  return { name, url, searchUrl, categories, desc, tags, brandColor, photo, placement, terms };
 }
 export function dealContent(d: Deal): DealContent { const { id: _i, slug: _s, status: _t, version: _v, updatedAt: _u, ...c } = d; return c; }
 
@@ -71,7 +71,7 @@ export class Content {
   }
 
   writeStore(id: string, c: StoreContent) {
-    this.#db.run('UPDATE store SET name=?, url=?, search_url=?, desc_tr=?, desc_en=?, tags=?, brand_color=?, placement=? WHERE id=?', c.name, c.url, c.searchUrl, c.desc.tr, c.desc.en, JSON.stringify(c.tags), c.brandColor, c.placement, id);
+    this.#db.run('UPDATE store SET name=?, url=?, search_url=?, desc_tr=?, desc_en=?, tags=?, brand_color=?, photo=?, placement=? WHERE id=?', c.name, c.url, c.searchUrl, c.desc.tr, c.desc.en, JSON.stringify(c.tags), c.brandColor, c.photo, c.placement, id);
     this.#db.run('DELETE FROM store_category WHERE store_id = ?', id);
     c.categories.forEach((k, i) => this.#db.run('INSERT INTO store_category (store_id, category_id, sort) VALUES (?,?,?)', id, k, i));
     this.#db.run('DELETE FROM store_term WHERE store_id = ?', id);

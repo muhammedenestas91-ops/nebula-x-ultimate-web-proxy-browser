@@ -1,5 +1,5 @@
 import type { Role } from '../shared/types.ts';
-export const PERMISSIONS = ['admin.view', 'content.edit', 'content.publish', 'review.moderate', 'ticket.manage', 'user.manage', 'catalog.transfer', 'audit.view'] as const;
+export const PERMISSIONS = ['admin.view', 'content.edit', 'content.publish', 'review.moderate', 'ticket.manage', 'user.manage', 'catalog.transfer', 'audit.view', 'site.edit'] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 /** Listede olmayan her şey yasaktır. */
 const GRANTS: Record<Role, readonly Permission[]> = {

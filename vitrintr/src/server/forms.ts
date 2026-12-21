@@ -39,7 +39,7 @@ export function storeFromForm(f: Form, prev: StoreContent | null, actor: string,
   }
   return { issues, value: {
     name: one(f, 'name'), url: one(f, 'url'), searchUrl: one(f, 'searchUrl'), categories: many(f, 'categories'), desc: bi(f, 'desc'),
-    tags: one(f, 'tags').split(',').map((t) => t.trim()).filter(Boolean), brandColor: one(f, 'brandColor') || '#4B5563', placement: one(f, 'placement') as StoreContent['placement'], terms: terms as StoreContent['terms'],
+    tags: one(f, 'tags').split(',').map((t) => t.trim()).filter(Boolean), brandColor: one(f, 'brandColor') || '#4B5563', photo: one(f, 'photo'), placement: one(f, 'placement') as StoreContent['placement'], terms: terms as StoreContent['terms'],
   } };
 }
 
@@ -61,5 +61,5 @@ export function dealFromForm(f: Form, prev: DealContent | null, actor: string, n
     bank: one(f, 'bank'), membership: one(f, 'membership'), scope: bi(f, 'scope'), exclusions: bi(f, 'exclusions'),
   } };
 }
-export const blankStore = (): StoreContent => ({ name: '', url: '', searchUrl: '', categories: [], desc: { tr: '', en: '' }, tags: [], brandColor: '#4B5563', placement: 'none', terms: {} });
+export const blankStore = (): StoreContent => ({ name: '', url: '', searchUrl: '', categories: [], desc: { tr: '', en: '' }, tags: [], brandColor: '#4B5563', photo: '', placement: 'none', terms: {} });
 export const blankDeal = (): DealContent => ({ storeId: '', type: 'coupon', title: { tr: '', en: '' }, summary: { tr: '', en: '' }, code: '', sourceUrl: '', targetUrl: '', startsAt: null, endsAt: null, openEnded: false, reviewAt: null, checkedAt: null, checkedBy: '', method: 'unknown', currency: 'TRY', discountKind: 'unknown', discountValue: null, minBasketState: 'unknown', minBasket: null, capState: 'unknown', cap: null, stackable: 'unknown', newMember: 'unknown', appOnly: 'unknown', bank: '', membership: '', scope: { tr: '', en: '' }, exclusions: { tr: '', en: '' } });

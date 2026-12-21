@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { constants } from 'node:zlib';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import cookie from '@fastify/cookie';
 import formbody from '@fastify/formbody';
@@ -16,7 +17,8 @@ import { can, isStaff } from './permissions.ts';
 import { registerAdmin } from './admin.ts';
 import { layout, makeCtx, type Ctx, type Page } from './views/layout.ts';
 import * as V from './views/pages.ts';
-import type { Lang, PaymentCode, Store } from '../shared/types.ts';
+import { safeJson, spa } from './views/spa.ts';
+import type { CatalogPayload, Lang, PaymentCode, Store } from '../shared/types.ts';
 import { PAYMENT_CODES } from '../shared/types.ts';
 import { parseTry } from '../shared/money.ts';
 import { basket } from '../shared/basket.ts';
@@ -40,13 +42,13 @@ export async function buildApp(config: Config): Promise<Services> {
 
   const app = Fastify({ trustProxy: config.trustProxy, bodyLimit: 2_200_000, logger: config.env === 'production' && !process.env.NODE_TEST_CONTEXT ? { level: 'info', serializers: { req: (r) => ({ method: r.method, url: r.url?.split('?')[0] }) } } : false, routerOptions: { ignoreTrailingSlash: true } });
   app.addHook('onClose', async () => { db.close(); authDb.close(); });
-  await app.register(cookie); await app.register(formbody); await app.register(compress, { global: true, threshold: 1024 });
+  await app.register(cookie); await app.register(formbody); await app.register(compress, { global: true, threshold: 1024, brotliOptions: { params: { [constants.BROTLI_PARAM_QUALITY]: 5 } } });
 
   // --- Güvenlik başlıkları ve CSRF -------------------------------------------------
   const https = config.baseUrl.startsWith('https://');
   app.addHook('onRequest', async (req, reply) => {
     reply.headers({
-      'content-security-policy': `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'${https ? '; upgrade-insecure-requests' : ''}`,
+      'content-security-policy': `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:${catalog.data.site.photos ? ' https://images.unsplash.com https://t2.gstatic.com' : ''}; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'${https ? '; upgrade-insecure-requests' : ''}`,
       'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin', 'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=()', 'cross-origin-opener-policy': 'same-origin',
       ...(https ? { 'strict-transport-security': 'max-age=31536000' } : {}),
     });
@@ -74,6 +76,25 @@ export async function buildApp(config: Config): Promise<Services> {
   const page: Services['page'] = (reply, c, p, status = 200) => {
     if (!reply.hasHeader('cache-control')) reply.header('cache-control', p.admin ? 'private, no-store' : 'no-cache');
     return reply.code(status).type('text/html; charset=utf-8').send(layout(c, p));
+  };
+  const publicStore = (s: Store) => { const { status: _s, version: _v, ...x } = s; return { ...x, rating: catalog.rating(s.id) }; };
+  const publicDeal = (d: ReturnType<Catalog['liveDeals']>[number]) => { const { status: _s, version: _v, ...x } = d; return { ...x, votes: catalog.votes(d.id), validUntil: validUntil(d), expired: false }; };
+  /** Son 45 günde bitenler "süresi dolanlar" düğmesi için gider; kodları gönderilmez. */
+  const recentlyExpired = () => catalog.data.deals.filter((d) => catalog.phase(d) === 'expired' && catalog.storeStatus(d.storeId) === 'published' && d.endsAt! > catalog.now - 45 * DAY).map((d) => ({ ...publicDeal(d), code: '', expired: true }));
+  const payload = (): CatalogPayload => ({ now: catalog.now, version: built.version, env: config.env, site: catalog.data.site, categories: catalog.visibleCategories, stores: catalog.data.published.map(publicStore), deals: [...catalog.liveDeals().map(publicDeal), ...recentlyExpired()] });
+  let cached: { snap: unknown; live: string; json: string } | null = null;
+  /** Katalog ve yayındaki fırsatlar değişmedikçe aynı metin kullanılır; saat ayrı yazılır. */
+  const payloadJson = () => {
+    const snap = catalog.data, live = catalog.liveDeals().map((d) => d.id).join();
+    if (cached?.snap !== snap || cached.live !== live) { const { now: _n, ...rest } = payload(); cached = { snap, live, json: safeJson(rest) }; }
+    return `{"now":${catalog.now},${cached.json.slice(1)}`;
+  };
+  /** Keşif sayfaları: özgün arayüz + aynı içeriğin betiksiz hâli. */
+  const spaPage = (reply: FastifyReply, c: Ctx, p: Page) => {
+    if (!reply.hasHeader('cache-control')) reply.header('cache-control', 'no-cache');
+    if (!catalog.data.site.maintenanceMode) return reply.type('text/html; charset=utf-8').send(spa(c, p, payloadJson()));
+    const { L } = c;
+    return page(reply.header('retry-after', '3600').header('cache-control', 'no-store'), c, V.errorPage(c, 503, L('Kısa süreli bakımdayız', 'Under maintenance'), L('Kısa süre içinde yeniden yayındayız.', 'We will be back shortly.')), 503);
   };
   const S: Services = { app, config, db, catalog, content, auth, user, ctx, page, limit };
 
@@ -119,20 +140,22 @@ export async function buildApp(config: Config): Promise<Services> {
   function storeQuery(p: URLSearchParams, category: string | null): StoreQuery {
     const q = (p.get('q') ?? '').slice(0, 120);
     return { q, category: category ?? catalog.category(p.get('kat') ?? '')?.id ?? null, hasDeal: p.get('firsat') === '1', ids: p.has('ids') ? p.get('ids')!.split(',').slice(0, 200) : null,
-      sort: pick(p.get('sirala'), ['az', 'rating', 'returns'] as const) ?? (q ? 'relevance' : 'az'),
-      filters: { payments: p.getAll('odeme').filter((x): x is PaymentCode => (PAYMENT_CODES as readonly string[]).includes(x)), minReturns: /^\d{1,3}$/.test(p.get('iade') ?? '') ? Number(p.get('iade')) : null, delivery: pick(p.get('teslimat'), ['same-day', 'fast'] as const), shipping: pick(p.get('kargo'), ['free', 'lte500'] as const), minRating: pick(p.get('puan'), ['3', '4'] as const) ? Number(p.get('puan')) : null } };
+      sort: pick(p.get('sirala'), ['az', 'rating', 'returns', 'reviews'] as const) ?? (q ? 'relevance' : 'recommended'),
+      filters: { payments: p.getAll('odeme').filter((x): x is PaymentCode => (PAYMENT_CODES as readonly string[]).includes(x)), minReturns: /^\d{1,3}$/.test(p.get('iade') ?? '') ? Number(p.get('iade')) : null, delivery: pick(p.get('teslimat'), ['same-day', 'fast'] as const), shipping: pick(p.get('kargo'), ['free', 'lte500'] as const), minRating: pick(p.get('puan'), ['3', '4', '4.5'] as const) ? Number(p.get('puan')) : null } };
   }
   const dealQuery = (p: URLSearchParams): DealQuery => ({ storeId: catalog.bySlug(p.get('magaza') ?? '')?.id ?? null, category: catalog.category(p.get('kat') ?? '')?.id ?? null, kind: pick(p.get('tur'), ['code', 'nocode'] as const), today: p.get('bugun') === '1', favs: p.has('fav') ? p.get('fav')!.split(',').slice(0, 200) : null });
-  const reviewsOf = (id: string): V.PublicReview[] => db.all(`SELECT r.id, r.rating, r.body, r.updated_at at, u.name author FROM review r JOIN "user" u ON u.id = r.user_id WHERE r.store_id = ? AND r.status = 'published' ORDER BY r.updated_at DESC LIMIT 50`, id) as V.PublicReview[];
+  /** Yorumda soyadın yalnızca baş harfi görünür. */
+  const shortName = (n: string) => { const w = n.trim().split(/\s+/); return w.length > 1 ? `${w.slice(0, -1).join(' ')} ${w.at(-1)![0]!.toLocaleUpperCase('tr')}.` : w[0]!; };
+  const reviewsOf = (id: string): V.PublicReview[] => (db.all(`SELECT r.id, r.rating, r.body, r.updated_at at, u.name author, (SELECT count(*) FROM review_helpful h WHERE h.review_id = r.id) helpful FROM review r JOIN "user" u ON u.id = r.user_id WHERE r.store_id = ? AND r.status = 'published' ORDER BY r.updated_at DESC LIMIT 50`, id) as V.PublicReview[]).map((r) => ({ ...r, author: shortName(r.author) }));
   const nextOf = (req: FastifyRequest) => { const n = (req.query as Record<string, string>).sonra ?? ''; return /^\/(?![/\\])[^\s\\]*$/.test(n) ? n : ''; };
 
   type H = (req: FastifyRequest, reply: FastifyReply, c: Ctx) => unknown;
   const get = (p: string, h: H) => { for (const pre of ['', '/en']) app.get(p === '/' ? pre || '/' : pre + p, (req, reply) => h(req, reply, ctx(req))); };
-  get('/', (_q, r, c) => page(r, c, V.home(c, catalog)));
+  get('/', (_q, r, c) => spaPage(r, c, V.home(c, catalog)));
   const listPage = (req: FastifyRequest, r: FastifyReply, c: Ctx, base: string, category: string | null, title: string) => {
     const params = paramsOf(req), query = storeQuery(params, category), list = catalog.listStores(query);
     const n = Number(params.get('sayfa')), pageNo = Number.isInteger(n) && n > 0 && n <= 500 ? n : 1;
-    return page(r, c, V.storeList(c, catalog, { query, params, base: c.url(base), page: pageNo }, list, title, list.fuzzy ? (list.stores[0] ?? null) : null));
+    return spaPage(r, c, V.storeList(c, catalog, { query, params, base: c.url(base), page: pageNo }, list, title, list.fuzzy ? (list.stores[0] ?? null) : null));
   };
   get('/magazalar', (q, r, c) => listPage(q, r, c, '/magazalar', null, c.L('Mağazalar', 'Stores')));
   get('/kategori/:slug', (q, r, c) => { const k = catalog.category((q.params as { slug: string }).slug); return k ? listPage(q, r, c, `/kategori/${k.slug}`, k.id, k.name[c.lang]) : r.callNotFound(); });
@@ -141,13 +164,13 @@ export async function buildApp(config: Config): Promise<Services> {
     if (!s || s.status === 'review') return r.callNotFound();
     if (s.status === 'archived') return page(r, c, V.errorPage(c, 410, c.L('Bu mağaza artık listelenmiyor', 'This store is no longer listed'), c.L('Kayıt yayından kaldırıldı.', 'The record has been removed.')), 410);
     const raw = (paramsOf(q).get('sepet') ?? '').slice(0, 16);
-    return page(r, c, V.storePage(c, catalog, s, reviewsOf(s.id), raw, raw ? parseTry(raw) || null : null));
+    return spaPage(r, c, V.storePage(c, catalog, s, reviewsOf(s.id), raw, raw ? parseTry(raw) || null : null));
   });
-  get('/firsatlar', (q, r, c) => { const p = paramsOf(q); return page(r, c, V.dealsPage(c, catalog, dealQuery(p), p)); });
+  get('/firsatlar', (q, r, c) => { const p = paramsOf(q); return spaPage(r, c, V.dealsPage(c, catalog, dealQuery(p), p)); });
   get('/firsat/:slug', (q, r, c) => {
     const d = catalog.data.deals.find((x) => x.slug === (q.params as { slug: string }).slug), ph = d && catalog.phase(d);
     if (!d || !['live', 'expired', 'scheduled'].includes(ph!)) return r.callNotFound();
-    return page(r, c, V.dealPage(c, catalog, d), ph === 'expired' ? 410 : 200);
+    return ph === 'live' ? spaPage(r, c, V.dealPage(c, catalog, d)) : page(r, c, V.dealPage(c, catalog, d), ph === 'expired' ? 410 : 200);
   });
   get('/karsilastir', (q, r, c) => {
     const p = paramsOf(q), ids = [...new Set((p.get('m') ?? '').split(',').filter(Boolean))].slice(0, 12), add = p.get('ekle'), cut = p.get('cikar');
@@ -155,9 +178,9 @@ export async function buildApp(config: Config): Promise<Services> {
       const next = cut && add ? ids.map((x) => (x === cut ? add : x)) : add ? [...ids, add] : ids;
       return r.redirect(c.url(`/karsilastir?m=${[...new Set(next)].slice(0, 4).map(encodeURIComponent).join(',')}${p.get('fark') === '1' ? '&fark=1' : ''}`), 303);
     }
-    return page(r, c, V.comparePage(c, catalog, ids.slice(0, 4), p.get('fark') === '1'));
+    return spaPage(r, c, V.comparePage(c, catalog, ids.slice(0, 4), p.get('fark') === '1'));
   });
-  get('/favoriler', (_q, r, c) => page(r, c, V.shell(c, 'favorites', c.L('Favoriler', 'Favourites'), 'favs')));
+  get('/favoriler', (_q, r, c) => spaPage(r, c, V.shell(c, 'favorites', c.L('Favoriler', 'Favourites'), 'favs')));
   get('/hesap', (_q, r, c) => page(r, c, V.shell(c, 'account', c.L('Profil', 'Profile'), 'account')));
   for (const m of ['giris', 'kayit', 'parola', 'yeni-parola'] as const) get(`/${m}`, (q, r, c) => page(r, c, V.authPage(c, m, mailEnabled(config), nextOf(q))));
   get('/iletisim', (q, r, c) => page(r, c, V.contactPage(c, catalog, paramsOf(q))));
@@ -170,14 +193,13 @@ export async function buildApp(config: Config): Promise<Services> {
   // --- API ------------------------------------------------------------------------------
   const API = '/api/v1';
   app.addHook('onSend', async (req, reply) => { if (req.url.startsWith('/api/') && !reply.hasHeader('cache-control')) reply.header('cache-control', 'no-store'); });
-  const publicStore = (s: Store) => ({ id: s.id, slug: s.slug, name: s.name, domain: s.domain, url: s.url, categories: s.categories, description: s.desc, placement: s.placement, terms: s.terms, rating: catalog.rating(s.id), liveDeals: catalog.liveDeals(s.id).length, updatedAt: s.updatedAt });
-  const publicDeal = (d: ReturnType<Catalog['liveDeals']>[number]) => { const { status: _s, version: _v, ...x } = d; return { ...x, votes: catalog.votes(d.id), validUntil: validUntil(d) }; };
   const paged = <T>(p: URLSearchParams, items: T[]) => { const size = Math.min(Math.max(Number(p.get('limit')) || 24, 1), 100), no = Math.max(Math.floor(Number(p.get('sayfa')) || 1), 1); return { items: items.slice((no - 1) * size, no * size), page: no, pageSize: size, total: items.length }; };
   const need = async (req: FastifyRequest) => { const u = await user(req); if (!u) throw new ContentError(401, 'unauthenticated', 'Giriş yapmanız gerekiyor.'); return u; };
 
   app.get('/healthz', () => { db.get('SELECT 1'); return { ok: true, version: built.version }; });
-  app.get(`${API}/time`, () => ({ now: catalog.now }));
-  app.get(`${API}/stores`, (req) => { const p = paramsOf(req), r = catalog.listStores(storeQuery(p, null)), x = paged(p, r.stores); return { ...x, items: x.items.map(publicStore), fuzzy: r.fuzzy, unknownExcluded: r.unknownExcluded }; });
+  app.get(`${API}/time`, () => ({ now: catalog.now, version: built.version }));
+  app.get(`${API}/catalog`, (_q, reply) => { if (catalog.data.site.maintenanceMode) throw new ContentError(503, 'maintenance', 'Bakım çalışması sürüyor.'); return reply.type('application/json; charset=utf-8').send(payloadJson()); });
+  app.get(`${API}/stores`, (req) => { const p = paramsOf(req), r = catalog.listStores(storeQuery(p, null)), x = paged(p, r.stores); return { ...x, items: x.items.map((s) => ({ ...publicStore(s), liveDeals: catalog.liveDeals(s.id).length })), fuzzy: r.fuzzy, unknownExcluded: r.unknownExcluded }; });
   app.get(`${API}/stores/:slug`, (req) => { const s = catalog.bySlug((req.params as { slug: string }).slug); if (s?.status !== 'published') throw new ContentError(404, 'not_found', 'Mağaza bulunamadı.'); return { ...publicStore(s), deals: catalog.liveDeals(s.id).map(publicDeal), reviews: reviewsOf(s.id) }; });
   app.get(`${API}/deals`, (req) => { const p = paramsOf(req), x = paged(p, catalog.listDeals(dealQuery(p))); return { ...x, items: x.items.map(publicDeal) }; });
   app.get(`${API}/suggest`, (req) => {
@@ -197,19 +219,22 @@ export async function buildApp(config: Config): Promise<Services> {
     return basket(catalog.liveDeals(s.id), amount, t && catalog.now < t.recheckAt ? t.value : null);
   });
   const hash = (s: string) => createHash('sha256').update(config.secret).update(s).digest('base64url');
+  const guestId = (req: FastifyRequest) => (/^[0-9a-f-]{36}$/.test(req.cookies.vt_oy ?? '') ? req.cookies.vt_oy! : null);
+  /** Oy sahibi: üyede hesap, misafirde rastgele çerez. Veritabanına yalnızca özeti yazılır. */
+  const voterOf = async (req: FastifyRequest, reply: FastifyReply) => {
+    const u = await user(req); if (u) return hash(`u:${u.id}`);
+    let id = guestId(req);
+    if (!id) { id = randomUUID(); reply.setCookie('vt_oy', id, { httpOnly: true, sameSite: 'lax', secure: https, path: '/api/v1', maxAge: 180 * 86_400 }); }
+    return hash(`g:${id}`);
+  };
   app.post(`${API}/deals/:id/vote`, async (req, reply) => {
     limit(req, 'vote', 30, 3_600_000);
     const d = catalog.data.deals.find((x) => x.id === (req.params as { id: string }).id), worked = (req.body as { worked?: unknown } | null)?.worked;
     if (!d || catalog.phase(d) !== 'live') throw new ContentError(404, 'not_found', 'Fırsat yayında değil.');
-    if (typeof worked !== 'boolean') throw new ContentError(422, 'invalid', 'worked alanı true veya false olmalı.');
-    const u = await user(req);
-    let voter = u ? `u:${u.id}` : '';
-    if (!voter) {
-      let id = req.cookies.vt_oy;
-      if (!id || !/^[0-9a-f-]{36}$/.test(id)) { id = randomUUID(); reply.setCookie('vt_oy', id, { httpOnly: true, sameSite: 'lax', secure: https, path: '/api/v1/deals', maxAge: 180 * 86_400 }); }
-      voter = `g:${id}`;
-    }
-    db.run('INSERT INTO deal_vote (deal_id, voter, worked, at) VALUES (?,?,?,?) ON CONFLICT DO UPDATE SET worked = excluded.worked, at = excluded.at', d.id, hash(voter), worked ? 1 : 0, catalog.now);
+    if (typeof worked !== 'boolean' && worked !== null) throw new ContentError(422, 'invalid', 'worked alanı true, false veya null olmalı.');
+    const voter = await voterOf(req, reply);
+    if (worked === null) db.run('DELETE FROM deal_vote WHERE deal_id = ? AND voter = ?', d.id, voter);
+    else db.run('INSERT INTO deal_vote (deal_id, voter, worked, at) VALUES (?,?,?,?) ON CONFLICT DO UPDATE SET worked = excluded.worked, at = excluded.at', d.id, voter, worked ? 1 : 0, catalog.now);
     catalog.invalidate();
     const v = catalog.votes(d.id);
     const en = (req.query as Record<string, string>).dil === 'en', L = (a: string, b: string) => (en ? b : a);
@@ -239,11 +264,21 @@ export async function buildApp(config: Config): Promise<Services> {
     catalog.invalidate();
     return reply.code(201).send({ status: 'pending' });
   });
+  app.post(`${API}/reviews/:id/helpful`, async (req, reply) => {
+    limit(req, 'vote', 30, 3_600_000);
+    const id = (req.params as { id: string }).id, r = db.get("SELECT user_id FROM review WHERE id = ? AND status = 'published'", id), u = await user(req);
+    if (!r) throw new ContentError(404, 'not_found', 'Yorum bulunamadı.');
+    if (u?.id === r.user_id) throw new ContentError(422, 'own_review', 'Kendi yorumunuzu işaretleyemezsiniz.');
+    const voter = await voterOf(req, reply), on = !db.run('DELETE FROM review_helpful WHERE review_id = ? AND voter = ?', id, voter);
+    if (on) db.run('INSERT INTO review_helpful (review_id, voter) VALUES (?,?)', id, voter);
+    return { helpful: on, count: db.get('SELECT count(*) n FROM review_helpful WHERE review_id = ?', id)!.n };
+  });
   app.delete(`${API}/reviews/:id`, async (req, reply) => { const u = await need(req); const n = db.run('DELETE FROM review WHERE id = ? AND user_id = ?', (req.params as { id: string }).id, u.id); catalog.invalidate(); if (!n) throw new ContentError(404, 'not_found', 'Yorum bulunamadı.'); return reply.code(204).send(); });
 
   const favs = (id: string) => db.all("SELECT f.store_id FROM favorite f JOIN store s ON s.id = f.store_id WHERE f.user_id = ? AND s.status = 'published' ORDER BY f.at DESC", id).map((r) => r.store_id as string);
   const mine = (id: string) => db.all('SELECT r.id, r.store_id storeId, s.name store, s.slug, r.rating, r.body, r.status, r.reason, r.updated_at updatedAt FROM review r JOIN store s ON s.id = r.store_id WHERE r.user_id = ? ORDER BY r.updated_at DESC', id);
-  app.get(`${API}/me`, async (req) => { const u = await user(req); return { signUp: mailEnabled(config), user: u && { id: u.id, name: u.name, email: u.email, role: u.role, twoFactorEnabled: u.twoFactorEnabled, staff: isStaff(u.role) }, favorites: u ? favs(u.id) : [], reviews: u ? mine(u.id) : [] }; });
+  app.get(`${API}/me`, async (req) => { const u = await user(req), g = guestId(req), voter = u ? hash(`u:${u.id}`) : g ? hash(`g:${g}`) : null; return {
+    votes: voter ? Object.fromEntries(db.all('SELECT deal_id, worked FROM deal_vote WHERE voter = ?', voter).map((r) => [r.deal_id, !!r.worked])) : {}, helpful: voter ? db.all('SELECT review_id FROM review_helpful WHERE voter = ?', voter).map((r) => r.review_id) : [], signUp: mailEnabled(config), user: u && { id: u.id, name: u.name, email: u.email, role: u.role, twoFactorEnabled: u.twoFactorEnabled, staff: isStaff(u.role) }, favorites: u ? favs(u.id) : [], reviews: u ? mine(u.id) : [] }; });
   app.post(`${API}/me/favorites/merge`, async (req) => {
     const u = await need(req), ids = (req.body as { ids?: unknown } | null)?.ids;
     if (!Array.isArray(ids) || ids.length > 500 || ids.some((x) => typeof x !== 'string')) throw new ContentError(422, 'invalid', 'ids bir liste olmalı.');
@@ -278,7 +313,7 @@ export async function buildApp(config: Config): Promise<Services> {
   } });
 
   registerAdmin(S);
-  void can; void DAY;
+ void can;
   return S;
 }
 

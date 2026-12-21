@@ -32,16 +32,17 @@ export interface Term<F extends TermField = TermField> {
 }
 export type Terms = { [F in TermField]?: Term<F> };
 
-export interface Category { id: string; slug: string; name: Text; keywords: string; visible: boolean; sort: number }
+export interface Category { id: string; slug: string; name: Text; keywords: string; visible: boolean; sort: number; photo: string }
 export const PLACEMENTS = ['none', 'editor', 'sponsored'] as const;
 export type Placement = (typeof PLACEMENTS)[number];
 export type StoreStatus = 'review' | 'published' | 'archived';
 
 export interface StoreContent {
   name: string; url: string; searchUrl: string; categories: string[];
-  desc: Text; tags: string[]; brandColor: string; placement: Placement; terms: Terms;
+  desc: Text; tags: string[]; brandColor: string; photo: string; placement: Placement; terms: Terms;
 }
-export interface Store extends StoreContent { id: string; slug: string; domain: string; status: StoreStatus; version: number; updatedAt: number }
+/** complaintSlug: Şikayetvar sayfasının adı; boşsa bağlantı gösterilmez. */
+export interface Store extends StoreContent { id: string; complaintSlug: string; slug: string; domain: string; status: StoreStatus; version: number; updatedAt: number }
 
 export const DEAL_TYPES = ['coupon', 'auto', 'shipping', 'general'] as const;
 export type DealType = (typeof DEAL_TYPES)[number];
@@ -68,6 +69,15 @@ export interface Deal extends DealContent { id: string; slug: string; status: De
 
 export interface Rating { count: number; average: number | null; dist: [number, number, number, number, number] }
 export interface VoteSummary { worked: number; failed: number; lastAt: number | null }
+
+export interface SiteSettings {
+  showAnnouncement: boolean; maintenanceMode: boolean; photos: boolean; contactEmail: string;
+  announcementTr: string; announcementEn: string; heroTitleTr: string; heroTitleEn: string; heroSubTr: string; heroSubEn: string;
+}
+/** Tarayıcıya giden herkese açık kayıtlar. */
+export type PublicDeal = Omit<Deal, 'status' | 'version'> & { votes: VoteSummary; validUntil: number | null; expired: boolean };
+export type PublicStore = Omit<Store, 'status' | 'version'> & { rating: Rating };
+export interface CatalogPayload { now: number; version: string; env: string; site: SiteSettings; categories: Category[]; stores: PublicStore[]; deals: PublicDeal[] }
 
 export const ROLES = ['member', 'editor', 'moderator', 'admin'] as const;
 export type Role = (typeof ROLES)[number];

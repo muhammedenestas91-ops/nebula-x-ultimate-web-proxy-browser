@@ -8,7 +8,7 @@ const PUBLIC = /^(\/en)?(\/|\/magazalar|\/firsatlar|\/karsilastir|\/favoriler|\/
 
 self.addEventListener('install', (e) => e.waitUntil(caches.open(STATIC).then((c) => c.addAll(__SHELL__)).then(async () => {
   const c = await caches.open(PAGES);
-  for (const p of ['/', '/en', '/cevrimdisi', '/en/cevrimdisi', '/favoriler', '/en/favoriler']) { const r = await fetch(p, { credentials: 'omit', cache: 'no-store' }); if (r.ok) await c.put(p, await stamp(r)); }
+  for (const p of ['/', '/en', '/cevrimdisi', '/en/cevrimdisi']) { const r = await fetch(p, { credentials: 'omit', cache: 'no-store' }); if (r.ok) await c.put(p, await stamp(r)); }
   // v3.2 denetimindeyse bekletme: eski önbellek yeni sayfaları bozabilir.
   const old = (await caches.keys()).some((k) => /^vitrintr/i.test(k) && !k.startsWith('vitrintr-v4-'));
   if (old) await self.skipWaiting();
@@ -16,12 +16,14 @@ self.addEventListener('install', (e) => e.waitUntil(caches.open(STATIC).then((c)
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => /^vitrintr/i.test(k) && k !== STATIC && k !== PAGES).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('message', (e) => { if (e.data === 'skipWaiting') void self.skipWaiting(); });
 
+/** Bu adresler aynı arayüzü yükler; kendi kopyası yoksa ana sayfanın kopyası adresi kendisi çözer. */
+const APP = /^(\/en)?(\/|\/magazalar|\/firsatlar|\/karsilastir|\/favoriler|\/(magaza|kategori|firsat)\/[a-z0-9-]+)?$/;
 /** Kopyanın alındığı an sayfaya yazılır; çevrimdışı şerit bu tarihi gösterir. */
 async function stamp(r: Response): Promise<Response> {
   const h = new Headers(r.headers); h.delete('content-encoding'); h.delete('content-length'); h.delete('set-cookie');
   return new Response((await r.text()).replace('<html ', `<html data-cached-at="${Date.now()}" `), { status: r.status, headers: h });
 }
-async function save(req: Request, r: Response) { const c = await caches.open(PAGES); await c.put(req.url, await stamp(r)); const ks = await c.keys(); for (const k of ks.slice(0, Math.max(0, ks.length - MAX_PAGES))) if (!/\/(cevrimdisi|en|favoriler)?$/.test(new URL(k.url).pathname)) await c.delete(k); }
+async function save(req: Request, r: Response) { const c = await caches.open(PAGES); await c.put(req.url, await stamp(r)); const ks = await c.keys(); for (const k of ks.slice(0, Math.max(0, ks.length - MAX_PAGES))) if (!/\/(cevrimdisi|en)?$/.test(new URL(k.url).pathname)) await c.delete(k); }
 
 self.addEventListener('fetch', (e) => {
   const req = e.request, u = new URL(req.url);
@@ -33,7 +35,7 @@ self.addEventListener('fetch', (e) => {
     try { const r = await fetch(req); if (open && r.ok && !r.redirected) e.waitUntil(save(req, r.clone())); return r; }
     catch {
       const c = await caches.open(PAGES), en = /^\/en(\/|$)/.test(u.pathname);
-      const hit = open ? await c.match(req.url) ?? (u.search.startsWith('?kaynak=') || PUBLIC.test(u.pathname) && u.pathname.endsWith('/favoriler') ? await c.match(u.pathname) : undefined) : undefined;
+      const hit = open ? (await c.match(req.url)) ?? (APP.test(u.pathname) ? await c.match(en ? '/en' : '/') : await c.match(u.pathname)) : undefined;
       return hit ?? (await c.match(en ? '/en/cevrimdisi' : '/cevrimdisi')) ?? Response.error();
     }
   })());
