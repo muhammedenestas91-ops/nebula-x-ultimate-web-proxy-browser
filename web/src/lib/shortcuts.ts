@@ -1,5 +1,5 @@
 import { printPage, toggleReader } from "./pagetools.ts";
-import { getState, patchUI, activeTab, updateTab } from "./store.ts";
+import { getState, patchSettings, patchUI, activeTab, updateTab } from "./store.ts";
 import { openTab, closeTab, reopenClosed, reload, goBack, goForward, cycleTab, toggleBookmark, viewFor } from "./actions.ts";
 
 export interface KeyLike { key: string; ctrl?: boolean; meta?: boolean; shift?: boolean; alt?: boolean }
@@ -14,6 +14,23 @@ export function setZoom(delta: number | "reset") {
   }
   updateTab(t.id, { zoom: z });
   viewFor(t.id)?.zoom(z);
+  const host = siteKey(t.url);
+  if (host) {
+    const all = { ...(getState().settings.siteZoom ?? {}) };
+    if (z === 1) delete all[host]; else all[host] = z;
+    patchSettings({ siteZoom: all });
+  }
+}
+
+function siteKey(url: string | null | undefined): string | null {
+  if (!url) return null;
+  try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return null; }
+}
+
+/** The zoom a site was last set to (1 when never changed). */
+export function zoomForSite(url: string | null | undefined): number {
+  const h = siteKey(url);
+  return (h && getState().settings.siteZoom?.[h]) || 1;
 }
 
 export function toggleFullscreen() {

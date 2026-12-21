@@ -270,6 +270,19 @@ test.describe("Fast proxy browsing", () => {
     await expect(page.getByTestId("adblock-rules").locator("textarea")).toHaveValue("127.0.0.1###p2");
   });
 
+  test("zoom is remembered per site, also in a new tab", async ({ page }) => {
+    await openApp(page);
+    await go(page, `${FIX}/page2.html`, "omnibox-hero");
+    await expect(frame(page).locator("#p2")).toBeVisible();
+    await page.getByTestId("main-menu").click();
+    await page.getByText("Zoom in").click();
+    await expect.poll(() => frame(page).locator("html").evaluate((h) => h.style.zoom)).toBe("1.1");
+    await page.keyboard.press("Control+t");
+    await go(page, `${FIX}/article.html`, "omnibox-hero");
+    await expect(frame(page).locator("article h1")).toBeVisible();
+    await expect.poll(() => frame(page).locator("html").evaluate((h) => h.style.zoom)).toBe("1.1");
+  });
+
   test("games: open from the sidebar, play tic-tac-toe and Reflex Arena, close", async ({ page }) => {
     await openApp(page);
     await page.getByTestId("sidebar-games").click();

@@ -6,7 +6,7 @@ import { getState, patchUI, toast, updateTab, type Tab } from "../../lib/store.t
 import { darkFor } from "../../lib/pagetools.ts";
 import { addOwnRule, refreshAdblockInfo } from "../../lib/adblock.ts";
 import { handlePermissionRequest } from "../../lib/permissions.ts";
-import { dispatchShortcut } from "../../lib/shortcuts.ts";
+import { dispatchShortcut, zoomForSite } from "../../lib/shortcuts.ts";
 import { tr } from "../../lib/i18n.ts";
 
 const SANDBOX = "allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads allow-pointer-lock allow-presentation allow-orientation-lock allow-storage-access-by-user-activation";
@@ -101,7 +101,12 @@ export function FastView({ tab, visible }: { tab: Tab; visible: boolean }) {
           onPageNav(t.id, { url: d.url, title: d.title, favicon: d.favicon });
           updateTab(t.id, (x) => ({ status: { ...x.status, cls: d.cls, challenge: x.status.challenge || d.cls === "captcha" } }));
           if (d.cls === "captcha") escalateForChallenge(t, d.url);
-          if (t.zoom !== 1) post({ __nxcmd: "zoom", factor: t.zoom });
+          {
+            // Zoom follows the site, as in other browsers.
+            const z = zoomForSite(d.url);
+            if (z !== t.zoom) updateTab(t.id, { zoom: z });
+            if (z !== 1) post({ __nxcmd: "zoom", factor: z });
+          }
           if (darkFor(d.url)) post({ __nxcmd: "dark", on: true });
           updateTab(t.id, { reader: false, audible: false });
           if (t.muted) post({ __nxcmd: "mute", on: true });
