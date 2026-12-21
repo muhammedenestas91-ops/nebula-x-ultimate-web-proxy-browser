@@ -1,6 +1,6 @@
 import { viewFor } from "./actions.ts";
 import { tr } from "./i18n.ts";
-import { activeTab, getState, patchSettings, toast, type Tab } from "./store.ts";
+import { activeTab, getState, patchSettings, toast, updateTab, type Tab } from "./store.ts";
 
 function siteOf(url: string | null | undefined): string | null {
   if (!url) return null;
@@ -43,4 +43,11 @@ export function toggleDarkSite(tab: Tab = activeTab()) {
   patchSettings({ darkSites: on ? [...list, h] : list.filter((x) => x !== h) });
   viewFor(tab.id)?.dark?.(on);
   toast(on ? tr("Dark colours on for {host}", { host: h }) : tr("Dark colours off for {host}", { host: h }));
+}
+
+/** Mutes or unmutes a tab's sound (Fast mode pages). */
+export function toggleMute(tab: Tab) {
+  const on = !tab.muted;
+  updateTab(tab.id, { muted: on });
+  viewFor(tab.id)?.mute?.(on);
 }

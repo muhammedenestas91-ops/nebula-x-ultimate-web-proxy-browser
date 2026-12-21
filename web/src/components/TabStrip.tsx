@@ -1,5 +1,6 @@
 import { Fragment, useMemo, useState } from "react";
-import { Copy, EyeOff, FolderPlus, Layers, Loader2, Pin, PinOff, Plus, RotateCcw, Search, Ungroup, X, XSquare } from "lucide-react";
+import { Copy, EyeOff, FolderPlus, Layers, Loader2, Pin, PinOff, Plus, RotateCcw, Search, Ungroup, Volume2, VolumeX, X, XSquare } from "lucide-react";
+import { toggleMute } from "../lib/pagetools.ts";
 import { activate, closeOtherTabs, closeTab, closeTabsToRight, createGroup, duplicateTab, moveTab, openTab, reopenClosed, reload, setTabGroup, togglePin, ungroup, updateGroup } from "../lib/actions.ts";
 import { GROUP_COLORS, patchUI, useStore, type Tab, type TabGroup } from "../lib/store.ts";
 import { ContextMenu, Favicon, IconButton, Modal, cx, type MenuItem } from "./ui/primitives.tsx";
@@ -28,6 +29,12 @@ function TabItem({ tab, active, onMenu, dragId, setDragId }: { tab: Tab; active:
     >
       {tab.status.loading ? <Loader2 size={14} className="shrink-0 animate-spin text-secondary" /> : tab.incognito ? <EyeOff size={14} className="shrink-0 text-accent" /> : <Favicon src={tab.favicon} incognito={tab.incognito} size={14} />}
       {!tab.pinned && <span className="min-w-0 flex-1 truncate">{tabTitle(tab) || tr("New Tab")}</span>}
+      {(tab.audible || tab.muted) && !tab.pinned && (
+        <button type="button" aria-label={tab.muted ? tr("Unmute tab") : tr("Mute tab")} data-testid="tab-audio" onMouseDown={(e) => e.stopPropagation()} onClick={() => toggleMute(tab)}
+          className={cx("grid h-5 w-5 shrink-0 place-items-center rounded-md hover:bg-white/15", tab.muted ? "text-muted" : "text-secondary")}>
+          {tab.muted ? <VolumeX size={12} /> : <Volume2 size={12} />}
+        </button>
+      )}
       {tab.effectiveMode && !tab.pinned && <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: MODE_COLOR[tab.effectiveMode] }} aria-label={tr("{mode} mode", { mode: tab.effectiveMode })} />}
       {!tab.pinned && (
         <button type="button" aria-label={tr("Close tab")} data-testid="tab-close" onMouseDown={(e) => e.stopPropagation()} onClick={() => closeTab(tab.id)}
@@ -52,6 +59,7 @@ export function TabStrip() {
     { label: tr("New tab to the right"), icon: <Plus size={14} />, onClick: () => void openTab({ afterId: tb.id }) },
     { label: tr("Reload"), icon: <RotateCcw size={14} />, onClick: () => reload(tb.id), disabled: !tb.url },
     { label: tr("Duplicate"), icon: <Copy size={14} />, onClick: () => duplicateTab(tb.id) },
+    { label: tb.muted ? tr("Unmute tab") : tr("Mute tab"), icon: tb.muted ? <Volume2 size={14} /> : <VolumeX size={14} />, onClick: () => toggleMute(tb), disabled: !tb.url },
     { label: tb.pinned ? tr("Unpin") : tr("Pin"), icon: tb.pinned ? <PinOff size={14} /> : <Pin size={14} />, onClick: () => togglePin(tb.id) },
     { separator: true, label: "" },
     { label: tr("Add to new group"), icon: <FolderPlus size={14} />, onClick: () => { const name = tr("Group {n}", { n: groups.length + 1 }); const id = createGroup([tb.id], name); setRenaming({ id, name, color: GROUP_COLORS[0], collapsed: false }); }, disabled: tb.pinned },

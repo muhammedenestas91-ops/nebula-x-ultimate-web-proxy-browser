@@ -552,4 +552,6 @@ export const TR: Record<string, string> = {
   "Print…": "Yazdır…",
   "Read": "Oku",
   "Dark": "Karanlık",
+  "Unmute tab": "Sekmenin sesini aç",
+  "Mute tab": "Sekmeyi sessize al",
 };

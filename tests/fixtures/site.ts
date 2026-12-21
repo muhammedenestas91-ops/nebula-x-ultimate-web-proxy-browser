@@ -76,6 +76,19 @@ document.getElementById('jscookie').textContent='jscookie:'+(document.cookie.ind
 <p>The quiet harbour town woke slowly, its fishing boats rocking against the stone quay while gulls argued over the morning catch. The quiet harbour town woke slowly, its fishing boats rocking against the stone quay while gulls argued over the morning catch. The quiet harbour town woke slowly, its fishing boats rocking against the stone quay while gulls argued over the morning catch. </p>
 <p>The quiet harbour town woke slowly, its fishing boats rocking against the stone quay while gulls argued over the morning catch. The quiet harbour town woke slowly, its fishing boats rocking against the stone quay while gulls argued over the morning catch. The quiet harbour town woke slowly, its fishing boats rocking against the stone quay while gulls argued over the morning catch. </p>
 </article><footer>Footer links</footer></body></html>`);
+      case "/audio.html":
+        return html(`<!doctype html><title>Sound</title><button id="play">Play</button><audio id="a" loop></audio>
+<script>
+// one second of a quiet 440 Hz tone, built here so the fixture needs no media file
+const rate = 8000, n = rate, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+w(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); w(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, n * 2, true);
+for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.sin(i / rate * 2 * Math.PI * 440) * 800, true);
+const a = document.getElementById("a");
+a.src = URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));
+document.getElementById("play").onclick = () => a.play();
+</script>`);
       case "/ads.html":
         return html(`<!doctype html><html><head><title>Ad page</title></head><body>
 <h1 id="ads-title">Ad page</h1>

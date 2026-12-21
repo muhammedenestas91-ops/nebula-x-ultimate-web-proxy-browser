@@ -38,6 +38,10 @@ export interface Tab {
   zoom: number;
   /** Reading mode is showing in this tab (Fast mode). */
   reader?: boolean;
+  /** The page is playing sound (reported by the page runtime, Fast mode). */
+  audible?: boolean;
+  /** Sound muted for this tab. */
+  muted?: boolean;
   timing: PageTiming | null;
   lastActive: number;
   suspended: boolean;

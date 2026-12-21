@@ -331,6 +331,33 @@
     post({ __nx: "shortcut", key: e.key, ctrl: e.ctrlKey, meta: e.metaKey, shift: e.shiftKey, alt: e.altKey });
   }, true);
 
+  // ---------- sound: tell the tab strip when the page plays audio; mute on request ----------
+  let tabMuted = false;
+  let audioTimer = 0;
+  let lastAudible = false;
+  const reportAudio = () => {
+    clearTimeout(audioTimer);
+    audioTimer = setTimeout(() => {
+      let audible = false;
+      for (const m of document.querySelectorAll("video, audio")) {
+        if (!m.paused && !m.ended && m.readyState > 2 && m.volume > 0 && (!m.muted || tabMuted)) { audible = true; break; }
+      }
+      if (audible !== lastAudible) { lastAudible = audible; post({ __nx: "audio", audible }); }
+    }, 150);
+  };
+  for (const ev of ["play", "playing", "pause", "ended", "volumechange", "emptied"]) {
+    document.addEventListener(ev, (e) => {
+      const t = e.target;
+      if (ev === "play" && tabMuted && t && "muted" in t) t.muted = true;
+      reportAudio();
+    }, true);
+  }
+  function setMuted(on) {
+    tabMuted = on;
+    for (const m of document.querySelectorAll("video, audio")) m.muted = on;
+    reportAudio();
+  }
+
   // ---------- dark pages: inverts the page's colours and turns pictures and video back ----------
   function setDark(on) {
     let st = document.getElementById("__nx_dark");
@@ -459,6 +486,7 @@
       case "print": try { window.print(); } catch { /* blocked */ } break;
       case "reader": toggleReader(); break;
       case "dark": setDark(!!d.on); break;
+      case "mute": setMuted(!!d.on); break;
       case "info": reportNav(); break;
       case "perm-response": { const w = permWaiters.get(d.id); if (w) { permWaiters.delete(d.id); w(!!d.allow); } break; }
     }

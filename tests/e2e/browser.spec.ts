@@ -225,6 +225,19 @@ test.describe("Fast proxy browsing", () => {
     await expect(frame(page).locator("#__nx_dark")).toHaveCount(1);
   });
 
+  test("a tab playing sound shows a speaker that mutes it", async ({ page }) => {
+    await openApp(page);
+    await go(page, `${FIX}/audio.html`, "omnibox-hero");
+    await frame(page).locator("#play").click();
+    const btn = page.getByTestId("tab-audio");
+    await expect(btn).toHaveAccessibleName("Mute tab");
+    await btn.click();
+    await expect(btn).toHaveAccessibleName("Unmute tab");
+    await expect.poll(() => frame(page).locator("#a").evaluate((a: HTMLAudioElement) => a.muted)).toBe(true);
+    await btn.click();
+    await expect.poll(() => frame(page).locator("#a").evaluate((a: HTMLAudioElement) => a.muted)).toBe(false);
+  });
+
   test("games: open from the sidebar, play tic-tac-toe and Reflex Arena, close", async ({ page }) => {
     await openApp(page);
     await page.getByTestId("sidebar-games").click();
