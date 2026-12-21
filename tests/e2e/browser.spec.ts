@@ -298,6 +298,15 @@ test.describe("Fast proxy browsing", () => {
     await expect(bar).toHaveCount(0);
   });
 
+  test("videos get a picture-in-picture button, also under a site's overlay", async ({ page }) => {
+    await openApp(page);
+    await go(page, `${FIX}/video.html`, "omnibox-hero");
+    await frame(page).locator("#overlay").hover();
+    await frame(page).locator("#overlay").hover({ position: { x: 200, y: 100 } });
+    await expect(frame(page).locator("#__nx_pip")).toBeVisible();
+    await expect(frame(page).locator("#__nx_pip")).toHaveAttribute("aria-label", /Picture-in-picture|Resim içinde resim/);
+  });
+
   test("games: open from the sidebar, play tic-tac-toe and Reflex Arena, close", async ({ page }) => {
     await openApp(page);
     await page.getByTestId("sidebar-games").click();

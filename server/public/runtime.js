@@ -437,6 +437,59 @@
     addEventListener("click", click, true); addEventListener("keydown", key, true);
   }
 
+  // ---------- picture-in-picture: a small button on videos (the click happens in the page, so the browser allows it) ----------
+  const PIP_TEXT = { en: "Picture-in-picture", tr: "Resim içinde resim" };
+  if (isTabRoot && document.pictureInPictureEnabled) {
+    let pipBtn = null;
+    let pipFor = null;
+    let pipTimer = 0;
+    const hidePip = () => { if (pipBtn) pipBtn.style.display = "none"; pipFor = null; };
+    const showPip = (v) => {
+      if (v.disablePictureInPicture) return;
+      const r = v.getBoundingClientRect();
+      if (r.width < 200 || r.height < 120) return;
+      if (!pipBtn) {
+        pipBtn = document.createElement("button");
+        pipBtn.id = "__nx_pip";
+        pipBtn.type = "button";
+        pipBtn.textContent = "⧉";
+        const label = PIP_TEXT[(C.lang || navigator.language || "en").slice(0, 2)] || PIP_TEXT.en;
+        pipBtn.title = label;
+        pipBtn.setAttribute("aria-label", label);
+        pipBtn.style.cssText = "position:fixed;z-index:2147483646;width:34px;height:34px;border-radius:10px;border:0;background:rgba(0,0,0,.65);color:#fff;font:18px/34px system-ui,sans-serif;cursor:pointer;padding:0";
+        pipBtn.addEventListener("click", (e) => {
+          e.preventDefault(); e.stopPropagation();
+          const v2 = pipFor;
+          hidePip();
+          if (!v2) return;
+          if (document.pictureInPictureElement === v2) document.exitPictureInPicture().catch(() => {});
+          else v2.requestPictureInPicture().catch(() => {});
+        });
+        pipBtn.addEventListener("mouseenter", () => clearTimeout(pipTimer));
+        document.documentElement.appendChild(pipBtn);
+      }
+      pipFor = v;
+      pipBtn.style.display = "block";
+      pipBtn.style.left = Math.max(4, r.right - 44) + "px";
+      pipBtn.style.top = Math.max(4, r.top + 10) + "px";
+      clearTimeout(pipTimer);
+      pipTimer = setTimeout(hidePip, 3000);
+    };
+    // Sites often lay their own controls over the video, so look under the pointer (at most every 150 ms).
+    let lastLook = 0;
+    const look = (e) => {
+      const now = Date.now();
+      if (now - lastLook < 150) return;
+      lastLook = now;
+      if (!document.querySelector("video")) return;
+      const v = document.elementsFromPoint(e.clientX, e.clientY).find((el) => el instanceof HTMLVideoElement);
+      if (v) showPip(v);
+    };
+    document.addEventListener("pointermove", look, { capture: true, passive: true });
+    document.addEventListener("pointerdown", (e) => { lastLook = 0; look(e); }, { capture: true, passive: true });
+    addEventListener("scroll", hidePip, { capture: true, passive: true });
+  }
+
   const READER_TEXT = {
     en: { min: "min read", smaller: "Smaller text", larger: "Larger text", theme: "Colours", listen: "Read aloud", close: "Close reading mode" },
     tr: { min: "dk okuma", smaller: "Yazıyı küçült", larger: "Yazıyı büyüt", theme: "Renkler", listen: "Sesli oku", close: "Okuma modunu kapat" },
