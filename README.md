@@ -13,6 +13,12 @@ A high-performance web proxy browser. It gives every site three real engines plu
 | **Remote Browser** | Real Chromium/Firefox/WebKit (Playwright) on the server. CDP screencast (Chromium) or screenshot streaming, input forwarding. All traffic goes through the authenticated local *GuardProxy* (same SSRF policy, same egress). | The most compatible mode. Uses the most bandwidth. |
 | **Automatic** | Starts with the lightest engine known to work for the site (your own measurements first, then hints) and moves up only after a **measured** failure. Remote Browser is never used for every page. | Default. |
 
+Browser features: tabs with groups, pinning, drag-and-drop, sound indicator and mute; a built-in **ad and tracker
+blocker** with AdGuard filter lists (switch off globally or per site); **reading mode** (F9); dark colours per site;
+find in page, zoom, print (Ctrl+P); bookmarks, history, downloads manager; "Open on phone" QR code; per-site
+permissions; incognito; privacy center and performance monitor; installable app (PWA, Android APK); a phone layout
+with bottom bar, tab overview and menu sheet; Turkish and English UI; themes; touch games for 1–4 players.
+
 > The engine selector (Chromium / Firefox / WebKit / Automatic) applies **only in Remote Browser mode**. Fast and Compatibility modes always run in your own browser's engine; NEBULA X cannot change that.
 
 ---

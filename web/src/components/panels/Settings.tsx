@@ -18,7 +18,7 @@ const SHORTCUTS: [string, string][] = [
   ["Ctrl+T", "New tab"], ["Ctrl+Shift+N", "New incognito tab"], ["Ctrl+W", "Close tab"], ["Ctrl+Shift+T", "Reopen closed tab"],
   ["Ctrl+Tab", "Next tab"], ["Ctrl+Shift+A", "Search tabs"], ["Ctrl+L", "Focus the address bar"], ["Ctrl+F", "Find in page"],
   ["Ctrl+R / F5", "Reload"], ["Alt+← / Alt+→", "Back / forward"], ["Ctrl+D", "Bookmark this page"], ["Ctrl+H", "History"],
-  ["Ctrl+J", "Downloads"], ["Ctrl+ + / − / 0", "Zoom in / out / reset"], ["F11", "Full screen"],
+  ["Ctrl+J", "Downloads"], ["Ctrl+ + / − / 0", "Zoom in / out / reset"], ["F11", "Full screen"], ["F9", "Reading mode"], ["Ctrl+P", "Print the page"],
 ];
 
 export function SettingsPanel() {
