@@ -54,12 +54,12 @@ export function Sidebar() {
         ))}
       </nav>
       {open && (
-        <aside className="flex w-[22rem] flex-col border-r border-line bg-surface/80 backdrop-blur" data-testid="sidebar-panel">
+        <aside className="nx-anim-panel flex w-[22rem] flex-col border-r border-line bg-surface/80 backdrop-blur" data-testid="sidebar-panel">
           <div className="flex h-11 items-center justify-between border-b border-line px-4">
             <h2 className="text-sm font-semibold tracking-wide">{tr(SECTIONS.find((s) => s.id === open)?.label ?? "")}</h2>
             <button aria-label={tr("Close panel")} onClick={() => patchUI({ sidebar: null })} className="rounded p-1 text-muted hover:text-fg"><X size={16} /></button>
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto p-3"><SidebarPanel section={open} /></div>
+          <div key={open} className="nx-anim-fade min-h-0 flex-1 overflow-y-auto p-3"><SidebarPanel section={open} /></div>
         </aside>
       )}
     </div>

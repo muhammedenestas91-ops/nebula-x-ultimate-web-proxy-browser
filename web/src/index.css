@@ -175,3 +175,28 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; overs
 .overflow-y-auto:not(.overflow-x-auto), .overflow-auto:not(.overflow-x-auto) { overflow-x: hidden; }
 /* No pull-to-refresh of the whole app (it would reload NEBULA X, not the page) and no sideways bounce. */
 html, body { overflow-x: hidden; overscroll-behavior: none; }
+
+/* ── UI motion ─────────────────────────────────────────────────────────────
+   Transform and opacity only (compositor-friendly), short, and switched off by
+   "Animations: off", Low-power mode and the system's reduced-motion setting. */
+@keyframes nx-pop { from { opacity: 0; transform: translateY(-4px) scale(.96); } }
+@keyframes nx-pop-up { from { opacity: 0; transform: translateY(10px) scale(.97); } }
+@keyframes nx-fade { from { opacity: 0; } }
+@keyframes nx-slide-in { from { opacity: 0; transform: translateX(-12px); } }
+@keyframes nx-slide-left { from { opacity: 0; transform: translateX(18px); } }
+@keyframes nx-slide-down { from { opacity: 0; transform: translateY(-8px); } }
+@keyframes nx-rise { from { opacity: 0; translate: 0 26px; } }
+.nx-anim-pop { animation: nx-pop .16s cubic-bezier(.2,.8,.2,1) both; transform-origin: top left; }
+.nx-anim-dialog { animation: nx-pop-up .22s cubic-bezier(.2,.8,.2,1) both; }
+.nx-anim-fade { animation: nx-fade .18s ease-out both; }
+.nx-anim-panel { animation: nx-slide-in .2s cubic-bezier(.2,.8,.2,1) both; }
+.nx-anim-section { animation: nx-slide-left .22s cubic-bezier(.2,.8,.2,1) both; }
+.nx-anim-drop { animation: nx-slide-down .18s cubic-bezier(.2,.8,.2,1) both; }
+/* Tab overview cards rise in one after another (delay set per card); `translate` composes with their own transform. */
+.nx-anim-card { animation: nx-rise .34s cubic-bezier(.2,.8,.2,1) backwards; animation-delay: var(--d, 0ms); }
+.nx-press { transition: transform .12s ease; }
+.nx-press:active { transform: scale(.94); }
+@media (prefers-reduced-motion: reduce) {
+  .nx-anim-pop, .nx-anim-dialog, .nx-anim-fade, .nx-anim-panel, .nx-anim-section, .nx-anim-drop, .nx-anim-card { animation: none; }
+  .nx-press:active { transform: none; }
+}

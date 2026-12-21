@@ -125,7 +125,7 @@ export function ContextMenu({ x, y, items, onClose }: { x: number; y: number; it
     return () => { window.removeEventListener("pointerdown", down, true); window.removeEventListener("keydown", key); window.removeEventListener("blur", onClose); };
   }, [onClose]);
   return createPortal(
-    <div ref={ref} role="menu" style={{ left: pos.x, top: pos.y }} className="glass neon-border fixed z-[100] min-w-52 rounded-xl p-1 text-sm shadow-2xl">
+    <div ref={ref} role="menu" style={{ left: pos.x, top: pos.y }} className="nx-anim-pop glass neon-border fixed z-[100] min-w-52 rounded-xl p-1 text-sm shadow-2xl">
       {items.map((it, i) => it.separator ? <div key={i} className="my-1 h-px bg-line" /> : (
         <button
           key={i} role="menuitem" type="button" disabled={it.disabled}
@@ -150,8 +150,8 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
     return () => window.removeEventListener("keydown", key);
   }, [onClose]);
   return createPortal(
-    <div className="fixed inset-0 z-[90] grid place-items-center bg-black/60 p-4" onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div role="dialog" aria-modal="true" aria-label={title} className={cx("glass neon-border w-full rounded-2xl p-5 shadow-2xl", wide ? "max-w-2xl" : "max-w-md")}>
+    <div className="nx-anim-fade fixed inset-0 z-[90] grid place-items-center bg-black/60 p-4" onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div role="dialog" aria-modal="true" aria-label={title} className={cx("nx-anim-dialog glass neon-border w-full rounded-2xl p-5 shadow-2xl", wide ? "max-w-2xl" : "max-w-md")}>
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-base font-semibold tracking-wide">{title}</h2>
           <IconButton label={tr("Close")} onClick={onClose}><X size={16} /></IconButton>

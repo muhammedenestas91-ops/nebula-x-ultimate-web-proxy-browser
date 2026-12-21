@@ -36,6 +36,8 @@ test("mobile tab overview: live previews, swipe to close, no sideways scrolling"
   // the page itself is shown, scaled into its card
   const preview = page.locator("[data-preview]");
   await expect(preview).toHaveCount(1);
+  // the page shrinks into its card: measure once the motion has finished
+  await page.waitForFunction(() => document.getAnimations().every((x) => x.playState !== "running"));
   const [card, pv] = [await cards.first().boundingBox(), await preview.first().boundingBox()];
   expect(Math.abs(card!.x - pv!.x)).toBeLessThan(2);
   expect(pv!.width).toBeLessThan(card!.width + 2);

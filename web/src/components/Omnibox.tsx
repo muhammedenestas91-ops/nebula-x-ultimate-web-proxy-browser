@@ -140,7 +140,7 @@ export function Omnibox({ tab, variant = "bar", autoFocusKey, skin }: { tab: Tab
         )}
       </div>
       {rows.length > 0 && (
-        <ul role="listbox" data-testid="omnibox-suggestions" className={cx("glass neon-border absolute left-0 right-0 z-50 mt-1.5 overflow-hidden rounded-xl p-1 shadow-2xl", variant === "mobile" && "bottom-full mb-2 mt-0")}>
+        <ul role="listbox" data-testid="omnibox-suggestions" className={cx("nx-anim-drop glass neon-border absolute left-0 right-0 z-50 mt-1.5 overflow-hidden rounded-xl p-1 shadow-2xl", variant === "mobile" && "bottom-full mb-2 mt-0")}>
           {rows.map((r, i) => (
             <li key={r.key} role="option" aria-selected={i === sel}>
               <button

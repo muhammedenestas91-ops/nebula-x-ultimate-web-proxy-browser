@@ -21,7 +21,7 @@ export function FindBar({ tab }: { tab: Tab }) {
   const close = () => { viewFor(tab.id)?.findClear(); patchUI({ findOpen: false, findResult: null }); };
 
   return (
-    <div data-testid="find-bar" className="glass neon-border absolute right-4 top-2 z-40 flex items-center gap-1 rounded-xl px-2 py-1 shadow-xl">
+    <div data-testid="find-bar" className="nx-anim-drop glass neon-border absolute right-4 top-2 z-40 flex items-center gap-1 rounded-xl px-2 py-1 shadow-xl">
       <input
         ref={input} value={query} placeholder={tr("Find in page")} aria-label={tr("Find in page")}
         onChange={(e) => run(e.target.value, 0)}

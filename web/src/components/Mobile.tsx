@@ -34,7 +34,7 @@ export function MobileBar({ tab }: { tab: Tab }) {
   const [modeMenu, setModeMenu] = useState<{ x: number; y: number } | null>(null);
   const canBack = tab.effectiveMode === "remote" ? !!tab.url : tab.history.index > 0;
   const canFwd = tab.effectiveMode === "remote" ? !!tab.url : tab.history.index < tab.history.entries.length - 1;
-  const btn = "grid h-11 w-11 place-items-center rounded-xl text-fg active:bg-white/10 disabled:opacity-30";
+  const btn = "nx-press grid h-11 w-11 place-items-center rounded-xl text-fg active:bg-white/10 disabled:opacity-30";
   return (
     <div className="safe-bottom relative bg-surface px-2 pt-2 md:hidden" data-testid="mobile-bar">
       <div aria-hidden className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary to-transparent opacity-80" />
@@ -107,7 +107,7 @@ export function MobileTabs() {
               {tabs.map((t, i) => {
                 const { x, y } = grid.pos(i);
                 return (
-                  <SwipeCard key={t.id} id={t.id} width={grid.cw} onClose={() => closeTab(t.id)} style={{ left: x, top: y, width: grid.cw, height: grid.ch }}>
+                  <SwipeCard key={t.id} id={t.id} width={grid.cw} onClose={() => closeTab(t.id)} style={{ left: x, top: y, width: grid.cw, height: grid.ch, ["--d" as string]: `${Math.min(i, 8) * 35}ms`, ...(t.id === activeId ? { animation: "nx-fade .3s ease-out backwards" } : null) }}>
                     <div className={cx("flex h-full flex-col overflow-hidden rounded-2xl border", t.id === activeId ? "border-primary/70 ring-1 ring-primary/40" : "border-line", t.incognito && "border-accent/50")}>
                       <button className="relative block w-full shrink-0 text-left" style={{ height: grid.ph }} onClick={() => { activate(t.id); close(); }} aria-label={tabTitle(t)}>
                         {!hasPreview(t) && (
@@ -127,7 +127,7 @@ export function MobileTabs() {
               })}
               {(() => {
                 const { x, y } = grid.pos(tabs.length);
-                return <button aria-label={tr("New tab")} className="absolute grid place-items-center rounded-2xl border border-dashed border-line bg-bg text-muted" style={{ left: x, top: y, width: grid.cw, height: grid.ch }} onClick={() => { void openTab(); close(); }}><Plus size={26} /></button>;
+                return <button aria-label={tr("New tab")} style={{ left: x, top: y, width: grid.cw, height: grid.ch, ["--d" as string]: `${Math.min(tabs.length, 8) * 35}ms` }} className="nx-anim-card absolute grid place-items-center rounded-2xl border border-dashed border-line bg-bg text-muted" onClick={() => { void openTab(); close(); }}><Plus size={26} /></button>;
               })()}
             </div>
           </div>
@@ -174,7 +174,7 @@ function SwipeCard({ id, width, onClose, style, children }: { id: string; width:
   return (
     <div
       ref={ref}
-      className="absolute touch-pan-y select-none"
+      className="nx-anim-card absolute touch-pan-y select-none"
       style={style}
       data-testid="tab-card"
       onPointerDown={(e) => { if (e.button === 0) { st.current = { x: e.clientX, y: e.clientY, dx: 0, drag: false, pid: e.pointerId }; moved.current = false; } }}
@@ -275,7 +275,7 @@ export function MobileSheet() {
                 <button aria-label={tr("Close")} onClick={close} className="ml-auto grid h-9 w-9 place-items-center rounded-full bg-white/[0.06] text-muted active:bg-white/15"><X size={17} /></button>
               </div>
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
+            <div key={section} className={cx("min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4", home ? "nx-anim-fade" : "nx-anim-section")}>
               {home ? (
                 <div className="space-y-4">
                   <PageActions />
