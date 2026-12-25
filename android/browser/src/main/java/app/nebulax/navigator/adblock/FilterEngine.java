@@ -197,11 +197,15 @@ public final class FilterEngine {
         private final ArrayList<String> pending = new ArrayList<>();
         private String packed = "";
         private int[] offs = new int[1];
+        /** Lookups run on many WebView threads at once: the set is sorted once, before any of them sees it. */
+        private volatile boolean sealed = true;
 
-        void add(String h) { pending.add(h); }
+        void add(String h) { pending.add(h); sealed = false; }
         int size() { seal(); return offs.length - 1; }
 
-        void seal() {
+        synchronized void seal() {
+            if (sealed) return;
+            sealed = true;
             if (pending.isEmpty()) return;
             ArrayList<String> all = new ArrayList<>(pending);
             for (int i = 0; i + 1 < offs.length; i++) all.add(packed.substring(offs[i], offs[i + 1]));
@@ -218,7 +222,7 @@ public final class FilterEngine {
         }
 
         boolean has(String host) {
-            seal();
+            if (!sealed) seal();
             int lo = 0, hi = offs.length - 2;
             while (lo <= hi) {
                 int mid = (lo + hi) >>> 1;
@@ -261,7 +265,16 @@ public final class FilterEngine {
     private final LinkedHashSet<String> genericHide = new LinkedHashSet<>(), genericHideExcept = new LinkedHashSet<>();
     private final Map<String, LinkedHashSet<String>> siteHide = new HashMap<>(), siteHideExcept = new HashMap<>();
     public int cosmeticRules = 0;
-    private String genericCssCache = null;
+    private volatile String genericCssCache = null;
+
+    /**
+     * Finishes building: sorts the host sets and prepares the generic stylesheet. Call it before the engine is used
+     * from more than one thread (the WebView checks requests on several threads at once).
+     */
+    public synchronized void seal() {
+        dnsHosts.seal(); dnsExcept.seal(); pureHosts.seal(); pureExcept.seal();
+        genericCss();
+    }
 
     /** A DNS-style list (AdGuard DNS filter): only plain ||host^ rules and their @@ exceptions are used. */
     public void addHosts(String text) {
@@ -509,7 +522,8 @@ public final class FilterEngine {
 
     /** Every generic hiding rule as a stylesheet (one rule per selector). */
     public String genericCss() {
-        if (genericCssCache != null) return genericCssCache;
+        String cached = genericCssCache;
+        if (cached != null) return cached;
         StringBuilder sb = new StringBuilder();
         for (String s : genericHide) if (!genericHideExcept.contains(s)) { if (sb.length() > 0) sb.append('\n'); sb.append(s).append("{display:none!important}"); }
         genericCssCache = sb.toString();

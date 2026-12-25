@@ -143,6 +143,7 @@ final class Adblock {
                     errors.add(name + ": " + ex.getMessage());
                 }
             }
+            if (ok > 0) e.seal();
             synchronized (this) {
                 if (ok > 0) {
                     engine = e;
@@ -191,7 +192,7 @@ final class Adblock {
             n++;
         }
         FilterEngine c = null;
-        if (n > 0) { c = new FilterEngine(psl); c.add(lines.toString()); }
+        if (n > 0) { c = new FilterEngine(psl); c.add(lines.toString()); c.seal(); }
         enabled = on;
         allow = a;
         custom = c;

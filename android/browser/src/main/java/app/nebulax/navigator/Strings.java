@@ -47,6 +47,12 @@ final class Strings {
             { "Could not connect to the site.", "Siteye bağlanılamadı." },
             { "Try again", "Yeniden dene" },
             { "Printing is not available", "Yazdırma kullanılamıyor" },
+            { "Close", "Kapat" },
+            { "Copy", "Kopyala" },
+            { "The page engine keeps stopping", "Sayfa motoru sürekli duruyor" },
+            { "Android System WebView ({v}) stopped working several times. Update \"Android System WebView\" and \"Google Chrome\" from Google Play, then open NEBULA X again.", "Android System WebView ({v}) birkaç kez çalışmayı durdurdu. Google Play'den \"Android System WebView\" ve \"Google Chrome\" uygulamalarını güncelleyin, sonra NEBULA X'i yeniden açın." },
+            { "NEBULA X closed unexpectedly last time", "NEBULA X geçen sefer beklenmedik şekilde kapandı" },
+            { "Copy the details below and send them to the developer so the problem can be fixed.", "Sorunun düzeltilebilmesi için aşağıdaki ayrıntıları kopyalayıp geliştiriciye gönderin." },
         };
         for (String[] p : t) TR.put(p[0], p[1]);
     }

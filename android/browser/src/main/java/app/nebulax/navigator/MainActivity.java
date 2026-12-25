@@ -202,8 +202,41 @@ public class MainActivity extends Activity {
     private String siteOf(String host) { String d = psl.getDomain(host); return d != null ? d : host; }
 
     // ------------------------------------------------------------------ start
+    /** An unexpected error is written down (on this device only) and shown at the next start, so it can be reported. */
+    private void installCrashReport() {
+        final Thread.UncaughtExceptionHandler previous = Thread.getDefaultUncaughtExceptionHandler();
+        final java.io.File file = new java.io.File(getFilesDir(), "last-crash.txt");
+        Thread.setDefaultUncaughtExceptionHandler((thread, e) -> {
+            try (java.io.PrintWriter w = new java.io.PrintWriter(new java.io.FileWriter(file))) {
+                String ver = "?";
+                try { ver = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception ignored) { /* keep */ }
+                PackageInfo wv = WebViewCompat.getCurrentWebViewPackage(this);
+                w.println("NEBULA X " + ver + " | Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ") | " + Build.MANUFACTURER + " " + Build.MODEL
+                    + " | WebView " + (wv != null ? wv.versionName : "?") + " | thread " + thread.getName());
+                e.printStackTrace(w);
+            } catch (Throwable ignored) { /* nothing more can be done */ }
+            if (previous != null) previous.uncaughtException(thread, e);
+        });
+        if (!file.exists()) return;
+        String report;
+        try { report = new String(java.nio.file.Files.readAllBytes(file.toPath()), java.nio.charset.StandardCharsets.UTF_8); }
+        catch (IOException e) { report = ""; }
+        //noinspection ResultOfMethodCallIgnored
+        file.delete();
+        if (report.length() > 6000) report = report.substring(0, 6000);
+        final String text = report;
+        main.post(() -> new AlertDialog.Builder(this)
+            .setTitle(Strings.t("NEBULA X closed unexpectedly last time"))
+            .setMessage(Strings.t("Copy the details below and send them to the developer so the problem can be fixed.") + "\n\n" + text)
+            .setPositiveButton(Strings.t("Copy"), (d, w) -> copy(text))
+            .setNegativeButton(Strings.t("Close"), null)
+            .show());
+    }
+
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
+        Strings.lang = getSharedPreferences("nebula", MODE_PRIVATE).getString("language", "tr");
+        installCrashReport();
         sp = getSharedPreferences("nebula", MODE_PRIVATE);
         httpsUpgrade = sp.getBoolean("httpsUpgrade", true);
         block3p = sp.getBoolean("block3pCookies", true);
@@ -312,7 +345,10 @@ public class MainActivity extends Activity {
         v.setWebViewClient(new WebViewClient() {
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
                 Uri u = req.getUrl();
-                if (UiServer.HOST.equals(u.getHost())) return uiServer.serve(u);
+                if (UiServer.HOST.equals(u.getHost())) {
+                    try { return uiServer.serve(u); }
+                    catch (Throwable e) { Log.w(TAG, "interface file failed", e); return null; }
+                }
                 String sc = u.getScheme();
                 if ("data".equals(sc) || "blob".equals(sc)) return null;
                 return new WebResourceResponse("text/plain", "utf-8", 403, "Forbidden", new HashMap<>(), new ByteArrayInputStream(new byte[0]));
@@ -331,8 +367,18 @@ public class MainActivity extends Activity {
                 pendingUrls.clear();
             }
             @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
-                Log.w(TAG, "interface renderer gone");
-                main.post(() -> { if (ui == view) { ui = null; view.destroy(); createUi(); } });
+                Log.w(TAG, "interface renderer gone, crashed=" + detail.didCrash());
+                main.post(() -> {
+                    if (ui != view) return;
+                    ui = null;
+                    stage.removeView(view);
+                    view.destroy();
+                    long now = SystemClock.elapsedRealtime();
+                    uiCrashes.add(now);
+                    while (!uiCrashes.isEmpty() && now - uiCrashes.get(0) > 120_000) uiCrashes.remove(0);
+                    if (uiCrashes.size() >= 3) { showEngineError(); return; }
+                    createUi();
+                });
                 return true;
             }
         });
@@ -343,6 +389,21 @@ public class MainActivity extends Activity {
         stage.setUi(v);
         uiReady = false;
         v.loadUrl(UiServer.INDEX);
+    }
+
+    private final List<Long> uiCrashes = new ArrayList<>();
+
+    /** The page engine keeps crashing: say so plainly (with what to do) instead of restarting it in a loop. */
+    private void showEngineError() {
+        PackageInfo wv = WebViewCompat.getCurrentWebViewPackage(this);
+        String ver = wv != null ? wv.versionName : "?";
+        new AlertDialog.Builder(this)
+            .setTitle(Strings.t("The page engine keeps stopping"))
+            .setMessage(Strings.t("Android System WebView ({v}) stopped working several times. Update \"Android System WebView\" and \"Google Chrome\" from Google Play, then open NEBULA X again.", "v", ver))
+            .setPositiveButton(Strings.t("Try again"), (d, w) -> { uiCrashes.clear(); createUi(); })
+            .setNegativeButton(Strings.t("Close"), (d, w) -> finish())
+            .setCancelable(false)
+            .show();
     }
 
     private void postToUi(JSONObject m) {
@@ -824,6 +885,12 @@ public class MainActivity extends Activity {
         PageClient(Tab t) { this.t = t; }
 
         @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
+            // Runs on WebView's network threads: an error here would close the whole app, so it lets the request through.
+            try { return intercept(req); }
+            catch (Throwable e) { Log.w(TAG, "request check failed", e); return null; }
+        }
+
+        private WebResourceResponse intercept(WebResourceRequest req) {
             Uri u = req.getUrl();
             String scheme = u.getScheme();
             if (scheme == null || !(scheme.equals("http") || scheme.equals("https"))) return null;
@@ -1176,6 +1243,11 @@ public class MainActivity extends Activity {
 
         /** Start-up state for the page script, and the element-hiding stylesheet for the top document. */
         @JavascriptInterface public String init(String href, boolean top) {
+            try { return initState(href, top); }
+            catch (Throwable e) { Log.w(TAG, "page init failed", e); return "{}"; }
+        }
+
+        private String initState(String href, boolean top) {
             JSONObject o = obj("dark", t.dark, "lang", Strings.lang, "gpc", gpc, "muted", t.muted && !nativeMute);
             if (top && href != null && (href.startsWith("https:") || href.startsWith("http:"))) {
                 String h = hostOf(href);
@@ -1186,19 +1258,23 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface public void post(String json) {
             JSONObject m;
-            try { m = new JSONObject(json); } catch (JSONException e) { return; }
-            main.post(() -> onPageMessage(t, m));
+            try { m = new JSONObject(json); } catch (Throwable e) { return; }
+            main.post(() -> { try { onPageMessage(t, m); } catch (Throwable e) { Log.w(TAG, "page message failed", e); } });
         }
 
         @JavascriptInterface public void blob(String id, String dataUrl) {
-            main.post(() -> {
+            main.post(() -> { try { saveBlob(id, dataUrl); } catch (Throwable e) { Log.w(TAG, "blob download failed", e); } });
+        }
+
+        private void saveBlob(String id, String dataUrl) {
+            {
                 Object[] p = pendingBlobs.remove(id);
                 if (p == null || p[0] != t) return;
                 Object[] d = dataUrl == null || dataUrl.isEmpty() ? null : Downloads.decodeData(dataUrl);
                 if (d == null) { downloads.failed((String) p[2], (String) p[1], t.incognito); return; }
                 String mime = p[3] != null && !((String) p[3]).isEmpty() ? (String) p[3] : (String) d[1];
                 downloads.saveBytes((String) p[2], (String) p[1], mime, (byte[]) d[0], t.incognito);
-            });
+            }
         }
     }
 
