@@ -3,13 +3,16 @@ import { BookOpen, MoonStar, ShieldCheck, ShieldOff } from "lucide-react";
 import { darkFor, pageToolsAvailable, toggleDarkSite, toggleReader } from "../lib/pagetools.ts";
 import { countFor, hostOfUrl, isAllowed, useAdblockInfo } from "../lib/adblock.ts";
 import { AnimatePresence, motion, useDragControls } from "motion/react";
+import { Lock, LockOpen } from "lucide-react";
 import { ArrowLeft, ArrowRight, Copy, EyeOff, Menu, Plus, RotateCw, Search, Share2, Star, X } from "lucide-react";
 import { activate, closeTab, goBack, goForward, openTab, reload, stop, toggleBookmark } from "../lib/actions.ts";
 import { patchUI, toast, useStore, type Tab } from "../lib/store.ts";
 import { Omnibox } from "./Omnibox.tsx";
 import { SECTIONS, SidebarPanel } from "./Sidebar.tsx";
 import { MODE_COLOR } from "./TabStrip.tsx";
-import { modeMenuItems } from "./Toolbar.tsx";
+import { modeMenuItems, navAvailability } from "./Toolbar.tsx";
+import { IS_NATIVE } from "../lib/native.ts";
+import { NativeThumb } from "./views/NativeView.tsx";
 import { ContextMenu, Favicon, cx } from "./ui/primitives.tsx";
 import { Logo } from "./ui/Logo.tsx";
 import { tabTitle, tr } from "../lib/i18n.ts";
@@ -35,22 +38,32 @@ export function MobileBar({ tab }: { tab: Tab }) {
   const focusKey = useStore((s) => s.ui.omniboxFocus);
   const bookmarked = useStore((s) => !!tab.url && s.bookmarks.some((b) => b.url === tab.url));
   const [modeMenu, setModeMenu] = useState<{ x: number; y: number } | null>(null);
-  const canBack = tab.effectiveMode === "remote" ? !!tab.url : tab.history.index > 0;
-  const canFwd = tab.effectiveMode === "remote" ? !!tab.url : tab.history.index < tab.history.entries.length - 1;
+  const { canBack, canFwd } = navAvailability(tab);
   const btn = "nx-press grid h-11 w-11 place-items-center rounded-xl text-fg active:bg-white/10 disabled:opacity-30";
   return (
     <div className="safe-bottom relative bg-surface px-2 pt-2 md:hidden" data-testid="mobile-bar">
       <div aria-hidden className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary to-transparent opacity-80" />
       {tab.status.loading && <div aria-hidden className="loading-bar absolute inset-x-0 top-0 h-0.5" />}
       <div className="flex items-center gap-1.5">
+        {IS_NATIVE ? (
+          <button aria-label={tr("Privacy center")} data-testid="mobile-shield" onClick={() => patchUI({ sidebar: "privacy" })}
+            className="relative grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-line bg-surface-2/80 active:bg-white/10">
+            {tab.incognito ? <EyeOff size={16} className="text-accent" /> : tab.url && !tab.url.startsWith("https:") ? <LockOpen size={15} className="text-amber-300" /> : <Lock size={15} className={tab.url ? "text-emerald-300" : "text-muted"} />}
+            {tab.url && (tab.blocked ?? 0) > 0 && (
+              <span data-testid="mobile-blocked" aria-label={tr("{n} ads and trackers blocked", { n: tab.blocked ?? 0 })}
+                className="absolute -right-1.5 -top-1.5 min-w-[18px] rounded-full bg-primary px-1 text-center text-[9px] font-bold leading-[18px] text-white tabular-nums shadow">{(tab.blocked ?? 0) > 99 ? "99+" : tab.blocked}</span>
+            )}
+          </button>
+        ) : (
         <button
-          aria-label={tr("Proxy mode")} className="flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-line bg-surface-2/80 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-muted active:bg-white/10"
-          onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setModeMenu({ x: r.left, y: r.top - 330 }); }}
-        >
-          {tab.incognito
-            ? <EyeOff size={16} className="text-accent" />
-            : <><span className="h-2 w-2 rounded-full" style={{ background: tab.effectiveMode ? MODE_COLOR[tab.effectiveMode] : "var(--nx-muted)", boxShadow: `0 0 8px ${tab.effectiveMode ? MODE_COLOR[tab.effectiveMode] : "transparent"}` }} />{tr(MODE_SHORT[tab.effectiveMode ?? tab.mode] ?? "Auto")}</>}
-        </button>
+            aria-label={tr("Proxy mode")} className="flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-line bg-surface-2/80 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-muted active:bg-white/10"
+            onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setModeMenu({ x: r.left, y: r.top - 330 }); }}
+          >
+            {tab.incognito
+              ? <EyeOff size={16} className="text-accent" />
+              : <><span className="h-2 w-2 rounded-full" style={{ background: tab.effectiveMode ? MODE_COLOR[tab.effectiveMode] : "var(--nx-muted)", boxShadow: `0 0 8px ${tab.effectiveMode ? MODE_COLOR[tab.effectiveMode] : "transparent"}` }} />{tr(MODE_SHORT[tab.effectiveMode ?? tab.mode] ?? "Auto")}</>}
+          </button>
+        )}
         <div className="min-w-0 flex-1"><Omnibox tab={tab} variant="mobile" autoFocusKey={focusKey} /></div>
         {tab.status.loading
           ? <button aria-label={tr("Stop")} className={btn} onClick={() => stop(tab.id)}><X size={18} /></button>
@@ -95,7 +108,7 @@ export function MobileTabs() {
     <AnimatePresence>
       {open && (
         <motion.div
-          className="fixed inset-0 z-50 flex flex-col md:hidden" data-testid="mobile-tab-grid"
+          className={cx("fixed inset-0 z-50 flex flex-col md:hidden", IS_NATIVE && "bg-bg")} data-testid="mobile-tab-grid"
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}
         >
           <div className="flex shrink-0 items-center justify-between bg-bg px-3" style={{ height: TAB_GRID.header }}>
@@ -113,6 +126,7 @@ export function MobileTabs() {
                   <SwipeCard key={t.id} id={t.id} width={grid.cw} onClose={() => closeTab(t.id)} style={{ left: x, top: y, width: grid.cw, height: grid.ch, ["--d" as string]: `${Math.min(i, 8) * 35}ms`, ...(t.id === activeId ? { animation: "nx-fade .3s ease-out backwards" } : null) }}>
                     <div className={cx("flex h-full flex-col overflow-hidden rounded-2xl border", t.id === activeId ? "border-primary/70 ring-1 ring-primary/40" : "border-line", t.incognito && "border-accent/50")}>
                       <button className="relative block w-full shrink-0 text-left" style={{ height: grid.ph }} onClick={() => { activate(t.id); close(); }} aria-label={tabTitle(t)}>
+                        {IS_NATIVE && hasPreview(t) && <NativeThumb tab={t} />}
                         {!hasPreview(t) && (
                           <span className="grid h-full w-full place-items-center bg-surface">
                             {t.incognito ? <EyeOff size={30} className="text-accent" /> : <Favicon src={t.favicon ?? t.url} size={34} incognito={t.incognito} />}

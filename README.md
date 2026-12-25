@@ -22,6 +22,12 @@ with bottom bar, tab overview and menu sheet; Turkish and English UI; themes; to
 
 What changed in each release: [CHANGELOG.md](CHANGELOG.md).
 
+**Native browsers (2.1):** besides the proxy website (which stays as it is), NEBULA X is also a real browser for
+**Windows (.exe)** and **Android (APK)** with the same interface and themes. These open pages **directly, without
+the proxy**, in the system's browser engine, and add a Brave-style shield: ad and tracker blocking, HTTPS-first,
+third-party cookie blocking, Global Privacy Control, a pop-up blocker, incognito profiles. See
+[Native browsers](#native-browsers-windows-and-android).
+
 > The engine selector (Chromium / Firefox / WebKit / Automatic) applies **only in Remote Browser mode**. Fast and Compatibility modes always run in your own browser's engine; NEBULA X cannot change that.
 
 ---
@@ -181,6 +187,46 @@ filter and plain `||host^` rules (like DNS-level blocking; the global switch app
 Remote Browser mode is not filtered. The filter lists are AdGuard's work, under their own licence (GPL-3.0); they are downloaded at
 run time and are not part of this repository.
 
+## Native browsers (Windows and Android)
+
+The same interface (`web/`, built with `vite build --mode native`) drives a real browser engine instead of the
+proxy. The interface reports where the page area is; the app puts the active tab's own page view exactly there and
+keeps it in step (tabs, address bar, back/forward, find, zoom, downloads, permissions, menus). Pages never pass
+through a server. The interface and pages are separate views: pages cannot send commands to the app.
+
+| | Windows (`desktop/`) | Android (`android/browser/`) |
+|---|---|---|
+| Engine | Chromium (Electron 45), one `WebContentsView` per tab, sandbox + site isolation | Android System WebView (updated by Google Play), one `WebView` per tab |
+| Ad / tracker blocker | AdGuard Base + Turkish + DNS filter lists, refreshed daily: network requests and element hiding (user stylesheet) | the same lists and rules; the filter engine is a Java port checked against the TypeScript one (`npm run test:android-engine`: 0 differences on 174 730 requests) |
+| HTTPS-first | yes, falls back to HTTP once with a notice | yes, the same |
+| Third-party cookies | blocked (switchable) | blocked (switchable) |
+| Global Privacy Control | `Sec-GPC: 1` header + `navigator.globalPrivacyControl` | `navigator.globalPrivacyControl`; the header where the WebView supports custom headers (otherwise only on the page's own load) |
+| Pop-ups | only after a click; others blocked with a notice | the same |
+| Incognito | separate in-memory profile, wiped when the last incognito tab closes | separate WebView profile, deleted when the last incognito tab closes (needs WebView with multi-profile support) |
+| Also | downloads with progress, per-site permissions, context menu, print, reading mode, dark colours, element picker, find, zoom, default-browser setting, performance monitor | long-press menu (links, images), downloads to *Download*, file uploads, full-screen video, camera / microphone / location after asking, Share → NEBULA X, default-browser role, hardware keyboard shortcuts |
+
+Build:
+
+```bash
+# Windows installer (built on Linux too; needs makensis): desktop/release/NEBULA-X-Setup-2.1.0.exe
+cd desktop && npm ci && cd .. && npm run desktop:win
+# Android (JDK 17, Android SDK platform 35 + build-tools 34): interface + page script into the APK's assets, then Gradle
+npm run android:assets
+cd android && gradle :browser:assembleRelease   # → browser/build/outputs/apk/release/
+```
+
+Sign the APK with your own key (the `NEBULA_KEYSTORE…` variables below, or `apksigner`); never commit the key.
+
+Tests: `xvfb-run -a npm run test:desktop` (the desktop app against a local fixture site: blocking, element hiding,
+pop-ups, permissions, downloads, HTTPS fallback, incognito), `npx playwright test -c playwright.android.config.ts`
+(the Android interface against a stand-in for the app's bridge, and the page script in real pages), and
+`npm run test:android-engine` (Java filter engine = TypeScript filter engine on the real lists).
+
+Limits: the Windows build was produced and checked on Linux (icon, version info, installer), not run on Windows;
+the installer is not code-signed, so SmartScreen warns before the first start. The Android app was built and its
+parts tested on a computer, not run on a phone in this environment. Some sign-in pages (e.g. Google) can refuse
+embedded browser engines; NEBULA X does not disguise itself to get around that.
+
 ## Technical limitations (honest list)
 
 1. **Fast mode does not rewrite JavaScript source.** It intercepts fetch, XHR, WebSocket and DOM URL properties at runtime, but code that builds URLs in unusual ways, or scripts that check `location.origin`, can break. Automatic mode detects this with **measured signals** (errors, empty framework pages) and switches to Compat or Remote.
@@ -207,9 +253,9 @@ tests/             unit, integration, e2e (Playwright), perf (bench.ts), fixture
 deploy/nginx.conf  TLS + WebSocket reverse proxy
 ```
 
-## Android app (APK)
+## Android app (APK) for the proxy website
 
-`android/` is a small native shell (no third-party libraries) that opens the NEBULA X web app full-screen in
+`android/app/` is a small native shell (no third-party libraries) that opens the NEBULA X web app full-screen in
 Android's WebView. It adds what a WebView lacks: downloads into the Downloads folder, file uploads,
 full-screen video, the back button (goes back in the tab, closes the tab grid / menu), **Share → NEBULA X**
 for links from other apps (opens `/?open=<link>`), and an offline screen. HTTPS only; TLS errors are never
@@ -222,7 +268,7 @@ cd android
 echo "sdk.dir=$ANDROID_HOME" > local.properties
 # Your own signing key — never commit it:
 export NEBULA_KEYSTORE=/path/to/key.jks NEBULA_KEYSTORE_PASSWORD=… NEBULA_KEY_ALIAS=… NEBULA_KEY_PASSWORD=…
-gradle assembleRelease -Pnebula.url=https://your-nebula-host/
+gradle :app:assembleRelease -Pnebula.url=https://your-nebula-host/
 # → app/build/outputs/apk/release/app-release.apk
 ```
 

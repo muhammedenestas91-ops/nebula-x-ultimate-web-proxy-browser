@@ -2,6 +2,26 @@
 
 All numbers below were measured for this release; how is noted next to each.
 
+## 2.1.0 — 2026-12-25
+
+### New: NEBULA X as a real browser for Windows and Android
+- **Windows (.exe installer)** and **Android (APK, "NEBULA X Tarayıcı")** browsers with the same interface and themes as
+  the website. Pages open **directly, without the proxy**, in Chromium (Windows) or Android System WebView. The proxy
+  website is unchanged.
+- **Shield** like Brave's: AdGuard ad and tracker blocking (network + element hiding), HTTPS-first with HTTP fallback,
+  third-party cookies blocked, Global Privacy Control, pop-up blocker, clear-on-exit, separate incognito profiles.
+- Browser basics: tabs, downloads with progress, per-site permissions (camera, microphone, location, protected content),
+  context / long-press menus, find, zoom, print, reading mode, dark colours, element picker, default-browser setting,
+  links from other apps, full-screen video, file uploads, performance monitor.
+- Android: the filter engine is a Java port of the website's TypeScript engine; on the real lists both give the same
+  answer for all 174 730 sampled requests, hosts, page exceptions and element-hiding styles (8–11 µs per check on a JVM).
+- Phone layout: the shield shows how many ads and trackers were blocked on the page.
+
+### Tests
+- Desktop app: 8 Playwright tests against a local fixture site (dev and packaged builds).
+- Android: 6 Playwright tests (interface ↔ app bridge protocol, page script) and the engine comparison.
+- Website: unit 65/65, end-to-end 37/37 unchanged.
+
 ## 2.0.0 — 2026-12-21
 
 ### New

@@ -228,3 +228,10 @@ html, body { overflow-x: hidden; overscroll-behavior: none; }
   .nx-anim-pop, .nx-anim-dialog, .nx-anim-fade, .nx-anim-panel, .nx-anim-section, .nx-anim-drop, .nx-anim-card { animation: none; }
   .nx-press:active { transform: none; }
 }
+
+/* ---------- native apps: the real page is drawn by the app under the interface, where the page area is ---------- */
+html.nx-native, html.nx-native body, html.nx-native #root { background: transparent; }
+.nx-native-bg { position: fixed; inset: 0; z-index: -1; pointer-events: none; background: var(--nx-bg); clip-path: var(--nx-hole-clip, none); }
+/* Desktop app: the tab strip doubles as the window's title bar (drag the window by its empty parts). */
+html.nx-electron [role=tablist] { -webkit-app-region: drag; padding-right: var(--nx-wco-right, 0px); }
+html.nx-electron [role=tablist] :is(button, a, input, [role=tab], [draggable=true]) { -webkit-app-region: no-drag; }

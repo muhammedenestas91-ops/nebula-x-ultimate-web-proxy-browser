@@ -1,0 +1,53 @@
+{
+  "name": "nebula-x-browser",
+  "productName": "NEBULA X",
+  "version": "2.1.0",
+  "description": "NEBULA X browser: built-in ad and tracker blocker, privacy protections, the NEBULA X interface",
+  "author": "NEBULA X",
+  "license": "MIT",
+  "private": true,
+  "main": "app/main.js",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node build.mjs && electron .",
+    "dist:win": "node build.mjs && electron-builder --win dir --x64 && node installer/make-installer.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "dist:linux": "node build.mjs && electron-builder --linux dir --x64"
+  },
+  "build": {
+    "appId": "app.nebulax.desktop",
+    "productName": "NEBULA X",
+    "copyright": "NEBULA X",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "app/**/*",
+      "package.json"
+    ],
+    "asar": true,
+    "win": {
+      "icon": "build/icon.ico",
+      "signExecutable": false,
+      "artifactName": "NEBULA-X-${version}-portable.exe"
+    },
+    "portable": {
+      "artifactName": "NEBULA-X-${version}-portable.exe"
+    },
+    "linux": {
+      "target": [
+        "dir"
+      ],
+      "icon": "build/icon.png",
+      "category": "Network"
+    }
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2",
+    "resedit": "2.0.3",
+    "typescript": "5.9.3"
+  }
+}

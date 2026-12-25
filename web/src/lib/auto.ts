@@ -1,6 +1,7 @@
 import { getState, setState, type EffectiveMode, type HostProfile, type ModeStats } from "./store.ts";
 import { hostOf } from "./omnibox.ts";
 import { tr } from "./i18n.ts";
+import { IS_NATIVE } from "./native.ts";
 
 /** Is the Compatibility engine usable in this browser at all? */
 export const compatSupported = () => typeof navigator !== "undefined" && "serviceWorker" in navigator && window.isSecureContext;
@@ -39,6 +40,7 @@ export function decideAuto(url: string, incognito: boolean): { mode: EffectiveMo
 }
 
 export function resolveMode(mode: "auto" | EffectiveMode, url: string, incognito: boolean): { mode: EffectiveMode; reason: string } {
+  if (IS_NATIVE) return { mode: "fast", reason: "" }; // the apps open every page directly, without a proxy
   if (mode === "auto") return decideAuto(url, incognito);
   if (!modeAvailable(mode, incognito)) {
     const why = mode === "compat" ? (incognito ? tr("Compatibility mode keeps cookies in this browser's storage and is disabled for incognito tabs") : tr("Compatibility mode needs service workers (HTTPS or localhost)")) : tr("Remote browser is not available on this server");
@@ -54,7 +56,7 @@ const bump = (st: ModeStats | undefined, ok: boolean, loadMs: number | null): Mo
 };
 
 export function recordOutcome(url: string, mode: EffectiveMode, ok: boolean, loadMs: number | null, incognito: boolean) {
-  if (incognito || !getState().settings.autoLearning) return;
+  if (IS_NATIVE || incognito || !getState().settings.autoLearning) return;
   const host = hostOf(url);
   if (!host) return;
   setState((s) => {

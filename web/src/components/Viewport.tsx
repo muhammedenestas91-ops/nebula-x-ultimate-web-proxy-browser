@@ -9,6 +9,8 @@ import { FindBar } from "./FindBar.tsx";
 import { useIsMobile } from "./Mobile.tsx";
 import { cx } from "./ui/primitives.tsx";
 import { LoadBoundary } from "./ui/LoadBoundary.tsx";
+import { IS_NATIVE } from "../lib/native.ts";
+import { NativeView } from "./views/NativeView.tsx";
 
 function motionAllowed() {
   return document.documentElement.dataset.fx !== "off" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -30,7 +32,9 @@ export function Viewport() {
   const findOpen = useStore((s) => s.ui.findOpen);
   const tabsOpen = useStore((s) => s.ui.mobileTabsOpen);
   const isMobile = useIsMobile();
-  const overview = tabsOpen && isMobile;
+  // In the apps the pages are native views: the overview shows pictures of them instead (Mobile.tsx).
+  const overview = tabsOpen && isMobile && !IS_NATIVE;
+  const hidePages = IS_NATIVE && tabsOpen && isMobile;
   const active = tabs.find((t) => t.id === activeId) ?? tabs[0];
 
   // Size of the normal viewport, kept while the overview is open (pages keep their layout, only scaled).
@@ -98,7 +102,7 @@ export function Viewport() {
         const visible = t.id === active.id;
         if (!t.url) return visible && !overview ? <div key={t.id} className="nx-anim-fade absolute inset-0 overflow-auto"><NewTab tab={t} /></div> : null;
         if (t.suspended && !visible) return null;
-        const View = t.effectiveMode === "remote" ? LazyRemoteView : t.effectiveMode === "compat" ? CompatView : FastView;
+        const View = IS_NATIVE ? NativeView : t.effectiveMode === "remote" ? LazyRemoteView : t.effectiveMode === "compat" ? CompatView : FastView;
         let style: CSSProperties = { visibility: visible ? "visible" : "hidden", zIndex: visible ? 1 : 0 };
         if (grid && hasPreview(t)) {
           const { x, y } = grid.pos(index);
@@ -117,11 +121,11 @@ export function Viewport() {
         return (
           <div key={`${t.id}:${t.effectiveMode}`} ref={(n) => { if (n) els.current.set(t.id, n); else els.current.delete(t.id); }}
             data-preview={overview ? t.id : undefined} className={cx("absolute inset-0", overview && !visible && "nx-anim-card")} style={style} aria-hidden={overview || !visible}>
-            <LoadBoundary><View tab={t} visible={visible || overview} /></LoadBoundary>
+            <LoadBoundary><View tab={t} visible={(visible || overview) && !hidePages} /></LoadBoundary>
           </div>
         );
       })}
-      {!overview && findOpen && active.url && <div className="pointer-events-none absolute inset-0 z-30"><div className="pointer-events-auto"><FindBar tab={active} /></div></div>}
+      {!overview && !IS_NATIVE && findOpen && active.url && <div className="pointer-events-none absolute inset-0 z-30"><div className="pointer-events-auto"><FindBar tab={active} /></div></div>}
       {!overview && active.status.loading && <div className="loading-bar absolute inset-x-0 top-0 z-20 h-0.5" />}
     </div>
   );

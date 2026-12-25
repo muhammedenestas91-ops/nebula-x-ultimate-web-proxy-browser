@@ -18,6 +18,15 @@ import { darkFor, pageToolsAvailable, pickElement, printPage, toggleDarkSite, to
 import { ContextMenu, IconButton, cx, type MenuItem } from "./ui/primitives.tsx";
 import { MODE_COLOR } from "./TabStrip.tsx";
 import { tr } from "../lib/i18n.ts";
+import { IS_NATIVE, native } from "../lib/native.ts";
+import { Code2 } from "lucide-react";
+
+/** Back / forward availability: the apps' pages report their own history. */
+export function navAvailability(tab: Tab): { canBack: boolean; canFwd: boolean } {
+  if (IS_NATIVE && tab.url) return { canBack: !!tab.canBack || tab.history.index > 0, canFwd: !!tab.canFwd };
+  if (tab.effectiveMode === "remote") return { canBack: !!tab.url, canFwd: !!tab.url };
+  return { canBack: tab.history.index > 0, canFwd: tab.history.index < tab.history.entries.length - 1 };
+}
 
 const MODE_LABEL_EN: Record<string, string> = { auto: "Automatic", fast: "Fast Proxy", compat: "Compatibility", remote: "Remote Browser" };
 /** Mode names in the current language. */
@@ -52,8 +61,7 @@ export function Toolbar({ tab }: { tab: Tab }) {
   const sidebar = useStore((s) => s.ui.sidebar);
   const activeDownloads = useStore((s) => s.downloads.filter((d) => d.state === "active" || d.state === "remote-progress").length);
   const bookmarked = useStore((s) => !!tab.url && s.bookmarks.some((b) => b.url === tab.url));
-  const canBack = tab.effectiveMode === "remote" ? !!tab.url : tab.history.index > 0;
-  const canFwd = tab.effectiveMode === "remote" ? !!tab.url : tab.history.index < tab.history.entries.length - 1;
+  const { canBack, canFwd } = navAvailability(tab);
   const secure = tab.url?.startsWith("https:");
 
   const installable = useInstallable();
@@ -70,9 +78,10 @@ export function Toolbar({ tab }: { tab: Tab }) {
     { label: tab.reader ? tr("Close reading mode") : tr("Reading mode"), icon: <BookOpen size={14} />, hint: "F9", onClick: () => toggleReader(tab), disabled: !pageToolsAvailable(tab) },
     { label: tr("Dark colours on this site"), icon: <MoonStar size={14} />, onClick: () => toggleDarkSite(tab), disabled: !pageToolsAvailable(tab), checked: darkFor(tab.url) },
     { label: tr("Hide an element on this page…"), icon: <MousePointerClick size={14} />, onClick: () => pickElement(tab), disabled: !pageToolsAvailable(tab) },
-    { label: tr("Open on phone (QR)"), icon: <QrCode size={14} />, onClick: () => tab.url && qr.open(tab.url), disabled: !tab.url },
+    ...(IS_NATIVE ? [] : [{ label: tr("Open on phone (QR)"), icon: <QrCode size={14} />, onClick: () => tab.url && qr.open(tab.url), disabled: !tab.url }]),
     { label: tr("Print…"), icon: <Printer size={14} />, hint: "Ctrl+P", onClick: () => printPage(tab), disabled: !pageToolsAvailable(tab) },
     { label: tr("Full screen"), icon: <Maximize size={14} />, hint: "F11", onClick: toggleFullscreen },
+    ...(IS_NATIVE && native.platform === "electron" ? [{ label: tr("Developer tools"), icon: <Code2 size={14} />, hint: "F12", onClick: () => native.send("tab.devtools", { id: tab.id }), disabled: !tab.url }] : []),
     { separator: true, label: "" },
     { label: tr("History"), icon: <History size={14} />, hint: "Ctrl+H", onClick: () => patchUI({ sidebar: "history" }) },
     { label: tr("Downloads"), icon: <Download size={14} />, hint: "Ctrl+J", onClick: () => patchUI({ sidebar: "downloads" }) },
@@ -80,7 +89,7 @@ export function Toolbar({ tab }: { tab: Tab }) {
     { label: tr("Privacy center"), icon: <Shield size={14} />, onClick: () => patchUI({ sidebar: "privacy" }) },
     { label: tr("Performance monitor"), icon: <Gauge size={14} />, onClick: () => patchUI({ sidebar: "performance" }) },
     { label: tr("Settings"), icon: <Settings size={14} />, onClick: () => patchUI({ sidebar: "settings" }) },
-    ...(installable ? [{ separator: true, label: "" }, { label: tr("Install NEBULA X"), icon: <MonitorDown size={14} />, onClick: () => void install.run() }] : []),
+    ...(installable && !IS_NATIVE ? [{ separator: true, label: "" }, { label: tr("Install NEBULA X"), icon: <MonitorDown size={14} />, onClick: () => void install.run() }] : []),
   ];
 
   return (
@@ -104,14 +113,14 @@ export function Toolbar({ tab }: { tab: Tab }) {
         </button>
         <Omnibox tab={tab} autoFocusKey={focusKey} />
         {info && tab.url && <SiteInfo tab={tab} onClose={() => setInfo(false)} />}
-        <button
+        {!IS_NATIVE && <button
           type="button" data-testid="mode-button" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setMenu({ x: r.left, y: r.bottom + 4, kind: "mode" }); }}
           title={`${tr("Proxy mode")}: ${MODE_LABEL[tab.mode]}${tab.effectiveMode ? ` → ${MODE_LABEL[tab.effectiveMode]} (${tab.modeReason})` : ""}`}
           className="flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-line px-2.5 text-xs text-fg hover:bg-white/5"
         >
           <span className="h-2 w-2 rounded-full" style={{ background: tab.effectiveMode ? MODE_COLOR[tab.effectiveMode] : "var(--nx-muted)" }} />
           <span className="hidden sm:inline">{tab.mode === "auto" ? `${tr("Auto")}${tab.effectiveMode ? ` · ${MODE_LABEL[tab.effectiveMode].split(" ")[0]}` : ""}` : MODE_LABEL[tab.mode]}</span>
-        </button>
+        </button>}
       </div>
 
       {tab.zoom !== 1 && <button type="button" onClick={() => setZoom("reset")} className="rounded-md px-1.5 text-xs text-muted hover:text-fg" title={tr("Reset zoom")}>{Math.round(tab.zoom * 100)}%</button>}

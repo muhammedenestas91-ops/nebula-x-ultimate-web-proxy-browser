@@ -1,4 +1,5 @@
 import type { Bootstrap } from "./store.ts";
+import { IS_NATIVE, native, type NativeAppInfo } from "./native.ts";
 
 async function req<T>(path: string, init: RequestInit = {}): Promise<T> {
   const r = await fetch(path, { ...init, credentials: "same-origin", headers: { "x-nebula-client": "1", ...(init.body ? { "content-type": "application/json" } : {}), ...(init.headers ?? {}) } });
@@ -14,7 +15,26 @@ async function parse<T>(r: Response): Promise<T> {
   return r.json() as Promise<T>;
 }
 
-export const api = {
+/** The native apps have no server: the same calls go to the app (the ad blocker and privacy tools run there). */
+const nativeApi = {
+  bootstrap: async (): Promise<Bootstrap> => {
+    const info = await native.call<NativeAppInfo>("app.info");
+    return { version: info.version, authRequired: false, cap: "native", contentOrigin: null, features: { fast: true, compat: false, remote: false }, native: info };
+  },
+  login: async () => ({ ok: true }),
+  lang: (lang: "tr" | "en") => native.call<{ ok: true }>("app.lang", { lang }),
+  incognito: async () => ({ cap: "native-incognito" }),
+  dropContext: () => native.call<{ ok: boolean }>("privacy.dropIncognito"),
+  cookies: (cap: string) => native.call<{ total: number; domains: { domain: string; count: number }[] }>("privacy.cookies", { incognito: cap === "native-incognito" }),
+  clearCookies: (cap: string, domain?: string) => native.call<{ ok: boolean }>("privacy.clearCookies", { incognito: cap === "native-incognito", domain: domain ?? null }),
+  resetSession: () => native.call<{ ok: boolean }>("privacy.clearAll"),
+  adblock: (enabled: boolean, allow: string[], rules: string[]) => native.call<{ ok: true; status: AdblockStatus }>("adblock.set", { enabled, allow, rules }),
+  adblockInfo: () => native.call<{ status: AdblockStatus; stats: { total: number; byHost: Record<string, number> } }>("adblock.info"),
+  adblockResetStats: () => native.call<{ ok: true }>("adblock.resetStats"),
+  metrics: (): Promise<Metrics> => Promise.reject(new Error("not available in the app")),
+};
+
+export const api = IS_NATIVE ? nativeApi : {
   bootstrap: () => {
     // index.html starts this request before the app code has loaded; use that answer the first time only.
     const w = window as Window & { __nxBoot?: Promise<Response> };

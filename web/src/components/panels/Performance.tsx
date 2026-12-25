@@ -5,6 +5,7 @@ import { remoteClient } from "../../lib/remote.ts";
 import { activeTab, useStore } from "../../lib/store.ts";
 import { formatBytes, formatMs } from "../ui/primitives.tsx";
 import { tr } from "../../lib/i18n.ts";
+import { IS_NATIVE, native, type NativeMetrics } from "../../lib/native.ts";
 
 const MODE_EN: Record<string, string> = { fast: "Fast Proxy", compat: "Compatibility", remote: "Remote Browser" };
 
@@ -29,6 +30,73 @@ function Spark({ values }: { values: number[] }) {
 
 /** Only measured values are shown. "—" means nothing has been measured yet. */
 export function PerformancePanel() {
+  return IS_NATIVE ? <NativePerformancePanel /> : <ProxyPerformancePanel />;
+}
+
+const PROCESS_LABEL: Record<string, string> = { Browser: "App (main)", Tab: "Pages", GPU: "Graphics (GPU)", Utility: "Network & services", Interface: "Interface", Renderer: "Pages", Zygote: "Process starter" };
+
+/** The apps: what the app itself measures (its processes, the open page), refreshed every 2 seconds. */
+function NativePerformancePanel() {
+  const [m, setM] = useState<NativeMetrics | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const series = useRef<{ mem: number[]; cpu: number[] }>({ mem: [], cpu: [] });
+  const tab = useStore((s) => activeTab(s));
+  const tabCount = useStore((s) => s.tabs.length);
+  useEffect(() => {
+    let alive = true;
+    const tick = async () => {
+      try {
+        const r = await native.call<NativeMetrics>("app.metrics");
+        if (!alive) return;
+        setM(r); setErr(null);
+        series.current.mem = [...series.current.mem, r.memoryBytes].slice(-40);
+        series.current.cpu = [...series.current.cpu, r.cpuPercent].slice(-40);
+      } catch (e) { if (alive) setErr(String((e as Error).message)); }
+    };
+    void tick();
+    const id = window.setInterval(tick, 2000);
+    return () => { alive = false; window.clearInterval(id); };
+  }, []);
+  const groups = new Map<string, { cpu: number; mem: number; n: number }>();
+  for (const p of m?.processes ?? []) {
+    const g = groups.get(p.type) ?? { cpu: 0, mem: 0, n: 0 };
+    g.cpu += p.cpuPercent; g.mem += p.memoryBytes; g.n++;
+    groups.set(p.type, g);
+  }
+  return (
+    <div className="space-y-4 text-sm" data-testid="native-performance">
+      {err && <p className="rounded-lg border border-red-500/40 bg-red-500/10 p-2 text-xs">{tr("Metrics unavailable")}: {err}</p>}
+      <section>
+        <h3 className="mb-2 flex items-center gap-2 font-semibold"><Globe size={15} /> {tr("This tab")}</h3>
+        <div className="grid grid-cols-2 gap-2">
+          <Stat label={tr("Load (measured)")} value={formatMs(tab.timing?.measuredLoadMs)} sub={tr("from navigation to load event")} />
+          <Stat label={tr("Blocked on this page")} value={tab.url ? String(tab.blocked ?? 0) : "—"} sub={tr("ads and trackers")} />
+        </div>
+      </section>
+      <section>
+        <h3 className="mb-2 flex items-center gap-2 font-semibold"><Cpu size={15} /> {tr("NEBULA X processes")}</h3>
+        <div className="grid grid-cols-2 gap-2">
+          <Stat label="CPU" value={m ? `${m.cpuPercent.toFixed(1)}%` : "—"} sub={tr("all processes")} />
+          <Stat label={tr("Memory")} value={formatBytes(m?.memoryBytes)} sub={tr("all processes")} />
+          <Stat label={tr("Open tabs")} value={String(tabCount)} sub={m ? tr("{n} loaded, the rest asleep", { n: m.liveTabs }) : undefined} />
+        </div>
+        <div className="mt-2 rounded-xl border border-line p-2"><div className="flex items-center gap-1 text-[11px] text-muted"><MemoryStick size={11} /> {tr("Memory trend")}</div><Spark values={series.current.mem} /></div>
+        <div className="mt-2 rounded-xl border border-line p-2"><div className="text-[11px] text-muted">{tr("CPU trend")}</div><Spark values={series.current.cpu} /></div>
+        {groups.size > 0 && (
+          <table className="mt-2 w-full text-xs">
+            <thead className="text-left text-muted"><tr><th className="font-normal">{tr("Process")}</th><th className="text-right font-normal">CPU</th><th className="text-right font-normal">{tr("Memory")}</th></tr></thead>
+            <tbody>{[...groups].map(([type, g]) => (
+              <tr key={type} className="border-t border-line/50"><td className="py-1">{tr(PROCESS_LABEL[type] ?? type)}{g.n > 1 ? ` ×${g.n}` : ""}</td><td className="text-right tabular-nums">{g.cpu.toFixed(1)}%</td><td className="text-right tabular-nums">{formatBytes(g.mem)}</td></tr>
+            ))}</tbody>
+          </table>
+        )}
+        <p className="mt-2 text-[11px] text-muted">{tr("The memory saver puts background tabs to sleep after inactivity (Settings → Performance).")}</p>
+      </section>
+    </div>
+  );
+}
+
+function ProxyPerformancePanel() {
   const [m, setM] = useState<Metrics | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const series = useRef<{ p95: number[]; rss: number[] }>({ p95: [], rss: [] });

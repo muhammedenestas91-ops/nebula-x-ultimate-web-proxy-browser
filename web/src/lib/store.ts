@@ -47,6 +47,13 @@ export interface Tab {
   suspended: boolean;
   autoEscalated: boolean;
   pendingNav?: boolean;     // first page report after a navigation replaces the entry (redirects)
+  /** Native apps: whether the page's own history can go back / forward. */
+  canBack?: boolean;
+  canFwd?: boolean;
+  /** Native apps: blocked requests on the page that is open. */
+  blocked?: number;
+  /** Native apps: a page the site opened (window.open / target=_blank) that this tab takes over, keeping its opener. */
+  nativeAdopt?: string;
   createdAt: number;
 }
 
@@ -103,6 +110,14 @@ export interface Settings {
   bookmarksBar: boolean;
   /** Release whose "what's new" note the user has already seen or closed. */
   whatsNewSeen: string;
+  /** Native apps: open sites over HTTPS when they offer it (falls back to HTTP once, with a notice). */
+  httpsUpgrade: boolean;
+  /** Native apps: refuse cookies of other sites embedded in a page (third-party cookies). */
+  block3pCookies: boolean;
+  /** Native apps: send the Global Privacy Control signal (Sec-GPC: 1) to sites. */
+  gpc: boolean;
+  /** Native apps: delete cookies, cache and site data when the app closes. */
+  clearOnExit: boolean;
 }
 
 export interface Bootstrap {
@@ -111,6 +126,8 @@ export interface Bootstrap {
   features?: { fast: boolean; compat: boolean; remote: boolean };
   autoHints?: { compat: string[]; remote: string[] };
   egress?: { id: string; label: string; kind: string }[];
+  /** Native apps only: what the app reports about itself. */
+  native?: import("./native.ts").NativeAppInfo;
 }
 
 export interface UIState {
@@ -154,6 +171,7 @@ export const DEFAULT_SETTINGS: Settings = {
   language: "tr", theme: "crimson", style: "elegant", elegantTint: "moon", fx: "high", searchEngine: "google", homepage: "newtab", defaultMode: "auto", defaultEngine: "auto",
   saveHistory: true, restoreTabs: true, lowPower: false, memorySaver: true, suspendAfterMin: 20, askDownloadLocation: false,
   httpsWarning: true, autoLearning: true, showClock: true, adblock: true, adblockAllow: [], adblockRules: [], darkSites: [], siteZoom: {}, bookmarksBar: true, whatsNewSeen: "",
+  httpsUpgrade: true, block3pCookies: true, gpc: true, clearOnExit: false,
 };
 
 export const DEFAULT_TILES: Tile[] = [

@@ -6,6 +6,7 @@ import {
   type Tab, type EffectiveMode, type ProxyMode, type EngineChoice, type HistoryEntry,
 } from "./store.ts";
 import { tr } from "./i18n.ts";
+import { IS_NATIVE } from "./native.ts";
 
 // ---------------- view command bus ----------------
 export interface ViewHandle {
@@ -67,12 +68,12 @@ export async function recoverExpiredContext(tabId: string): Promise<boolean> {
   return true;
 }
 
-export async function openTab(opts: { url?: string | null; incognito?: boolean; background?: boolean; mode?: ProxyMode; engine?: EngineChoice; afterId?: string } = {}) {
+export async function openTab(opts: { url?: string | null; incognito?: boolean; background?: boolean; mode?: ProxyMode; engine?: EngineChoice; afterId?: string; adopt?: string } = {}) {
   if (opts.incognito) {
     try { await ensureIncognitoCap(); } catch { toast(tr("Could not create an incognito context on the server"), "error"); return null; }
   }
   const s = getState();
-  const tab = newTab({ incognito: !!opts.incognito, mode: opts.mode ?? s.settings.defaultMode, engine: opts.engine ?? s.settings.defaultEngine, title: opts.incognito ? "Incognito Tab" : "New Tab" }, s.settings);
+  const tab = newTab({ incognito: !!opts.incognito, mode: opts.mode ?? s.settings.defaultMode, engine: opts.engine ?? s.settings.defaultEngine, title: opts.incognito ? "Incognito Tab" : "New Tab", ...(IS_NATIVE && opts.adopt ? { nativeAdopt: opts.adopt } : {}) }, s.settings);
   setState((st) => {
     const tabs = st.tabs.slice();
     const anchor = tabs.findIndex((t) => t.id === (opts.afterId ?? st.activeId));
@@ -230,6 +231,8 @@ export function navigate(tabId: string, input: string, opts: { mode?: EffectiveM
 function historyStep(tabId: string, delta: number) {
   const t = getState().tabs.find((x) => x.id === tabId);
   if (!t) return;
+  // The apps' pages keep their own history (with the page's own in-page steps): ask the page to step.
+  if (IS_NATIVE && t.url && viewFor(tabId) && (delta < 0 ? t.canBack : t.canFwd)) { (delta < 0 ? viewFor(tabId)?.back : viewFor(tabId)?.forward)?.(); return; }
   if (t.effectiveMode === "remote") { (delta < 0 ? viewFor(tabId)?.back : viewFor(tabId)?.forward)?.(); return; }
   // On the New Tab page after "Home", Back returns to the page that was open, not the one before it.
   const index = !t.url && delta < 0 ? t.history.index : t.history.index + delta;

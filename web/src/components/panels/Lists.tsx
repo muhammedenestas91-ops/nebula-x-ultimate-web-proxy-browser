@@ -3,6 +3,8 @@ import { Check, EyeOff, Pencil, Plus, RotateCw, Search, Trash2, X } from "lucide
 import {
   activate, clearHistory, closeTab, navigate, openTab, removeBookmark, removeHistory, updateBookmark,
 } from "../../lib/actions.ts";
+import { IS_NATIVE, native } from "../../lib/native.ts";
+import { ExternalLink, FolderOpen } from "lucide-react";
 import { cancelDownload, clearFinishedDownloads, removeDownload, retryDownload } from "../../lib/downloads.ts";
 import { displayUrl, hostOf } from "../../lib/omnibox.ts";
 import { getProvider, SEARCH_PROVIDERS } from "../../lib/search.ts";
@@ -252,7 +254,9 @@ function DownloadRow({ d }: { d: DownloadItem }) {
         <span className="truncate text-sm font-medium" title={d.filename}>{d.filename}</span>
         <span className="flex shrink-0 gap-0.5">
           {active && <IconButton label={tr("Cancel download")} onClick={() => cancelDownload(d.id)}><X size={13} /></IconButton>}
-          {(d.state === "failed" || d.state === "canceled") && d.source === "fast" && <IconButton label={tr("Retry download")} onClick={() => retryDownload(d.id)}><RotateCw size={13} /></IconButton>}
+          {(d.state === "failed" || d.state === "canceled") && d.source === "fast" && !!d.url && <IconButton label={tr("Retry download")} onClick={() => retryDownload(d.id)}><RotateCw size={13} /></IconButton>}
+          {IS_NATIVE && d.state === "done" && <IconButton label={tr("Open file")} data-testid="download-open" onClick={() => native.send("download.open", { id: d.id })}><ExternalLink size={13} /></IconButton>}
+          {IS_NATIVE && d.state === "done" && native.platform === "electron" && <IconButton label={tr("Show in folder")} onClick={() => native.send("download.show", { id: d.id })}><FolderOpen size={13} /></IconButton>}
           {!active && <IconButton label={tr("Remove from list")} onClick={() => removeDownload(d.id)}><Trash2 size={13} /></IconButton>}
         </span>
       </div>
@@ -284,9 +288,10 @@ export function DownloadsPanel() {
       {downloads.map((d) => <DownloadRow key={d.id} d={d} />)}
       <div className="mt-3 flex flex-wrap gap-2">
         {downloads.some((d) => d.state !== "active" && d.state !== "remote-progress") && <Button variant="outline" onClick={clearFinishedDownloads}>{tr("Clear finished")}</Button>}
-        <Button variant="ghost" onClick={() => patchSettings({ askDownloadLocation: !ask })}>{ask ? "✓ " : ""}Ask where to save</Button>
+        {!(IS_NATIVE && native.platform === "android") && <Button variant="ghost" onClick={() => patchSettings({ askDownloadLocation: !ask })}>{ask ? "✓ " : ""}{tr("Ask where to save")}</Button>}
+        {IS_NATIVE && <Button variant="ghost" onClick={() => native.send("download.openFolder")}><FolderOpen size={13} /> {tr("Open downloads folder")}</Button>}
       </div>
-      <p className="mt-3 text-xs text-muted">{tr("Files stream from the site through the proxy to your device; the server does not keep a copy (remote-browser downloads are held temporarily until fetched, then deleted).")}</p>
+      {!IS_NATIVE && <p className="mt-3 text-xs text-muted">{tr("Files stream from the site through the proxy to your device; the server does not keep a copy (remote-browser downloads are held temporarily until fetched, then deleted).")}</p>}
     </div>
   );
 }

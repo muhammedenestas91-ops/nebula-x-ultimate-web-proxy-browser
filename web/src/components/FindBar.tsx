@@ -2,10 +2,10 @@ import { useEffect, useRef } from "react";
 import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { viewFor } from "../lib/actions.ts";
 import { patchUI, useStore, type Tab } from "../lib/store.ts";
-import { IconButton } from "./ui/primitives.tsx";
+import { IconButton, cx } from "./ui/primitives.tsx";
 import { tr } from "../lib/i18n.ts";
 
-export function FindBar({ tab }: { tab: Tab }) {
+export function FindBar({ tab, inline }: { tab: Tab; inline?: boolean }) {
   const query = useStore((s) => s.ui.findQuery);
   const result = useStore((s) => s.ui.findResult);
   const input = useRef<HTMLInputElement>(null);
@@ -21,7 +21,7 @@ export function FindBar({ tab }: { tab: Tab }) {
   const close = () => { viewFor(tab.id)?.findClear(); patchUI({ findOpen: false, findResult: null }); };
 
   return (
-    <div data-testid="find-bar" className="nx-anim-drop glass neon-border absolute right-4 top-2 z-40 flex items-center gap-1 rounded-xl px-2 py-1 shadow-xl">
+    <div data-testid="find-bar" className={cx("nx-anim-drop glass neon-border flex items-center gap-1 rounded-xl px-2 py-1 shadow-xl", inline ? "relative" : "absolute right-4 top-2 z-40")}>
       <input
         ref={input} value={query} placeholder={tr("Find in page")} aria-label={tr("Find in page")}
         onChange={(e) => run(e.target.value, 0)}

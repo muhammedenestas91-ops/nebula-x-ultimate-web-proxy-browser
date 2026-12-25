@@ -5,6 +5,7 @@ import { activate, closeOtherTabs, closeTab, closeTabsToRight, createGroup, dupl
 import { GROUP_COLORS, patchUI, useStore, type Tab, type TabGroup } from "../lib/store.ts";
 import { ContextMenu, Favicon, IconButton, Modal, cx, type MenuItem } from "./ui/primitives.tsx";
 import { tabTitle, tr } from "../lib/i18n.ts";
+import { IS_NATIVE } from "../lib/native.ts";
 
 export const MODE_COLOR: Record<string, string> = { fast: "var(--nx-secondary)", compat: "var(--nx-primary)", remote: "var(--nx-accent)" };
 
@@ -19,7 +20,7 @@ function TabItem({ tab, active, onMenu, dragId, setDragId }: { tab: Tab; active:
       onDrop={(e) => { e.preventDefault(); if (dragId) moveTab(dragId, tabs.findIndex((t) => t.id === tab.id)); setDragId(null); }}
       onMouseDown={(e) => { if (e.button === 0) activate(tab.id); if (e.button === 1) { e.preventDefault(); closeTab(tab.id); } }}
       onContextMenu={onMenu}
-      title={`${tabTitle(tab)}${tab.effectiveMode ? ` — ${tr("{mode} mode", { mode: tab.effectiveMode })}` : ""}`}
+      title={`${tabTitle(tab)}${tab.effectiveMode && !IS_NATIVE ? ` — ${tr("{mode} mode", { mode: tab.effectiveMode })}` : ""}`}
       className={cx(
         "group relative flex h-8 shrink-0 cursor-default select-none items-center gap-2 rounded-lg px-2.5 text-xs transition-colors",
         tab.pinned ? "w-10 justify-center px-0" : "w-[180px] min-w-[96px]",
@@ -35,7 +36,7 @@ function TabItem({ tab, active, onMenu, dragId, setDragId }: { tab: Tab; active:
           {tab.muted ? <VolumeX size={12} /> : <Volume2 size={12} />}
         </button>
       )}
-      {tab.effectiveMode && !tab.pinned && <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: MODE_COLOR[tab.effectiveMode] }} aria-label={tr("{mode} mode", { mode: tab.effectiveMode })} />}
+      {tab.effectiveMode && !tab.pinned && !IS_NATIVE && <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: MODE_COLOR[tab.effectiveMode] }} aria-label={tr("{mode} mode", { mode: tab.effectiveMode })} />}
       {!tab.pinned && (
         <button type="button" aria-label={tr("Close tab")} data-testid="tab-close" onMouseDown={(e) => e.stopPropagation()} onClick={() => closeTab(tab.id)}
           className={cx("grid h-5 w-5 shrink-0 place-items-center rounded-md hover:bg-white/15", active ? "opacity-100" : "opacity-0 group-hover:opacity-100")}>

@@ -8,8 +8,9 @@ import { toast, useStore, type Tab } from "../lib/store.ts";
 import { Button, formatMs } from "./ui/primitives.tsx";
 import { MODE_LABEL } from "./Toolbar.tsx";
 import { tr } from "../lib/i18n.ts";
+import { IS_NATIVE } from "../lib/native.ts";
 
-export const PERM_LABEL: Record<string, string> = { geolocation: "Location", camera: "Camera", microphone: "Microphone", "display-capture": "Screen capture", notifications: "Notifications" };
+export const PERM_LABEL: Record<string, string> = { geolocation: "Location", camera: "Camera", microphone: "Microphone", "display-capture": "Screen capture", notifications: "Notifications", "protected-media": "Protected content" };
 
 export function SiteInfo({ tab, onClose }: { tab: Tab; onClose(): void }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -46,18 +47,21 @@ export function SiteInfo({ tab, onClose }: { tab: Tab; onClose(): void }) {
         <span className="truncate">{host}</span>
       </div>
       <p className="mb-3 text-xs text-muted">
-        {secure
+        {IS_NATIVE
+          ? (secure ? tr("The connection to this site is encrypted and its certificate is valid.") : tr("This site uses plain HTTP. The connection is not encrypted — don't enter passwords or payment data."))
+          : secure
           ? tr("The connection between the NEBULA X server and this site is encrypted (TLS, certificate validated by the server).")
           : tr("This site uses plain HTTP. Data between the server and the site is not encrypted — don't enter passwords or payment data.")}
       </p>
       <div className="space-y-1.5 text-xs">
-        <Row label={tr("Proxy mode")} value={`${MODE_LABEL[tab.effectiveMode ?? "auto"]}${tab.mode === "auto" ? ` (${tr("auto")})` : ""}`} />
-        {tab.modeReason && <Row label={tr("Why")} value={tab.modeReason} />}
+        {!IS_NATIVE && <Row label={tr("Proxy mode")} value={`${MODE_LABEL[tab.effectiveMode ?? "auto"]}${tab.mode === "auto" ? ` (${tr("auto")})` : ""}`} />}
+        {!IS_NATIVE && tab.modeReason && <Row label={tr("Why")} value={tab.modeReason} />}
+        {IS_NATIVE && tab.url && <Row label={tr("Blocked on this page")} value={String(tab.blocked ?? 0)} />}
         {tab.effectiveMode === "remote" && <Row label={tr("Remote engine")} value={tab.remoteEngine ?? tab.engine} />}
         {tab.timing?.measuredLoadMs != null && <Row label={tr("Load (measured)")} value={formatMs(tab.timing.measuredLoadMs)} />}
         {tab.timing?.ttfb != null && <Row label="TTFB" value={formatMs(tab.timing.ttfb)} />}
-        <Row label={tr("Egress")} value={egress.length ? egress.map((e) => e.label).join(", ") : "—"} icon={<Server size={12} />} />
-        {tab.incognito && <Row label={tr("Context")} value={tr("Incognito (memory-only cookies)")} icon={<EyeOff size={12} />} />}
+        {!IS_NATIVE && <Row label={tr("Egress")} value={egress.length ? egress.map((e) => e.label).join(", ") : "—"} icon={<Server size={12} />} />}
+        {tab.incognito && <Row label={tr("Context")} value={IS_NATIVE ? tr("Incognito (separate in-memory profile)") : tr("Incognito (memory-only cookies)")} icon={<EyeOff size={12} />} />}
         <Row label={tr("Cookies")} value={cookies == null ? "…" : String(cookies)} icon={<Cookie size={12} />} />
       </div>
       {Object.keys(perms).length > 0 && (

@@ -12,9 +12,12 @@ import { tr } from "../../lib/i18n.ts";
 import { MonitorDown } from "lucide-react";
 import { useInstall } from "../Install.tsx";
 import { useInstallable } from "../../lib/install.ts";
+import { IS_NATIVE, native } from "../../lib/native.ts";
 
 const CATEGORIES = ["General", "Appearance", "Search", "Browser engine", "Proxy", "Privacy", "Security", "Downloads", "Performance", "Advanced", "About"] as const;
 type Cat = (typeof CATEGORIES)[number];
+/** The apps have no proxy and no server: those two categories are left out. */
+const SHOWN: readonly Cat[] = IS_NATIVE ? CATEGORIES.filter((c) => c !== "Browser engine" && c !== "Proxy") : CATEGORIES;
 
 const SHORTCUTS: [string, string][] = [
   ["Ctrl+T", "New tab"], ["Ctrl+Shift+N", "New incognito tab"], ["Ctrl+W", "Close tab"], ["Ctrl+Shift+T", "Reopen closed tab"],
@@ -26,7 +29,7 @@ const SHORTCUTS: [string, string][] = [
 export function SettingsPanel() {
   const [cat, setCat] = useState<Cat>(() => {
     const want = getState().ui.settingsCat;
-    return (CATEGORIES as readonly string[]).includes(want ?? "") ? (want as Cat) : "General";
+    return (SHOWN as readonly string[]).includes(want ?? "") ? (want as Cat) : "General";
   });
   useEffect(() => { if (getState().ui.settingsCat) patchUI({ settingsCat: null }); }, []);
   const installable = useInstallable();
@@ -81,7 +84,7 @@ export function SettingsPanel() {
   return (
     <div className="text-sm">
       <div className="mb-3 flex flex-wrap gap-1" role="tablist">
-        {CATEGORIES.map((c) => (
+        {SHOWN.map((c) => (
           <button key={c} role="tab" aria-selected={cat === c} onClick={() => setCat(c)} className={cx("rounded-lg px-2 py-1 text-xs", cat === c ? "bg-primary/25 text-fg neon-border" : "text-muted hover:bg-white/5")}>{tr(c)}</button>
         ))}
       </div>
@@ -99,7 +102,8 @@ export function SettingsPanel() {
           <Toggle checked={s.restoreTabs} onChange={(v) => set({ restoreTabs: v })} label={tr("Restore tabs on startup")} description={tr("Incognito tabs are never restored.")} />
           <Toggle checked={s.showClock} onChange={(v) => set({ showClock: v })} label={tr("Show clock on New Tab")} />
           <Toggle checked={s.bookmarksBar} onChange={(v) => set({ bookmarksBar: v })} label={tr("Show bookmarks bar")} description={tr("Under the address bar on wide screens (Ctrl+Shift+B).")} />
-          {installable && (
+          {IS_NATIVE && <DefaultBrowserRow />}
+          {installable && !IS_NATIVE && (
             <div className="flex items-center justify-between gap-4 py-1">
               <span className="text-sm text-fg">{tr("Install NEBULA X")}<span className="block text-xs text-muted">{tr("Its own window and icon on your desktop or home screen.")}</span></span>
               <Button variant="outline" data-testid="settings-install" onClick={() => void install.run()}><MonitorDown size={14} /> {tr("Install")}</Button>
@@ -167,11 +171,25 @@ export function SettingsPanel() {
         {cat === "Privacy" && <>
           <Toggle checked={s.adblock} onChange={(v) => set({ adblock: v })} label={tr("Block ads and trackers")} description={tr("AdGuard filter lists, built in. Can also be turned off for single sites in the Privacy center.")} />
           <Toggle checked={s.saveHistory} onChange={(v) => set({ saveHistory: v })} label={tr("Save browsing history")} />
-          <Toggle checked={s.autoLearning} onChange={(v) => set({ autoLearning: v })} label={tr("Learn proxy mode per site")} />
+          {!IS_NATIVE && <Toggle checked={s.autoLearning} onChange={(v) => set({ autoLearning: v })} label={tr("Learn proxy mode per site")} />}
+          {IS_NATIVE && <>
+            <Toggle checked={s.httpsUpgrade} onChange={(v) => set({ httpsUpgrade: v })} label={tr("Upgrade connections to HTTPS")} description={tr("Opens sites over HTTPS when they offer it; if a site has no HTTPS, it opens over HTTP once with a notice.")} />
+            <Toggle checked={s.block3pCookies} onChange={(v) => set({ block3pCookies: v })} label={tr("Block third-party cookies")} description={tr("Other sites embedded in a page cannot set or read cookies (cross-site tracking).")} />
+            <Toggle checked={s.gpc} onChange={(v) => set({ gpc: v })} label={tr("Send Global Privacy Control")} description={tr("Tells sites not to sell or share your data (Sec-GPC header). Sites decide whether to honour it.")} />
+            <Toggle checked={s.clearOnExit} onChange={(v) => set({ clearOnExit: v })} label={tr("Clear cookies and site data on exit")} description={tr("History and bookmarks are kept; you are signed out of sites each time.")} />
+          </>}
           <Button variant="outline" onClick={() => patchUI({ sidebar: "privacy" })}>{tr("Open Privacy center")}</Button>
         </>}
         {cat === "Security" && <>
           <Toggle checked={s.httpsWarning} onChange={(v) => set({ httpsWarning: v })} label={tr("Warn on HTTP (unencrypted) pages")} />
+          {IS_NATIVE ? (
+            <ul className="list-disc space-y-1 pl-4 text-xs text-muted" data-testid="native-security">
+              <li>{native.platform === "electron" ? tr("Pages run in Chromium's sandbox, each site in its own process (site isolation).") : tr("Pages run in Android's system WebView, which Google Play keeps up to date.")}</li>
+              <li>{tr("TLS certificates are always validated; pages with certificate errors are not opened.")}</li>
+              <li>{tr("Pages cannot reach the app: the interface and the pages are separate views.")}</li>
+              <li>{tr("Incognito tabs use a separate in-memory profile that is deleted when the last incognito tab closes.")}</li>
+            </ul>
+          ) : (
           <ul className="list-disc space-y-1 pl-4 text-xs text-muted">
             <li>{tr("Requests to private, loopback and link-local addresses are blocked (checked after DNS resolution, IP pinned to prevent rebinding).")}</li>
             <li>{tr("TLS certificates are always validated by the server.")}</li>
@@ -179,9 +197,11 @@ export function SettingsPanel() {
             <li>{tr("Login protection")}: {boot?.authRequired ? tr("password required") : tr("none configured (set NEBULA_ACCESS_PASSWORD)")}.</li>
             <li>{tr("Content origin isolation")}: {boot?.contentOrigin ? boot.contentOrigin : tr("not configured — proxied pages share the app's origin (set NEBULA_CONTENT_ORIGIN)")}.</li>
           </ul>
+          )}
         </>}
         {cat === "Downloads" && <>
-          <Toggle checked={s.askDownloadLocation} onChange={(v) => set({ askDownloadLocation: v })} label={tr("Ask where to save each file")} description={tr("Uses the File System Access API when supported; streams straight to disk.")} />
+          {!(IS_NATIVE && native.platform === "android") && <Toggle checked={s.askDownloadLocation} onChange={(v) => set({ askDownloadLocation: v })} label={tr("Ask where to save each file")} description={IS_NATIVE ? undefined : tr("Uses the File System Access API when supported; streams straight to disk.")} />}
+          {IS_NATIVE && boot?.native?.downloadsDir && <p className="text-xs text-muted">{tr("Files are saved to {dir}", { dir: boot.native.downloadsDir })}</p>}
           <Button variant="outline" onClick={() => patchUI({ sidebar: "downloads" })}>{tr("Open Downloads")}</Button>
         </>}
         {cat === "Performance" && <>
@@ -191,8 +211,13 @@ export function SettingsPanel() {
           <Select label={tr("Suspend inactive tabs after")} value={String(s.suspendAfterMin)} onChange={(v) => set({ suspendAfterMin: Number(v) })} options={[5, 10, 20, 30, 60, 120].map((n) => ({ value: String(n), label: tr("{n} minutes", { n }) }))} />
           <div className="rounded-lg border border-line p-2">
             <div className="mb-1 text-xs font-semibold">{tr("Cache management")}</div>
+            {IS_NATIVE ? <>
+              <p className="mb-2 text-xs text-muted">{tr("Pages keep files in a disk cache so they open faster next time. Clearing it keeps your cookies and sign-ins.")}</p>
+              <Button variant="outline" onClick={() => native.call("privacy.clearCache").then(() => toast(tr("Cache cleared")), () => toast(tr("Could not clear the cache"), "error"))}>{tr("Clear cache")}</Button>
+            </> : <>
             <p className="mb-2 text-xs text-muted">{tr("The server's shared static cache holds only public files and is managed automatically (LRU, size-limited). You can clear this browser's local caches.")}</p>
             <Button variant="outline" onClick={async () => toast(tr("Cleared {n} local stores", { n: await clearCompatData() }))}>{tr("Clear local caches")}</Button>
+            </>}
           </div>
         </>}
         {cat === "Advanced" && <>
@@ -202,17 +227,19 @@ export function SettingsPanel() {
             <input ref={fileRef} type="file" accept="application/json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void importData(f); e.target.value = ""; }} />
             <Button variant="danger" onClick={() => { set({ ...DEFAULT_SETTINGS }); toast(tr("Settings reset to defaults")); }}>{tr("Reset settings")}</Button>
           </div>
+          {IS_NATIVE ? <div className="text-xs text-muted">{boot?.native?.engine} · {boot?.native?.os}</div> : <>
           <div className="text-xs text-muted">
             {tr("Server version")} {boot?.version ?? "—"} · runtime {boot?.runtimeVersion ?? "—"} · {tr("features")}: {Object.entries(boot?.features ?? {}).filter(([, v]) => v).map(([k]) => k).join(", ")}
           </div>
           <Button variant="ghost" onClick={async () => { try { const e = await api.metrics(); toast(tr("Server reachable · {n} requests served", { n: e.proxy.totals.requests })); } catch (err) { toast(tr("Server check failed: {msg}", { msg: (err as Error).message }), "error"); } }}>{tr("Check server connection")}</Button>
+          </>}
         </>}
         {cat === "About" && <>
           <div className="flex items-center gap-3 rounded-xl border border-line bg-white/[0.03] p-3">
             <Logo tile size={44} title="NEBULA X" />
             <div>
               <div className="font-display text-sm tracking-[0.2em] text-fg">NEBULA X</div>
-              <div className="text-xs text-muted" data-testid="about-version">{tr("Version {v}", { v: APP_VERSION })} · {tr("Server version")} {boot?.version ?? "—"}</div>
+              <div className="text-xs text-muted" data-testid="about-version">{IS_NATIVE ? `${tr("Version {v}", { v: boot?.version ?? APP_VERSION })} · ${boot?.native?.engine ?? ""}` : <>{tr("Version {v}", { v: APP_VERSION })} · {tr("Server version")} {boot?.version ?? "—"}</>}</div>
             </div>
           </div>
           <div>
@@ -221,9 +248,22 @@ export function SettingsPanel() {
               {WHATS_NEW.map((w) => <li key={w} className="flex gap-2 text-[13px] leading-snug text-fg/90"><span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />{tr(w)}</li>)}
             </ul>
           </div>
-          <p className="text-xs text-muted">{tr("Open source: proxy engines, browser interface and the Android app. Ad blocking uses AdGuard's filter lists (GPL-3.0), downloaded by the server.")}</p>
+          <p className="text-xs text-muted">{IS_NATIVE ? tr("Open source. Pages open directly in the system's browser engine, without a proxy. Ad blocking uses AdGuard's filter lists (GPL-3.0), downloaded by the app and refreshed daily.") : tr("Open source: proxy engines, browser interface and the Android app. Ad blocking uses AdGuard's filter lists (GPL-3.0), downloaded by the server.")}</p>
         </>}
       </div>
+    </div>
+  );
+}
+
+/** Desktop app: make NEBULA X the system's browser for links opened from other apps. */
+function DefaultBrowserRow() {
+  const [isDefault, setIsDefault] = useState<boolean | null>(getState().boot?.native?.defaultBrowser ?? null);
+  return (
+    <div className="flex items-center justify-between gap-4 py-1" data-testid="default-browser">
+      <span className="text-sm text-fg">{tr("Default browser")}<span className="block text-xs text-muted">{isDefault ? tr("NEBULA X opens links from other apps.") : tr("Links from other apps open in NEBULA X.")}</span></span>
+      <Button variant="outline" disabled={!!isDefault} onClick={() => native.call<{ isDefault: boolean | null; message?: string }>("app.setDefault").then((r) => { setIsDefault(r.isDefault); if (r.message) toast(r.message); }, () => toast(tr("Could not change the default browser"), "error"))}>
+        {isDefault ? tr("Already default") : tr("Make default")}
+      </Button>
     </div>
   );
 }

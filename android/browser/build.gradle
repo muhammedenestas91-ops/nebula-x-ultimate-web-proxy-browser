@@ -1,0 +1,51 @@
+plugins { id "com.android.application" }
+
+android {
+    namespace "app.nebulax.navigator"
+    compileSdk 35
+    defaultConfig {
+        // Its own package: installs next to the NEBULA X website app (app.nebulax.browser), not over it.
+        applicationId "app.nebulax.navigator"
+        minSdk 29
+        targetSdk 35
+        versionCode 1
+        versionName "2.1.0"
+    }
+    // The signing key is never committed. Pass it through environment variables:
+    // NEBULA_KEYSTORE (path), NEBULA_KEYSTORE_PASSWORD, NEBULA_KEY_ALIAS, NEBULA_KEY_PASSWORD.
+    signingConfigs {
+        release {
+            def ks = System.getenv("NEBULA_KEYSTORE")
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv("NEBULA_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("NEBULA_KEY_ALIAS")
+                keyPassword System.getenv("NEBULA_KEY_PASSWORD")
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (System.getenv("NEBULA_KEYSTORE")) signingConfig signingConfigs.release
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    androidResources { noCompress += ["txt", "dat"] }
+}
+
+dependencies {
+    implementation "androidx.webkit:webkit:1.18.0"
+}
+
+// The interface and the page script are generated from the website's sources: `npm run android:assets`.
+tasks.register("checkNebulaAssets") {
+    doLast {
+        if (!file("src/main/assets/ui/index.html").exists() || !file("src/main/assets/page.js").exists())
+            throw new GradleException("NEBULA X assets missing: run `npm run android:assets` in the repository root first.")
+    }
+}
+preBuild.dependsOn "checkNebulaAssets"

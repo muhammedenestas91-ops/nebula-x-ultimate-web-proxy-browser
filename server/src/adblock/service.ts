@@ -203,6 +203,29 @@ export class AdblockService {
 
   get genericCssPath(): string { return `/__nx/ab.css?v=${this.cssVersion}`; }
 
+  /**
+   * Element-hiding CSS for a page as one stylesheet (the native apps insert it as a user stylesheet, which pages
+   * cannot see or remove), or "" when blocking is off for it. Site exceptions are left out of the generic rules
+   * instead of being undone afterwards.
+   */
+  cssFor(sid: string, pageHost: string): string {
+    if (!this.activeFor(sid, pageHost)) return "";
+    const e = this.engine!;
+    if (e.pageException(pageHost, "elemhide")) return "";
+    const { css, unhide } = e.siteCss(pageHost);
+    let generic = "";
+    if (!e.pageException(pageHost, "generichide")) {
+      generic = e.genericCss();
+      if (unhide.length) {
+        const drop = new Set(unhide.map((s) => `${s}{display:none!important}`));
+        generic = generic.split("\n").filter((l) => !drop.has(l)).join("\n");
+      }
+    }
+    const own = this.prefs.get(sid)?.custom;
+    const mine = own ? own.genericCss() + "\n" + own.siteCss(pageHost).css : "";
+    return [generic, css, mine].filter((s) => s.trim()).join("\n");
+  }
+
   /** Element-hiding styles for a page, or "" when blocking is off for it. */
   injectFor(sid: string, pageHost: string): string {
     if (!this.activeFor(sid, pageHost)) return "";

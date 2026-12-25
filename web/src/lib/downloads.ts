@@ -1,6 +1,7 @@
 import { getState, setState, uid, toast, type DownloadItem } from "./store.ts";
 import { capFor, downloadProxyUrl } from "./actions.ts";
 import { tr } from "./i18n.ts";
+import { IS_NATIVE, native } from "./native.ts";
 
 const controllers = new Map<string, AbortController>();
 
@@ -26,6 +27,7 @@ function filenameFrom(disposition: string | null, url: string, fallback?: string
  * otherwise assembles a Blob and hands it to the browser's save mechanism.
  */
 export async function startDownload(url: string, opts: { incognito: boolean; filename?: string; remoteId?: string; existingId?: string }) {
+  if (IS_NATIVE) { native.send("download.start", { url, incognito: opts.incognito }); return; }
   const tabLike = { incognito: opts.incognito };
   const cap = capFor(tabLike);
   if (!cap) { toast(tr("Not connected to the NEBULA X server"), "error"); return; }
@@ -89,9 +91,13 @@ export async function startDownload(url: string, opts: { incognito: boolean; fil
   }
 }
 
-export function cancelDownload(id: string) { controllers.get(id)?.abort(); }
+export function cancelDownload(id: string) {
+  if (IS_NATIVE) { native.send("download.cancel", { id }); return; }
+  controllers.get(id)?.abort();
+}
 export function retryDownload(id: string) {
   const d = getState().downloads.find((x) => x.id === id);
+  if (IS_NATIVE) { if (d) native.send("download.start", { url: d.url, incognito: d.incognito }); return; }
   if (!d || d.source === "remote") { toast(tr("Remote-browser downloads cannot be retried after they expire; download again from the page."), "warn"); return; }
   void startDownload(d.url, { incognito: d.incognito, filename: d.filename, existingId: id });
 }

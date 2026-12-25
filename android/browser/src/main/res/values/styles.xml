@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="nx_bg">#06080C</color>
+    <color name="nx_icon_bg">#07080F</color>
+    <style name="Nebula" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/nx_bg</item>
+        <item name="android:colorBackground">@color/nx_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
+        <item name="android:colorAccent">#8B5CF6</item>
+        <item name="android:windowSplashScreenBackground">@color/nx_bg</item>
+        <item name="android:alertDialogTheme">@style/NebulaDialog</item>
+    </style>
+    <style name="NebulaDialog" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">#A78BFA</item>
+    </style>
+</resources>

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { LogoEmblem } from "./ui/Logo.tsx";
 import { AnimatePresence, motion } from "motion/react";
-import { AlertTriangle, Eye, EyeOff, Info, KeyRound, WandSparkles, MapPin, Mic, Monitor, Bell, Video, XCircle } from "lucide-react";
+import { AlertTriangle, Eye, EyeOff, Info, KeyRound, WandSparkles, MapPin, Mic, Monitor, Bell, ShieldCheck, Video, XCircle } from "lucide-react";
 import { api } from "../lib/api.ts";
 import { answerPermission } from "../lib/permissions.ts";
 import { capFor } from "../lib/actions.ts";
@@ -10,6 +10,7 @@ import { getState, patchSettings, patchUI, useStore } from "../lib/store.ts";
 import { THEMES, TintPicker, toggleStyle } from "./views/NewTab.tsx";
 import { Button, Modal, cx } from "./ui/primitives.tsx";
 import { tr } from "../lib/i18n.ts";
+import { IS_NATIVE, native } from "../lib/native.ts";
 
 const PERM: Record<string, { label: string; icon: React.ReactNode }> = {
   geolocation: { label: "know your location", icon: <MapPin size={16} /> },
@@ -17,6 +18,7 @@ const PERM: Record<string, { label: string; icon: React.ReactNode }> = {
   microphone: { label: "use your microphone", icon: <Mic size={16} /> },
   "display-capture": { label: "capture your screen", icon: <Monitor size={16} /> },
   notifications: { label: "show notifications", icon: <Bell size={16} /> },
+  "protected-media": { label: "play protected content (DRM)", icon: <ShieldCheck size={16} /> },
 };
 
 export function PermissionPrompt() {
@@ -28,7 +30,7 @@ export function PermissionPrompt() {
   return (
     <div role="dialog" aria-label={tr("Permission request")} data-testid="permission-prompt" className="glass neon-border fixed left-1/2 top-24 z-[60] w-[min(26rem,92vw)] -translate-x-1/2 rounded-2xl p-4 shadow-2xl">
       <div className="mb-2 flex items-center gap-2 font-semibold">{p.icon}<span>{tr("{host} wants to {action}", { host: req.host, action: tr(p.label) })}</span></div>
-      <p className="mb-3 text-xs text-muted">{tr("The request is passed to your own browser only if you allow it; your browser may ask again.")}</p>
+      <p className="mb-3 text-xs text-muted">{IS_NATIVE ? tr("You can change this later in the Privacy center.") : tr("The request is passed to your own browser only if you allow it; your browser may ask again.")}</p>
       {!incognito && <label className="mb-3 flex items-center gap-2 text-xs"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> {tr("Remember for this site")}</label>}
       <div className="flex justify-end gap-2">
         <Button variant="outline" onClick={() => answerPermission(false, remember)}>{tr("Block")}</Button>
@@ -65,7 +67,8 @@ export function RemoteDialog() {
 export function Toast() {
   const t = useStore((s) => s.ui.toast);
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-20 z-[70] flex justify-center md:bottom-6">
+    // Desktop app: over the toolbar, so a notice never lies over the page (which keeps taking clicks).
+    <div className={IS_NATIVE && native.platform === "electron" ? "pointer-events-none fixed right-3 top-12 z-[70] flex justify-end" : "pointer-events-none fixed inset-x-0 bottom-20 z-[70] flex justify-center md:bottom-6"}>
       <AnimatePresence>
         {t && (
           <motion.div

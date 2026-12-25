@@ -6,4 +6,6 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "nebula-x-android"
-include ":app"
+// app: the NEBULA X website in a window (pages go through the proxy server).
+// browser: the NEBULA X browser (pages open directly in the system WebView, with the built-in ad blocker).
+include ":app", ":browser"

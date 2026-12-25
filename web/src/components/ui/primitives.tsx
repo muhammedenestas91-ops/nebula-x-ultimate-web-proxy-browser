@@ -4,12 +4,18 @@ import { createPortal } from "react-dom";
 import { Globe, X } from "lucide-react";
 import { getState } from "../../lib/store.ts";
 import { locale, tr } from "../../lib/i18n.ts";
+import { IS_NATIVE } from "../../lib/native.ts";
 
-/** Favicons are fetched through the proxy (never directly from the site). */
+/** Favicons are fetched through the proxy (never directly from the site); in the apps, by the app. */
 function proxiedIcon(src: string, incognito?: boolean): string | null {
   const local = bundledIcon(src);
   if (local) return local;
   const s = getState();
+  if (IS_NATIVE) {
+    // The apps fetch icons themselves (without cookies, in the incognito profile for incognito tabs).
+    if (/^https?:\/\//i.test(src)) return `/__icon?u=${encodeURIComponent(src)}${incognito ? "&i=1" : ""}`;
+    return src.startsWith("data:image/") ? src : null;
+  }
   const cap = incognito ? s.incognitoCap : s.boot?.cap;
   if (!cap) return null;
   try {

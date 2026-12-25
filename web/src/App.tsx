@@ -17,6 +17,9 @@ import { TabSearch, TabStrip } from "./components/TabStrip.tsx";
 import { Toolbar } from "./components/Toolbar.tsx";
 import { Viewport } from "./components/Viewport.tsx";
 import { tr } from "./lib/i18n.ts";
+import { IS_NATIVE } from "./lib/native.ts";
+import { startNativeHost } from "./lib/nativeHost.ts";
+import { FindBar } from "./components/FindBar.tsx";
 
 type Phase = "loading" | "login" | "ready" | "offline";
 const MAX_AUTO_RETRIES = 12;
@@ -41,6 +44,7 @@ export function App() {
   const tabSearch = useStore((s) => s.ui.tabSearchOpen);
   const fullscreen = useStore((s) => s.ui.fullscreen);
   const gameOpen = useStore((s) => !!s.ui.game);
+  const findOpen = useStore((s) => s.ui.findOpen);
   const mobile = useIsMobile();
 
   const boot = useCallback(async () => {
@@ -61,6 +65,8 @@ export function App() {
   }, []);
 
   useEffect(() => { void boot(); }, [boot]);
+  // The apps: pages, downloads and permissions come from the app (no server).
+  useEffect(() => (IS_NATIVE && phase === "ready" ? startNativeHost() : undefined), [phase]);
   useEffect(() => (phase === "ready" ? startAdblockSync() : undefined), [phase]);
   useEffect(() => { if (phase === "ready") prefetchLazyParts(); }, [phase]);
 
@@ -76,7 +82,7 @@ export function App() {
   // (Going back inside a page is the browser's own history and keeps working as before.)
   const overlayOpen = useStore((s) => s.ui.mobileTabsOpen || (!!s.ui.sidebar && mobileNow()) || !!s.ui.game);
   useEffect(() => {
-    if (!overlayOpen) return;
+    if (!overlayOpen || IS_NATIVE) return; // the apps send their back button to the interface themselves
     history.pushState({ nxOverlay: true }, "");
     let popped = false;
     const onPop = () => { popped = true; patchUI({ mobileTabsOpen: false, sidebar: null, game: null }); };
@@ -97,7 +103,7 @@ export function App() {
   useEffect(() => {
     document.documentElement.lang = language;
     // Lets the server render its own pages (e.g. a failed page inside a tab) in the same language.
-    document.cookie = `nx_lang=${language}; path=/; max-age=31536000; SameSite=Lax`;
+    if (!IS_NATIVE) document.cookie = `nx_lang=${language}; path=/; max-age=31536000; SameSite=Lax`;
   }, [language]);
   // On a separate content origin that cookie is not sent with the tab's requests: tell the server instead.
   useEffect(() => {
@@ -199,7 +205,8 @@ export function App() {
   }
 
   return (
-    <div className="flex h-full bg-bg text-fg">
+    <div className={IS_NATIVE ? "flex h-full text-fg" : "flex h-full bg-bg text-fg"}>
+      {IS_NATIVE && <div aria-hidden className="nx-native-bg" />}
       {!fullscreen && !mobile && <Sidebar />}
       <main className="flex min-w-0 flex-1 flex-col">
         {!fullscreen && !mobile && (
@@ -210,6 +217,9 @@ export function App() {
           </header>
         )}
         {!fullscreen && <StatusBanner tab={tab} />}
+        {IS_NATIVE && findOpen && tab.url && !fullscreen && (
+          <div className="flex justify-end border-b border-line bg-surface/70 px-3 py-1" data-testid="find-strip"><FindBar tab={tab} inline /></div>
+        )}
         <Viewport />
         {!fullscreen && mobile && <MobileBar tab={tab} />}
       </main>
