@@ -226,6 +226,14 @@ export class AdblockService {
     return [generic, css, mine].filter((s) => s.trim()).join("\n");
   }
 
+  /** Scriptlets for a page (the native apps run them, native/scriptlets.js): [name, …args] each, none when off for it. */
+  scriptletsFor(sid: string, pageHost: string): string[][] {
+    if (!this.activeFor(sid, pageHost)) return [];
+    const keys = new Set(this.engine!.siteScriptlets(pageHost));
+    for (const k of this.prefs.get(sid)?.custom?.siteScriptlets(pageHost) ?? []) keys.add(k);
+    return [...keys].map((k) => JSON.parse(k) as string[]);
+  }
+
   /** Element-hiding styles for a page, or "" when blocking is off for it. */
   injectFor(sid: string, pageHost: string): string {
     if (!this.activeFor(sid, pageHost)) return "";

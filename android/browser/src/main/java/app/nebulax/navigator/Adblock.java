@@ -19,6 +19,7 @@ import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -58,7 +59,7 @@ final class Adblock {
     private String error = null;
     private final LinkedHashMap<String, Integer> counts = new LinkedHashMap<>();
     private final Map<String, String> cssCache = new LinkedHashMap<String, String>(32, 0.75f, true) {
-        @Override protected boolean removeEldestEntry(Map.Entry<String, String> e) { return size() > 24; }
+        @Override protected boolean removeEldestEntry(Map.Entry<String, String> e) { return size() > 48; }
     };
     private Runnable onChange;
 
@@ -274,6 +275,23 @@ final class Adblock {
             }
             out = all.toString();
         }
+        synchronized (cssCache) { cssCache.put(key, out); }
+        return out;
+    }
+
+    /**
+     * Scriptlets for a page or frame, as a JSON array of ["name", …args] arrays ("[]" when blocking is off for it): the
+     * filter lists' own rules plus the user's custom ones. Run by native/scriptlets.js at document start.
+     */
+    String scriptletsFor(String pageHost) {
+        if (!activeFor(pageHost)) return "[]";
+        String key = "js|" + prefsVersion + "|" + pageHost;
+        synchronized (cssCache) { String hit = cssCache.get(key); if (hit != null) return hit; }
+        FilterEngine e = engine;
+        LinkedHashSet<String> all = new LinkedHashSet<>(e.siteScriptlets(pageHost));
+        FilterEngine c = custom;
+        if (c != null) all.addAll(c.siteScriptlets(pageHost));
+        String out = "[" + String.join(",", all) + "]";
         synchronized (cssCache) { cssCache.put(key, out); }
         return out;
     }

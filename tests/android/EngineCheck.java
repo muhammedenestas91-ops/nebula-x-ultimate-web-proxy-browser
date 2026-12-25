@@ -26,7 +26,7 @@ public class EngineCheck {
         e.add(read(dir + "/13.txt"));
         e.addHosts(read(dir + "/15.txt"));
         long t1 = System.nanoTime();
-        int n = 0, diff = 0, hostDiff = 0, domainDiff = 0, pageDiff = 0, cssDiff = 0;
+        int n = 0, diff = 0, hostDiff = 0, domainDiff = 0, pageDiff = 0, cssDiff = 0, scriptPages = 0;
         long matchNs = 0;
         for (String line : Files.readAllLines(Paths.get(a[2]), StandardCharsets.UTF_8)) {
             if (line.isEmpty()) continue;
@@ -46,17 +46,22 @@ public class EngineCheck {
             } else if (k.equals("p")) {
                 String h = (String) o.get("h");
                 List<Object> ex = arr(o.get("ex"));
-                String[] kinds = { "urlblock", "elemhide", "generichide" };
-                for (int i = 0; i < 3; i++) if (e.pageException(h, kinds[i]) != (Boolean) ex.get(i)) { if (++pageDiff <= 5) System.out.println("PAGE DIFF " + h + " " + kinds[i]); }
+                String[] kinds = { "urlblock", "elemhide", "generichide", "jsinject" };
+                for (int i = 0; i < 4; i++) if (e.pageException(h, kinds[i]) != (Boolean) ex.get(i)) { if (++pageDiff <= 5) System.out.println("PAGE DIFF " + h + " " + kinds[i]); }
                 FilterEngine.SiteCss sc = e.siteCss(h);
                 if (!sc.css.equals(o.get("css")) || !sc.unhide.equals(arr(o.get("unhide")))) { if (++cssDiff <= 5) System.out.println("SITECSS DIFF " + h); }
+                List<String> js = e.siteScriptlets(h);
+                if (!js.equals(arr(o.get("js")))) { if (++cssDiff <= 5) System.out.println("SCRIPTLET DIFF " + h + " ts=" + o.get("js") + " java=" + js); }
+                else if (!js.isEmpty()) scriptPages++;
             } else if (k.equals("g")) {
                 if (!e.genericCss().equals(o.get("css"))) { cssDiff++; System.out.println("GENERIC CSS DIFF"); }
                 Map<String, Object> st = obj(o.get("stats"));
-                System.out.println("stats ts=" + st + " java={networkRules=" + e.networkRules() + ", cosmeticRules=" + e.cosmeticRules + ", genericSelectors=" + e.genericSelectors() + "}");
-                if (((Number) st.get("networkRules")).intValue() != e.networkRules() || ((Number) st.get("cosmeticRules")).intValue() != e.cosmeticRules) cssDiff++;
+                System.out.println("stats ts=" + st + " java={networkRules=" + e.networkRules() + ", cosmeticRules=" + e.cosmeticRules + ", scriptletRules=" + e.scriptletRules + ", genericSelectors=" + e.genericSelectors() + "}");
+                if (((Number) st.get("networkRules")).intValue() != e.networkRules() || ((Number) st.get("cosmeticRules")).intValue() != e.cosmeticRules
+                    || ((Number) st.get("scriptletRules")).intValue() != e.scriptletRules) cssDiff++;
             }
         }
+        System.out.println(scriptPages + " page hosts with scriptlets (same on both)");
         System.out.printf("load %.0f ms; %d requests, %.1f µs per check; diffs: match=%d host=%d domain=%d page=%d css=%d%n",
             (t1 - t0) / 1e6, n, matchNs / 1e3 / Math.max(1, n), diff, hostDiff, domainDiff, pageDiff, cssDiff);
         if (diff + hostDiff + domainDiff + pageDiff + cssDiff > 0) System.exit(1);

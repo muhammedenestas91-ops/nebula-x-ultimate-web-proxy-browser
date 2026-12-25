@@ -180,8 +180,11 @@ check, 17 MB retained heap, and server memory after 45 s idle 152 MB with the bl
 Host lists are packed into sorted strings, and patterns are matched by a linear glob matcher (no regular
 expressions), so no rule and no URL can make matching slow.
 
-Not supported (these rules are skipped rather than guessed at): regular-expression rules, scriptlets (`#%#`), extended
-CSS (`#?#`, `#$#`) and options that rewrite requests (`removeparam`, `csp`, `replace`, ...). In Compatibility mode the
+Scriptlet rules (`site#%#//scriptlet(...)`, `#@%#`, `$jsinject`) are used by the Windows and Android browsers only:
+they run NEBULA X's own implementation of 19 common scriptlets (`native/scriptlets.js`) in each page before its own
+scripts, which is how YouTube's video ads are removed (raw JavaScript from a list is never run). The proxy website does
+not inject them. Not supported (these rules are skipped rather than guessed at): regular-expression rules, generic
+scriptlets, extended CSS (`#?#`, `#$#`) and options that rewrite requests (`removeparam`, `csp`, `replace`, ...). In Compatibility mode the
 traffic is encrypted end to end, so only the host name is known: there the blocker refuses tunnels to hosts on the DNS
 filter and plain `||host^` rules (like DNS-level blocking; the global switch applies, per-site exceptions cannot).
 Remote Browser mode is not filtered. The filter lists are AdGuard's work, under their own licence (GPL-3.0); they are downloaded at
@@ -197,7 +200,7 @@ through a server. The interface and pages are separate views: pages cannot send 
 | | Windows (`desktop/`) | Android (`android/browser/`) |
 |---|---|---|
 | Engine | Chromium (Electron 45), one `WebContentsView` per tab, sandbox + site isolation | Android System WebView (updated by Google Play), one `WebView` per tab |
-| Ad / tracker blocker | AdGuard Base + Turkish + DNS filter lists, refreshed daily: network requests and element hiding (user stylesheet) | the same lists and rules; the filter engine is a Java port checked against the TypeScript one (`npm run test:android-engine`: 0 differences on 174 730 requests) |
+| Ad / tracker blocker | AdGuard Base + Turkish + DNS filter lists, refreshed daily: network requests, element hiding (user stylesheet) and scriptlets (YouTube video ads) | the same lists and rules; the filter engine is a Java port checked against the TypeScript one (`npm run test:android-engine`: 0 differences on 174 730 requests) |
 | HTTPS-first | yes, falls back to HTTP once with a notice | yes, the same |
 | Third-party cookies | blocked (switchable) | blocked (switchable) |
 | Global Privacy Control | `Sec-GPC: 1` header + `navigator.globalPrivacyControl` | `navigator.globalPrivacyControl`; the header where the WebView supports custom headers (otherwise only on the page's own load) |

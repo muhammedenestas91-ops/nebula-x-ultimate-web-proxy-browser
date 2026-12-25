@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FilterEngine, isThirdParty } from "../../server/src/adblock/engine.ts";
+import { FilterEngine, isThirdParty, parseScriptlet } from "../../server/src/adblock/engine.ts";
 import { resourceType } from "../../server/src/adblock/service.ts";
 
 const LIST = `
@@ -143,4 +143,40 @@ test("patterns: anchors and separators; no rule can make matching slow", () => {
   const t0 = performance.now();
   for (let i = 0; i < 50; i++) m("https://e.test/" + "a".repeat(8000) + i);
   assert.ok(performance.now() - t0 < 500, `took ${performance.now() - t0} ms`);
+});
+
+test("scriptlet rules: known names per site, exceptions, $jsinject, site.*, raw JavaScript never kept", () => {
+  const e = new FilterEngine();
+  e.add(`
+youtube.com,youtubekids.com#%#//scriptlet('set-constant', 'ytInitialPlayerResponse.adPlacements', 'undefined')
+youtube.com#%#//scriptlet("json-prune", "playerResponse.adPlacements adSlots")
+m.youtube.com#%#//scriptlet('json-prune-fetch-response', 'a\\'b', '', '/player\\?/')
+example.com,~safe.example.com#%#//scriptlet('abort-on-property-read', 'adsbygoogle')
+example.com#%#//scriptlet('some-unknown-scriptlet', 'x')
+example.com#%#window.evil = 1;
+#%#//scriptlet('set-constant', 'generic', 'true')
+news.*#%#//scriptlet('prevent-window-open')
+music.youtube.com#@%#//scriptlet('set-constant', 'ytInitialPlayerResponse.adPlacements', 'undefined')
+kids.youtubekids.com#@%#//scriptlet('set-constant')
+nojs.example.com#@%#//scriptlet()
+@@||quiet.example.com^$jsinject
+`);
+  const js = (h: string) => e.siteScriptlets(h).map((k) => JSON.parse(k) as string[]);
+  assert.deepEqual(js("m.youtube.com"), [
+    ["json-prune-fetch-response", "a'b", "", "/player\\?/"],
+    ["set-constant", "ytInitialPlayerResponse.adPlacements", "undefined"],
+    ["json-prune", "playerResponse.adPlacements adSlots"],
+  ]);
+  assert.deepEqual(js("music.youtube.com"), [["json-prune", "playerResponse.adPlacements adSlots"]]);
+  assert.deepEqual(js("kids.youtubekids.com"), []);
+  assert.deepEqual(js("www.example.com"), [["abort-on-property-read", "adsbygoogle"]]);
+  assert.deepEqual(js("safe.example.com"), []);
+  assert.deepEqual(js("nojs.example.com"), []);
+  assert.deepEqual(js("quiet.example.com"), []);
+  assert.deepEqual(js("www.news.com.tr"), [["prevent-window-open"]]);
+  assert.deepEqual(js("unrelated.org"), []);
+  assert.equal(e.scriptletRules, 5);
+  assert.deepEqual(parseScriptlet("//scriptlet('a', \"b, c\" , 'd\\'e')"), ["a", "b, c", "d'e"]);
+  assert.equal(parseScriptlet("//scriptlet('a', b)"), null);
+  assert.equal(parseScriptlet("window.x=1"), null);
 });

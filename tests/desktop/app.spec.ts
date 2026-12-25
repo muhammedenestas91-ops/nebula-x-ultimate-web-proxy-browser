@@ -33,6 +33,9 @@ function routes(p: string): { type: string; body: string | Buffer; headers?: Rec
     case "/ad.js": return { type: "text/javascript", body: "window.adLoaded=true" };
     case "/pixel.gif": return { type: "image/gif", body: Buffer.from("R0lGODlhAQABAAAAACw=", "base64"), headers: { "set-cookie": "tracker=1; Path=/; SameSite=None" } };
     case "/tracker2.gif": return { type: "image/gif", body: Buffer.from("R0lGODlhAQABAAAAACw=", "base64") };
+    case "/player.html": return { type: "text/html", body: html(`<title>Player</title><p id="ads">?</p>
+      <script>var ytInitialPlayerResponse = { videoDetails: { id: "v" }, adPlacements: [1] };
+      document.getElementById('ads').textContent = 'ads:' + (ytInitialPlayerResponse.adPlacements ? 'yes' : 'no') + ':' + JSON.stringify(JSON.parse('{"playerAds":[1],"k":1}'))</script>`) };
     case "/embed.html": return { type: "text/html", body: html(`<title>Embed</title><img src="${third}/tracker2.gif">`) };
     default: return null;
   }
@@ -60,7 +63,7 @@ test.beforeEach(async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nx-desktop-"));
   downloads = path.join(tmp, "downloads");
   fs.mkdirSync(downloads);
-  fs.writeFileSync(path.join(tmp, "list.txt"), "! test list\n||127.0.0.1^$script,third-party\nlocalhost##.ad-banner\n");
+  fs.writeFileSync(path.join(tmp, "list.txt"), "! test list\n||127.0.0.1^$script,third-party\nlocalhost##.ad-banner\nlocalhost#%#//scriptlet('set-constant', 'ytInitialPlayerResponse.adPlacements', 'undefined')\nlocalhost#%#//scriptlet('json-prune', 'playerAds')\nlocalhost#%#window.rawCode = 1\n");
   app = await electron.launch({
     executablePath: PACKAGED ?? ELECTRON,
     args: [...(PACKAGED ? [] : [APP]), "--no-sandbox", "--no-proxy-server", `--host-resolver-rules=MAP plain-http.test 127.0.0.1:${port}`],
@@ -99,6 +102,18 @@ test("pages open directly; ads are blocked and hidden; GPC is sent; standard use
   // The page is real Chromium content, not a frame of the interface.
   expect(await ui.locator("iframe").count()).toBe(0);
   await expect(ui.locator("[role=tab]").first()).toContainText("Fixture page");
+});
+
+test("scriptlets from the lists run in the page before its scripts (video ads removed from the player's data)", async () => {
+  await go(`http://localhost:${port}/player.html`);
+  const page = await pageAt("/player.html");
+  await expect(page.locator("#ads")).toHaveText('ads:no:{"k":1}');
+  // A list's raw JavaScript is never run.
+  expect(await page.evaluate(() => (window as unknown as { rawCode?: number }).rawCode)).toBeUndefined();
+  // Turned off for the site: the page keeps its own data.
+  await go(`http://127.0.0.1:${port}/player.html`);
+  const other = await pageAt(`127.0.0.1:${port}/player.html`);
+  await expect(other.locator("#ads")).toHaveText('ads:yes:{"playerAds":[1],"k":1}');
 });
 
 test("third-party cookies are neither stored nor sent", async () => {

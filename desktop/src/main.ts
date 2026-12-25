@@ -834,7 +834,9 @@ ipcMain.on("nx:page-init", (e) => {
   const tab = byWc.get(e.sender.id);
   const url = e.senderFrame?.url ?? "";
   const host = hostOf(url);
-  e.returnValue = { dark: !!tab?.dark, lang: prefs.language, gpc: prefs.gpc };
+  // Scriptlets for the page that is starting (they must run before its own scripts, so they come with this reply).
+  const scriptlets = tab && host && /^https?:/.test(url) ? adblock.scriptletsFor(SID, host) : [];
+  e.returnValue = { dark: !!tab?.dark, lang: prefs.language, gpc: prefs.gpc, scriptlets };
   // Element hiding as a user stylesheet (pages cannot see or remove it), for the document that just started.
   if (tab && host && /^https?:/.test(url) && e.senderFrame === e.sender.mainFrame) {
     const css = adblock.cssFor(SID, host);

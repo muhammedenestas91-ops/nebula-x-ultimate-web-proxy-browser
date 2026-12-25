@@ -19,8 +19,10 @@ import java.util.regex.Pattern;
  *
  * Supported: network rules (||host^, plain and wildcard patterns, | anchors, ^ separators), exceptions (@@), the options
  * third-party / ~third-party, domain=, important, the resource types, redirect, and the page-level exceptions $document /
- * $urlblock / $elemhide / $generichide. Element hiding: ##selector, site##selector and #@# exceptions. Regular-expression
- * rules, scriptlets, extended CSS and options that rewrite requests are skipped rather than guessed at.
+ * $urlblock / $elemhide / $generichide / $jsinject. Element hiding: ##selector, site##selector and #@# exceptions.
+ * Scriptlets: site#%#//scriptlet('name', …) for the names in SCRIPTLET_NAMES (run by native/scriptlets.js, NEBULA X's own
+ * code; raw JavaScript rules never) and their #@%# exceptions. Regular-expression rules, generic scriptlets, extended CSS
+ * and options that rewrite requests are skipped rather than guessed at.
  */
 public final class FilterEngine {
     private static final Set<String> TYPES = new HashSet<>(Arrays.asList("subdocument", "script", "stylesheet", "image", "media", "font", "xmlhttprequest", "websocket", "ping", "object", "other"));
@@ -31,6 +33,12 @@ public final class FilterEngine {
         TYPE_ALIAS.put("frame", "subdocument");
         TYPE_ALIAS.put("object-subrequest", "object");
     }
+    /** Scriptlets the app implements (native/scriptlets.js; the same list as the TS engine's SCRIPTLET_NAMES). */
+    public static final Set<String> SCRIPTLET_NAMES = new HashSet<>(Arrays.asList(
+        "set-constant", "json-prune", "json-prune-fetch-response", "json-prune-xhr-response", "abort-on-property-read",
+        "abort-on-property-write", "abort-current-inline-script", "prevent-fetch", "prevent-xhr", "prevent-window-open",
+        "prevent-setTimeout", "prevent-setInterval", "adjust-setTimeout", "adjust-setInterval", "remove-attr", "remove-class",
+        "set-cookie", "set-local-storage-item", "set-session-storage-item"));
     private static final Set<String> IGNORED_OPTS = new HashSet<>(Arrays.asList("match-case"));
     /** JavaScript's \s (the TS engine's regular expressions use it). */
     private static final String JS_SPACE = "\\t\\n\\x0B\\f\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff";
@@ -248,7 +256,7 @@ public final class FilterEngine {
     static final class NetRule {
         Glob re; String host; boolean exception, important; Boolean thirdParty;
         Set<String> types, notTypes; List<String> domains, notDomains; boolean redirect;
-        boolean page, pageDocument, pageUrlblock, pageElemhide, pageGenerichide;
+        boolean page, pageDocument, pageUrlblock, pageElemhide, pageGenerichide, pageJsinject;
     }
 
     public static final class Result {
@@ -265,6 +273,10 @@ public final class FilterEngine {
     private final LinkedHashSet<String> genericHide = new LinkedHashSet<>(), genericHideExcept = new LinkedHashSet<>();
     private final Map<String, LinkedHashSet<String>> siteHide = new HashMap<>(), siteHideExcept = new HashMap<>();
     public int cosmeticRules = 0;
+    private final Map<String, LinkedHashSet<String>> scripts = new HashMap<>(), scriptExcept = new HashMap<>();
+    private final Set<String> scriptExceptGeneric = new HashSet<>();
+    private final Map<String, String> scriptName = new HashMap<>();
+    public int scriptletRules = 0;
     private volatile String genericCssCache = null;
 
     /**
@@ -305,6 +317,7 @@ public final class FilterEngine {
         Matcher m = COSMETIC.matcher(line);
         if (!m.find()) return false;
         String domainsPart = m.group(1), sep = m.group(2), body = m.group(3);
+        if (sep.equals("#%#") || sep.equals("#@%#")) { addScriptlet(domainsPart, sep.equals("#@%#"), jsTrim(body)); return true; }
         if (!sep.equals("##") && !sep.equals("#@#")) return true;
         String sel = jsTrim(body);
         if (sel.isEmpty() || UNSUPPORTED_SELECTOR.matcher(sel).find()) return true;
@@ -325,6 +338,97 @@ public final class FilterEngine {
         } else return true;
         cosmeticRules++;
         return true;
+    }
+
+    private static void addTo(Map<String, LinkedHashSet<String>> map, String key, String value) {
+        LinkedHashSet<String> s = map.get(key);
+        if (s == null) map.put(key, s = new LinkedHashSet<>());
+        s.add(value);
+    }
+
+    private void addScriptlet(String domainsPart, boolean except, String body) {
+        List<String> args = parseScriptlet(body);
+        if (args == null) return;
+        List<String> positive = new ArrayList<>(), negative = new ArrayList<>();
+        if (!domainsPart.isEmpty()) for (String d : domainsPart.split(",", -1)) {
+            String t = jsTrim(d).toLowerCase(Locale.ROOT);
+            if (t.isEmpty()) continue;
+            if (!t.startsWith("~")) positive.add(t);
+            else if (t.length() > 1) negative.add(t.substring(1));
+        }
+        if (except) {
+            String key = args.isEmpty() ? "*" : args.size() == 1 ? "n:" + args.get(0) : jsonArray(args);
+            if (positive.isEmpty()) { if (negative.isEmpty()) scriptExceptGeneric.add(key); return; }
+            for (String d : positive) addTo(scriptExcept, d, key);
+            return;
+        }
+        if (args.isEmpty() || !SCRIPTLET_NAMES.contains(args.get(0)) || positive.isEmpty()) return;
+        String key = jsonArray(args);
+        scriptName.put(key, args.get(0));
+        for (String d : positive) addTo(scripts, d, key);
+        for (String d : negative) addTo(scriptExcept, d, key);
+        scriptletRules++;
+    }
+
+    /** `//scriptlet('name', 'arg', …)` → its arguments (a backslash escapes only the quote character); null if malformed. */
+    public static List<String> parseScriptlet(String body) {
+        String head = "//scriptlet(";
+        if (!body.startsWith(head) || !body.endsWith(")")) return null;
+        String inner = body.substring(head.length(), body.length() - 1);
+        List<String> args = new ArrayList<>();
+        int i = 0, n = inner.length();
+        for (;;) {
+            while (i < n && (inner.charAt(i) == ' ' || inner.charAt(i) == '\t')) i++;
+            if (i >= n) break;
+            char q = inner.charAt(i);
+            if (q != '\'' && q != '"') return null;
+            i++;
+            StringBuilder arg = new StringBuilder();
+            boolean closed = false;
+            while (i < n) {
+                char c = inner.charAt(i);
+                if (c == '\\' && i + 1 < n && inner.charAt(i + 1) == q) { arg.append(q); i += 2; continue; }
+                if (c == q) { closed = true; i++; break; }
+                arg.append(c);
+                i++;
+            }
+            if (!closed) return null;
+            args.add(arg.toString());
+            while (i < n && (inner.charAt(i) == ' ' || inner.charAt(i) == '\t')) i++;
+            if (i >= n) break;
+            if (inner.charAt(i) != ',') return null;
+            i++;
+        }
+        return args;
+    }
+
+    /** JSON.stringify of a list of strings, character for character as JavaScript writes it. */
+    public static String jsonArray(List<String> list) {
+        StringBuilder sb = new StringBuilder("[");
+        for (int k = 0; k < list.size(); k++) {
+            if (k > 0) sb.append(',');
+            String v = list.get(k);
+            sb.append('"');
+            for (int j = 0; j < v.length(); j++) {
+                char c = v.charAt(j);
+                switch (c) {
+                    case '"': sb.append("\\\""); break;
+                    case '\\': sb.append("\\\\"); break;
+                    case '\b': sb.append("\\b"); break;
+                    case '\f': sb.append("\\f"); break;
+                    case '\n': sb.append("\\n"); break;
+                    case '\r': sb.append("\\r"); break;
+                    case '\t': sb.append("\\t"); break;
+                    default:
+                        boolean lone = Character.isSurrogate(c) && !(Character.isHighSurrogate(c) && j + 1 < v.length() && Character.isLowSurrogate(v.charAt(j + 1)))
+                            && !(Character.isLowSurrogate(c) && j > 0 && Character.isHighSurrogate(v.charAt(j - 1)));
+                        if (c < 0x20 || lone) sb.append(String.format(Locale.ROOT, "\\u%04x", (int) c));
+                        else sb.append(c);
+                }
+            }
+            sb.append('"');
+        }
+        return sb.append(']').toString();
     }
 
     private void addNetwork(String line) {
@@ -358,9 +462,10 @@ public final class FilterEngine {
                     if (neg) { if (rule.notTypes == null) rule.notTypes = new HashSet<>(); rule.notTypes.add(type); }
                     else { if (rule.types == null) rule.types = new HashSet<>(); rule.types.add(type); }
                 } else if ((name.equals("redirect") || name.equals("redirect-rule")) && !exception) rule.redirect = true;
-                else if (exception && (name.equals("document") || name.equals("urlblock") || name.equals("elemhide") || name.equals("ehide") || name.equals("generichide") || name.equals("ghide"))) {
+                else if (exception && (name.equals("document") || name.equals("urlblock") || name.equals("elemhide") || name.equals("ehide") || name.equals("generichide") || name.equals("ghide") || name.equals("jsinject"))) {
                     rule.page = true;
                     if (name.equals("document")) rule.pageDocument = true;
+                    else if (name.equals("jsinject")) rule.pageJsinject = true;
                     else if (name.equals("urlblock")) rule.pageUrlblock = true;
                     else if (name.equals("elemhide") || name.equals("ehide")) rule.pageElemhide = true;
                     else rule.pageGenerichide = true;
@@ -510,7 +615,7 @@ public final class FilterEngine {
         final boolean[] found = { false };
         candidates(url, pageHost, (r) -> {
             if (!r.page || !r.exception) return false;
-            boolean flag = r.pageDocument || (kind.equals("urlblock") && r.pageUrlblock) || (kind.equals("elemhide") && r.pageElemhide)
+            boolean flag = r.pageDocument || (kind.equals("urlblock") && r.pageUrlblock) || (kind.equals("elemhide") && r.pageElemhide) || (kind.equals("jsinject") && r.pageJsinject)
                 || (kind.equals("generichide") && (r.pageGenerichide || r.pageElemhide));
             if (!flag) return false;
             if (r.domains != null && !hostMatches(pageHost, r.domains)) return false;
@@ -550,4 +655,31 @@ public final class FilterEngine {
     }
 
     public int genericSelectors() { return genericHide.size(); }
+
+    /**
+     * Scriptlets for a page, each a JSON array ["name", …args]: the site's rules and its parent domains', `site.*` forms
+     * included, minus exceptions; none when the site turned them off ($jsinject / $document exceptions).
+     */
+    public List<String> siteScriptlets(String pageHost) {
+        List<String> found = new ArrayList<>();
+        if (pageHost == null || pageHost.isEmpty() || pageException(pageHost, "jsinject")) return found;
+        List<String> keys = new ArrayList<>(hostSuffixes(pageHost));
+        String domain = psl.getDomain(pageHost);
+        if (domain != null && domain.indexOf('.') >= 0) {
+            String suffix = domain.substring(domain.indexOf('.') + 1);
+            if (pageHost.endsWith("." + suffix)) for (String h : hostSuffixes(pageHost.substring(0, pageHost.length() - suffix.length() - 1))) keys.add(h + ".*");
+        }
+        Set<String> seen = new HashSet<>();
+        Set<String> except = new HashSet<>(scriptExceptGeneric);
+        for (String h : keys) {
+            LinkedHashSet<String> a = scripts.get(h);
+            if (a != null) for (String k : a) if (seen.add(k)) found.add(k);
+            LinkedHashSet<String> b = scriptExcept.get(h);
+            if (b != null) except.addAll(b);
+        }
+        if (except.contains("*")) return new ArrayList<>();
+        List<String> out = new ArrayList<>();
+        for (String k : found) if (!except.contains(k) && !except.contains("n:" + scriptName.get(k))) out.add(k);
+        return out;
+    }
 }

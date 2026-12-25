@@ -544,7 +544,14 @@ public class MainActivity extends Activity {
             case "privacy.settings": privacySettings(a); return null;
             case "privacy.cookies": {
                 boolean inc = a.optBoolean("incognito");
-                bg.execute(() -> { JSONObject r = cookieList(inc); main.post(() -> reply(id, r, null)); });
+                // WebView's profiles and cookie stores are taken on this (the UI) thread; only reading the cookies runs in the background.
+                CookieManager cm = inc && (!profiles || ProfileStore.getInstance().getProfile(PROFILE_INCOGNITO) == null) ? null : cookies(inc);
+                bg.execute(() -> {
+                    JSONObject r;
+                    try { r = cookieList(inc, cm); } catch (Throwable e) { Log.w(TAG, "cookie list failed", e); r = obj("total", 0, "domains", new JSONArray()); }
+                    JSONObject out = r;
+                    main.post(() -> reply(id, out, null));
+                });
                 return ASYNC;
             }
             case "privacy.clearCookies": {
@@ -735,7 +742,7 @@ public class MainActivity extends Activity {
         }
         w.setWebViewClient(new PageClient(t));
         w.setWebChromeClient(new PageChrome(t));
-        w.setDownloadListener((url, ua, cd, mime, len) -> startDownloadFrom(t, url, ua, cd, mime));
+        w.setDownloadListener((url, ua, cd, mime, len) -> main.post(() -> { try { startDownloadFrom(t, url, ua, cd, mime); } catch (Throwable e) { Log.w(TAG, "download failed", e); } }));
         w.setFindListener((ord, count, done) -> { if (t.id != null && t.id.equals(activeId)) emit("tab.found", obj("count", count, "index", Math.max(0, ord))); });
         w.setOnLongClickListener(v -> longPress(t));
         return w;
@@ -1249,9 +1256,14 @@ public class MainActivity extends Activity {
 
         private String initState(String href, boolean top) {
             JSONObject o = obj("dark", t.dark, "lang", Strings.lang, "gpc", gpc, "muted", t.muted && !nativeMute);
-            if (top && href != null && (href.startsWith("https:") || href.startsWith("http:"))) {
+            if (href != null && (href.startsWith("https:") || href.startsWith("http:"))) {
                 String h = hostOf(href);
-                if (!h.isEmpty()) try { o.put("css", adblock.cssFor(h)); } catch (Exception ignored) { /* no css */ }
+                if (!h.isEmpty()) {
+                    // Scriptlets for every frame (a YouTube player embedded in another site gets YouTube's), CSS for the page.
+                    String ph = t.pageHost;
+                    if (top || ph == null || adblock.activeFor(ph)) try { o.put("scriptlets", new JSONArray(adblock.scriptletsFor(h))); } catch (Exception ignored) { /* none */ }
+                    if (top) try { o.put("css", adblock.cssFor(h)); } catch (Exception ignored) { /* no css */ }
+                }
             }
             return o.toString();
         }
@@ -1453,9 +1465,9 @@ public class MainActivity extends Activity {
     }
 
     // ------------------------------------------------------------------ cookies and site data
-    private JSONObject cookieList(boolean incognito) {
-        if (incognito && !profiles) return obj("total", 0, "domains", new JSONArray());
-        CookieManager cm = cookies(incognito);
+    /** Runs in the background: `cm` was taken on the UI thread (null: no such cookie store). */
+    private JSONObject cookieList(boolean incognito, CookieManager cm) {
+        if (cm == null) return obj("total", 0, "domains", new JSONArray());
         List<String> hosts;
         Set<String> src = incognito ? visitedIncognito : visited;
         synchronized (src) { hosts = new ArrayList<>(src); }
@@ -1477,7 +1489,7 @@ public class MainActivity extends Activity {
     }
 
     private void clearCookies(boolean incognito, String domain, Runnable done) {
-        if (incognito && !profiles) { done.run(); return; }
+        if (incognito && (!profiles || ProfileStore.getInstance().getProfile(PROFILE_INCOGNITO) == null)) { done.run(); return; }
         CookieManager cm = cookies(incognito);
         if (domain == null) { cm.removeAllCookies(ok -> { cm.flush(); done.run(); }); return; }
         String d = domain.replaceFirst("^\\.", "").toLowerCase(Locale.ROOT);

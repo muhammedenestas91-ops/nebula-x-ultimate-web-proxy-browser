@@ -2,6 +2,28 @@
 
 All numbers below were measured for this release; how is noted next to each.
 
+## 2.1.1 — 2026-12-25 (Windows and Android browsers)
+
+### Fixed
+- **YouTube video ads played in the browsers.** They come from the same servers as the videos, so blocking by address
+  cannot stop them; AdGuard's lists remove them with *scriptlets*, which the engines skipped. Both engines now read
+  `site#%#//scriptlet(…)` rules, their `#@%#` exceptions and `$jsinject`, and the apps run NEBULA X's own
+  implementation (native/scriptlets.js) of 19 common scriptlets (set-constant, json-prune, json-prune-fetch-response,
+  json-prune-xhr-response, abort-on-property-read/write, abort-current-inline-script, prevent-fetch/xhr/window-open,
+  prevent/adjust-setTimeout/setInterval, remove-attr/class, set-cookie, set-local/session-storage-item) in every page
+  before its own scripts. A list's raw JavaScript is never run. 4 060 scriptlet rules apply from the current lists;
+  the Java and TypeScript engines give the same scriptlets for all 1 514 sampled sites. YouTube can still change how it
+  delivers ads (for example inside the video stream itself); the lists are refreshed daily to follow.
+- **Android: crash when opening the cookie list** on newer WebView versions ("Must be called on the UI thread"): the
+  profile's cookie store is now taken on the UI thread. Downloads are started on the UI thread too.
+
+### Tests
+- Unit 66/66 (scriptlet parsing, exceptions, `site.*`, raw JavaScript skipped); Android page script 8/8 (a stand-in
+  player: inline data, `JSON.parse`, `fetch` and `XMLHttpRequest` answers lose their ad entries; pages without
+  scriptlets untouched); desktop app 9/9 (scriptlets run in a real Electron page, not on an allow-listed site);
+  engine comparison: 0 differences.
+- Not tested on a phone here (the build machine has no Android device); the website (proxy) is unchanged.
+
 ## 2.1.0 — 2026-12-25
 
 ### New: NEBULA X as a real browser for Windows and Android

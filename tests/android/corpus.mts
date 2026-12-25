@@ -38,7 +38,7 @@ for (const line of t[0].split("\n")) {
 }
 const types: ResourceType[] = ["document", "subdocument", "script", "stylesheet", "image", "xmlhttprequest", "media", "font", "websocket", "ping", "object", "other"];
 const H = [...hosts];
-const pages = [null, "www.hurriyet.com.tr", "example.com", "www.sozcu.com.tr", "www.youtube.com", "en.wikipedia.org", "www.milliyet.com.tr", "twitter.com", ...H.filter(() => rnd() < 0.002)];
+const pages = [null, "www.hurriyet.com.tr", "example.com", "www.sozcu.com.tr", "www.youtube.com", "m.youtube.com", "music.youtube.com", "www.google.com.tr", "www.twitch.tv", "en.wikipedia.org", "www.milliyet.com.tr", "twitter.com", ...H.filter(() => rnd() < 0.002)];
 
 const lines: string[] = [];
 let blocked = 0;
@@ -56,10 +56,10 @@ for (const h of H) {
 }
 const pageHosts = [...new Set([...pages.filter(Boolean) as string[], ...H.filter(() => rnd() < 0.05)])];
 for (const ph of pageHosts) {
-  const ex = (["urlblock", "elemhide", "generichide"] as const).map((k) => e.pageException(ph, k));
+  const ex = (["urlblock", "elemhide", "generichide", "jsinject"] as const).map((k) => e.pageException(ph, k));
   const sc = e.siteCss(ph);
-  lines.push(JSON.stringify({ k: "p", h: ph, ex, css: sc.css, unhide: sc.unhide }));
+  lines.push(JSON.stringify({ k: "p", h: ph, ex, css: sc.css, unhide: sc.unhide, js: e.siteScriptlets(ph) }));
 }
-lines.push(JSON.stringify({ k: "g", css: e.genericCss(), stats: { networkRules: e.networkRules, cosmeticRules: e.cosmeticRules, genericSelectors: e.stats().genericSelectors } }));
+lines.push(JSON.stringify({ k: "g", css: e.genericCss(), stats: { networkRules: e.networkRules, cosmeticRules: e.cosmeticRules, scriptletRules: e.scriptletRules, genericSelectors: e.stats().genericSelectors } }));
 writeFileSync(out, lines.join("\n") + "\n");
 console.log(`corpus: ${H.length} hosts, ${H.length * 5} requests (${blocked} blocked), ${pageHosts.length} page hosts -> ${out}`);

@@ -8,7 +8,9 @@ import { getDomain } from "tldts";
  * answered with an empty one), and the page-level exceptions $document / $urlblock / $elemhide / $generichide.
  * Element hiding: `##selector`, `site##selector` and `#@#` exceptions.
  *
- * Not supported, so those rules are skipped rather than guessed at: regular-expression rules, scriptlets (`#%#`),
+ * Scriptlet rules (`site#%#//scriptlet('name', …)`, their `#@%#` exceptions and `$jsinject`) are collected for the native
+ * apps, which run NEBULA X's own implementation of the scriptlets named in SCRIPTLET_NAMES (raw JavaScript rules never).
+ * Not supported, so those rules are skipped rather than guessed at: regular-expression rules, generic scriptlets,
  * extended CSS (`#?#`, `#$#`), and options that rewrite requests (removeparam, csp, header, replace, cookie, ...).
  */
 
@@ -18,6 +20,50 @@ const TYPES = new Set<ResourceType>(["subdocument", "script", "stylesheet", "ima
 const TYPE_ALIAS: Record<string, ResourceType> = { css: "stylesheet", xhr: "xmlhttprequest", frame: "subdocument", "object-subrequest": "object" };
 /** Options that only label a rule or are harmless to ignore. */
 const IGNORED_OPTS = new Set(["match-case"]);
+
+/**
+ * Scriptlets the native apps run (native/scriptlets.js has the code; keep the two lists the same). Rules naming any
+ * other scriptlet, and raw JavaScript rules, are skipped: no code from a downloaded list is ever run.
+ */
+export const SCRIPTLET_NAMES: ReadonlySet<string> = new Set([
+  "set-constant", "json-prune", "json-prune-fetch-response", "json-prune-xhr-response", "abort-on-property-read",
+  "abort-on-property-write", "abort-current-inline-script", "prevent-fetch", "prevent-xhr", "prevent-window-open",
+  "prevent-setTimeout", "prevent-setInterval", "adjust-setTimeout", "adjust-setInterval", "remove-attr", "remove-class",
+  "set-cookie", "set-local-storage-item", "set-session-storage-item",
+]);
+
+/** `//scriptlet('name', 'arg', …)` → its arguments (a backslash escapes only the quote character); null if malformed. */
+export function parseScriptlet(body: string): string[] | null {
+  const head = "//scriptlet(";
+  if (!body.startsWith(head) || !body.endsWith(")")) return null;
+  const inner = body.slice(head.length, -1);
+  const args: string[] = [];
+  const space = (c: string) => c === " " || c === "\t";
+  let i = 0;
+  for (;;) {
+    while (i < inner.length && space(inner[i])) i++;
+    if (i >= inner.length) break;
+    const q = inner[i];
+    if (q !== "'" && q !== '"') return null;
+    i++;
+    let arg = "";
+    let closed = false;
+    while (i < inner.length) {
+      const c = inner[i];
+      if (c === "\\" && i + 1 < inner.length && inner[i + 1] === q) { arg += q; i += 2; continue; }
+      if (c === q) { closed = true; i++; break; }
+      arg += c;
+      i++;
+    }
+    if (!closed) return null;
+    args.push(arg);
+    while (i < inner.length && space(inner[i])) i++;
+    if (i >= inner.length) break;
+    if (inner[i] !== ",") return null;
+    i++;
+  }
+  return args;
+}
 
 interface NetRule {
   re: Matcher | null; // null: host-anchored rule that matches the whole host (`||host^`)
@@ -31,7 +77,7 @@ interface NetRule {
   notDomains: string[] | null;
   redirect: boolean;
   /** Page-level exception flags (only with exception rules). */
-  page: { document?: boolean; urlblock?: boolean; elemhide?: boolean; generichide?: boolean } | null;
+  page: { document?: boolean; urlblock?: boolean; elemhide?: boolean; generichide?: boolean; jsinject?: boolean } | null;
 }
 
 export interface MatchRequest {
@@ -164,6 +210,12 @@ export function isThirdParty(reqHost: string, pageHost: string | null): boolean 
   return a !== b;
 }
 
+function addTo(map: Map<string, Set<string>>, key: string, value: string): void {
+  let s = map.get(key);
+  if (!s) map.set(key, (s = new Set()));
+  s.add(value);
+}
+
 function hostSuffixes(host: string): string[] {
   const out = [host];
   let i = host.indexOf(".");
@@ -262,6 +314,11 @@ export class FilterEngine {
   private genericHide = new Set<string>();
   private genericHideExcept = new Set<string>();
   private siteHide = new Map<string, Set<string>>();
+  private scripts = new Map<string, Set<string>>();
+  private scriptExcept = new Map<string, Set<string>>();
+  private scriptExceptGeneric = new Set<string>();
+  private scriptName = new Map<string, string>();
+  scriptletRules = 0;
   private siteHideExcept = new Map<string, Set<string>>();
   cosmeticRules = 0;
   private genericCssCache: string | null = null;
@@ -296,7 +353,8 @@ export class FilterEngine {
     const m = /^([^#\s]*?)(##|#@#|#\?#|#\$#|#%#|#@\?#|#@\$#|#@%#|\$\$|\$@\$)(.+)$/.exec(line);
     if (!m) return false;
     const [, domainsPart, sep, body] = m;
-    if (sep !== "##" && sep !== "#@#") return true; // extended CSS, scriptlets and HTML filtering: not supported
+    if (sep === "#%#" || sep === "#@%#") { this.addScriptlet(domainsPart, sep === "#@%#", body.trim()); return true; }
+    if (sep !== "##" && sep !== "#@#") return true; // extended CSS and HTML filtering: not supported
     const sel = own(body.trim());
     if (!sel || UNSUPPORTED_SELECTOR.test(sel)) return true;
     const except = sep === "#@#";
@@ -314,6 +372,27 @@ export class FilterEngine {
     } else return true; // only negated domains: a generic rule with exclusions; skipped
     this.cosmeticRules++;
     return true;
+  }
+
+  private addScriptlet(domainsPart: string, except: boolean, body: string): void {
+    const args = parseScriptlet(body);
+    if (!args) return; // raw JavaScript or malformed: never run
+    const domains = domainsPart ? domainsPart.split(",").map((d) => own(d.trim().toLowerCase())).filter(Boolean) : [];
+    const positive = domains.filter((d) => !d.startsWith("~"));
+    const negative = domains.filter((d) => d.startsWith("~")).map((d) => d.slice(1)).filter(Boolean);
+    if (except) {
+      // #@%#//scriptlet() turns every scriptlet off, ('name') every one of that name, ('name', …) that exact one.
+      const key = args.length === 0 ? "*" : args.length === 1 ? `n:${args[0]}` : JSON.stringify(args);
+      if (!positive.length) { if (!negative.length) this.scriptExceptGeneric.add(key); return; }
+      for (const d of positive) addTo(this.scriptExcept, d, key);
+      return;
+    }
+    if (!args.length || !SCRIPTLET_NAMES.has(args[0]) || !positive.length) return; // unknown, or generic: not run
+    const key = JSON.stringify(args);
+    this.scriptName.set(key, args[0]);
+    for (const d of positive) addTo(this.scripts, d, key);
+    for (const d of negative) addTo(this.scriptExcept, d, key); // "site.com,~sub.site.com#%#…"
+    this.scriptletRules++;
   }
 
   private addNetwork(line: string): void {
@@ -343,7 +422,7 @@ export class FilterEngine {
         } else if (TYPES.has(type)) {
           if (neg) (rule.notTypes ??= new Set()).add(type); else (rule.types ??= new Set()).add(type);
         } else if ((name === "redirect" || name === "redirect-rule") && !exception) rule.redirect = true;
-        else if (exception && (name === "document" || name === "urlblock" || name === "elemhide" || name === "ehide" || name === "generichide" || name === "ghide")) {
+        else if (exception && (name === "document" || name === "urlblock" || name === "elemhide" || name === "ehide" || name === "generichide" || name === "ghide" || name === "jsinject")) {
           const key = name === "ehide" ? "elemhide" : name === "ghide" ? "generichide" : name;
           (rule.page ??= {})[key as "document"] = true;
         } else if (IGNORED_OPTS.has(name)) continue;
@@ -450,7 +529,7 @@ export class FilterEngine {
   }
 
   /** Page-level exceptions ($document, $urlblock, $elemhide, $generichide) for a page host. */
-  pageException(pageHost: string, kind: "urlblock" | "elemhide" | "generichide"): boolean {
+  pageException(pageHost: string, kind: "urlblock" | "elemhide" | "generichide" | "jsinject"): boolean {
     const url = `https://${pageHost}/`;
     let found = false;
     this.candidates(url, pageHost, (r) => {
@@ -488,5 +567,29 @@ export class FilterEngine {
     return { css: out.join("\n"), unhide };
   }
 
-  stats() { return { networkRules: this.networkRules, cosmeticRules: this.cosmeticRules, genericSelectors: this.genericHide.size }; }
+  /**
+   * Scriptlets for a page, as JSON arrays `["name", …args]` (the site's own rules and its parent domains', `site.*`
+   * forms included, minus exceptions), or none when the site turned them off ($jsinject / $document exceptions).
+   */
+  siteScriptlets(pageHost: string): string[] {
+    if (!pageHost || this.pageException(pageHost, "jsinject")) return [];
+    const keys = hostSuffixes(pageHost);
+    // `site.*`: the same name under any public suffix.
+    const domain = getDomain(pageHost);
+    if (domain && domain.includes(".")) {
+      const suffix = domain.slice(domain.indexOf(".") + 1);
+      if (pageHost.endsWith("." + suffix)) for (const h of hostSuffixes(pageHost.slice(0, -suffix.length - 1))) keys.push(`${h}.*`);
+    }
+    const found: string[] = [];
+    const seen = new Set<string>();
+    const except = new Set(this.scriptExceptGeneric);
+    for (const h of keys) {
+      for (const k of this.scripts.get(h) ?? []) if (!seen.has(k)) { seen.add(k); found.push(k); }
+      for (const k of this.scriptExcept.get(h) ?? []) except.add(k);
+    }
+    if (except.has("*")) return [];
+    return found.filter((k) => !except.has(k) && !except.has(`n:${this.scriptName.get(k)}`));
+  }
+
+  stats() { return { networkRules: this.networkRules, cosmeticRules: this.cosmeticRules, genericSelectors: this.genericHide.size, scriptletRules: this.scriptletRules }; }
 }

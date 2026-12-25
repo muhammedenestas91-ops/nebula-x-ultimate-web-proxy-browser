@@ -5,10 +5,17 @@
 import { contextBridge, ipcRenderer } from "electron";
 // @ts-expect-error plain JavaScript module shared with the Android app
 import { createPageTools, forwardBrowserKeys } from "../../native/pagetools.js";
+// @ts-expect-error plain JavaScript module shared with the Android app
+import { nxScriptlets } from "../../native/scriptlets.js";
 
 const post = (m: unknown) => ipcRenderer.send("nx:page", m);
-let init: { dark: boolean; lang: string; gpc: boolean } = { dark: false, lang: "tr", gpc: false };
+let init: { dark: boolean; lang: string; gpc: boolean; scriptlets?: string[][] } = { dark: false, lang: "tr", gpc: false };
 try { init = ipcRenderer.sendSync("nx:page-init"); } catch { /* keep the defaults */ }
+
+if (Array.isArray(init.scriptlets) && init.scriptlets.length) {
+  // Ad-blocking scriptlets (YouTube's video ads and the like) in the page's own world, before its scripts run.
+  try { contextBridge.executeInMainWorld({ func: nxScriptlets, args: [init.scriptlets] }); } catch { /* older engine */ }
+}
 
 if (init.gpc) {
   // Global Privacy Control as the page sees it (the Sec-GPC header is added by the app to every request).
