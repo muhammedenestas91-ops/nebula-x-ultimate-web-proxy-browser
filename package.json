@@ -21,7 +21,7 @@
     "test:perf": "node --import tsx --disable-warning=ExperimentalWarning tests/perf/bench.ts",
     "test:all": "npm run test:unit && npm run build && npm run test:e2e && npm run test:perf",
     "desktop:build": "node desktop/build.mjs",
-    "desktop:win": "node desktop/build.mjs && cd desktop && electron-builder --win dir --x64 && node installer/make-installer.mjs",
+    "desktop:win": "cd desktop && npm run dist:win",
     "test:desktop": "playwright test -c playwright.desktop.config.ts",
     "android:assets": "node scripts/android-assets.mjs",
     "android:browser": "node scripts/android-assets.mjs && cd android && gradle :browser:assembleRelease",
